@@ -1,3 +1,20 @@
 import { render } from 'preact';
+import { App } from './app';
+import { ensureSeed } from './db/seed';
+import './styles.css';
 
-render(<h1>Jevnt</h1>, document.getElementById('app')!);
+const root = document.getElementById('app')!;
+ensureSeed().then(
+  () => render(<App />, root),
+  (e: unknown) => {
+    console.error(e);
+    render(
+      <main>
+        <h1>Appen kunne ikke åpne lagringen</h1>
+        <p>Treningsdataene er ikke slettet. Lukk appen helt og åpne den igjen. Virker det fortsatt ikke, kontroller at telefonen har ledig plass og at du ikke bruker privat fane.</p>
+        <button onClick={() => location.reload()}>Prøv igjen</button>
+      </main>, root);
+  },
+);
+// Ber nettleseren om å ikke rydde bort treningsdata når telefonen har lite plass.
+void navigator.storage?.persist?.();

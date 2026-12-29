@@ -4,6 +4,7 @@ import { Icon } from './components/Icon';
 import { UpdateBanner } from './components/UpdateBanner';
 import { db } from './db/db';
 import { Fremgang } from './screens/fremgang/Fremgang';
+import { Ovelse } from './screens/fremgang/Ovelse';
 import { Idag } from './screens/idag/Idag';
 import { Mer } from './screens/mer/Mer';
 import { Okt } from './screens/okt/Okt';
@@ -24,6 +25,7 @@ function Screen({ name, id }: { name: string; id?: string }) {
     case 'historikk': return <Oppsummering id={id ?? ''} fromHistory />;
     case 'program': return <Program />;
     case 'fremgang': return <Fremgang />;
+    case 'ovelse': return <Ovelse key={id} id={id ?? ''} />;
     case 'mer': return <Mer />;
     default: return <Idag />;
   }
@@ -38,7 +40,7 @@ export function App() {
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', settings.theme === 'lys' ? '#f4f8f5' : '#0e1512');
   }, [settings?.theme]);
   const inSession = name === 'okt';
-  const tab = name === 'historikk' ? 'fremgang' : name === 'oppsummering' ? 'idag' : name;
+  const tab = name === 'historikk' || name === 'ovelse' ? 'fremgang' : name === 'oppsummering' ? 'idag' : name;
   return (
     <>
       <UpdateBanner hidden={inSession} />

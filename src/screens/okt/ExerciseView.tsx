@@ -6,7 +6,7 @@ import { Icon } from '../../components/Icon';
 import { Keypad } from '../../components/Keypad';
 import { Sheet } from '../../components/Sheet';
 import { unlockAudio } from '../../components/signal';
-import { dayText, goalText, setText } from '../../components/text';
+import { dayText, goalText, kgUnit, setText } from '../../components/text';
 import { exerciseHistory } from '../../db/queries';
 import { completeSet, patchExercise, patchSession, patchSet, setStep, swapExercise, undoSet, type SetValues } from '../../db/sessions';
 import { kg, num } from '../../logic/format';
@@ -102,7 +102,7 @@ export function ExerciseView({ session, ex, exercise, loc, sets, header, mini, n
   const openedRow = opened === null ? undefined : rows[opened];
   const nameOf = (r: (typeof rows)[number]) => (r.type === 'arbeid' ? `Sett ${r.number}` : LINE_NAME[r.type]);
   const amountUnit = `${FIELD[amountField].unit}${exercise.perSide ? ' per side' : ''}`;
-  const kgName = exercise.type === 'assistert' ? 'kg hjelp' : exercise.equipment === 'to manualer' ? 'kg per manual' : exercise.equipment === 'bære' ? 'kg per hånd' : 'kg';
+  const kgName = kgUnit(exercise);
 
   return (
     <>

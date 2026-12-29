@@ -1,51 +1,124 @@
 import { useState } from 'preact/hooks';
+import { Bars } from '../../components/Bars';
+import { Sparkline } from '../../components/Charts';
 import { go, useLive } from '../../components/hooks';
+import { Icon } from '../../components/Icon';
 import { dayText } from '../../components/text';
 import { db } from '../../db/db';
+import { num } from '../../logic/format';
+import { periodPosition } from '../../logic/plan';
+import { changeOf, inRange, metricsFor, muscleSets, periodStart, pointsFor, type Range, rangesFor, valueOf, weekStreak } from '../../logic/progress';
 import { minutesBetween } from '../../logic/summary';
+import type { Exercise, SetRow } from '../../types';
+import { RangeChips } from './RangeChips';
 
-const PAGE = 30;
+const PAGE = 5;
+const CARDS = 6;
+/** Rettesnor for arbeidssett per muskelgruppe i uka. */
+const WEEKLY_SETS = 6;
+
+async function load() {
+  const [all, sets, exercises, locations, block, settings] = await Promise.all([
+    db.sessions.orderBy('startedAt').toArray(), db.sets.toArray(), db.exercises.toArray(), db.locations.toArray(), db.trainingBlocks.orderBy('start').last(), db.settings.get('app'),
+  ]);
+  const now = Date.now();
+  const length = block?.length ?? 16;
+  const sessions = all.filter((s) => s.status === 'fullført');
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  const byExercise = new Map<string, SetRow[]>();
+  for (const s of sets) if (byId.has(s.sessionId)) { const list = byExercise.get(s.exerciseId); if (list) list.push(s); else byExercise.set(s.exerciseId, [s]); }
+  const known = new Map(exercises.map((e) => [e.id, e]));
+  const lines = [...byExercise].flatMap(([id, own]) => {
+    const exercise = known.get(id);
+    const points = exercise ? pointsFor(exercise, own, byId) : [];
+    return exercise && points.length ? [{ exercise, points }] : [];
+  }).sort((a, b) => b.points.at(-1)!.at - a.points.at(-1)!.at);
+  const goal = settings?.weeklyGoal ?? 2;
+  return {
+    now, length, lines, done: periodPosition(sessions, length) - 1, count: sessions.length, start: periodStart(sessions, length),
+    easy: sessions.length < length ? settings?.easySessions ?? 4 : 0, streak: weekStreak(sessions, goal, now),
+    muscles: muscleSets(sets.filter((s) => byId.has(s.sessionId)), known, now), recent: sessions.reverse(), places: new Map(locations.map((l) => [l.id, l.name])),
+  };
+}
 
 export function Fremgang() {
+  const v = useLive(load, []);
+  const [range, setRange] = useState<Range>('alt');
   const [limit, setLimit] = useState(PAGE);
-  const v = useLive(async () => {
-    const [sessions, count, locations] = await Promise.all([
-      db.sessions.orderBy('startedAt').reverse().filter((s) => s.status === 'fullført').limit(limit).toArray(),
-      db.sessions.where('status').equals('fullført').count(), db.locations.toArray(),
-    ]);
-    return { sessions, count, names: new Map(locations.map((l) => [l.id, l.name])) };
-  }, [limit]);
-  if (!v) return null;
-  const months = new Map<string, typeof v.sessions>();
-  for (const s of v.sessions) months.set(month(s.startedAt), [...(months.get(month(s.startedAt)) ?? []), s]);
+  const [allCards, setAllCards] = useState(false);
+  if (!v) return <main />;
+  const options = rangesFor(v.recent.map((s) => ({ at: s.startedAt })), v.start, v.now);
+  const lines = v.lines.map((l) => ({ ...l, points: inRange(l.points, options.length ? range : 'alt', v.start, v.now) })).filter((l) => l.points.length);
+  const scale = Math.max(WEEKLY_SETS * 1.5, ...v.muscles.map(([, n]) => n));
   return (
     <main>
       <h1>Fremgang</h1>
-      {v.count === 0 ? (
-        <section class="card">
-          <p>Her kommer øktene dine når du har fullført den første.</p>
-          <button class="primary wide" onClick={() => go('idag')}>Gå til I dag</button>
-        </section>
-      ) : <p class="muted">{v.count} {v.count === 1 ? 'økt' : 'økter'} fullført</p>}
-      {[...months].map(([name, list]) => (
-        <section class="card" key={name}>
-          <h2>{name}</h2>
-          <div class="stack">
-            {list.map((s) => (
-              <button key={s.id} class="wide between" onClick={() => go(`historikk/${s.id}`)}>
-                <span>{s.name}{s.bonus ? ' (bonus)' : ''}<br /><small class="muted">{v.names.get(s.locationId)}</small></span>
-                <span class="muted small nowrap">{dayText(s.startedAt)}<br />{s.endedAt ? `${minutesBetween(s.startedAt, s.endedAt)} min` : ''}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      ))}
-      {v.count > limit && <button onClick={() => setLimit(limit + PAGE)}>Vis flere</button>}
+      <div class="row between wrap baseline">
+        <p><span class="huge">{v.done}</span> <span class="muted h">av {v.length} økter</span></p>
+        {v.streak > 1 && <span class="soft">{v.streak} uker på rad</span>}
+      </div>
+      <Bars length={v.length} done={v.done} easy={v.easy} label={`${v.done} av ${v.length} økter i perioden er gjort`} />
+      {v.count === 0 ? <p class="soft body">Når du har fullført den første økten, ser du utviklingen din her.</p> : (
+        <>
+          <section class="group">
+            <h2>Øvelser</h2>
+            <RangeChips options={options} value={range} onChange={setRange} />
+            <div class="cards">
+              {(allCards ? lines : lines.slice(0, CARDS)).map((l) => <Card key={l.exercise.id} {...l} />)}
+            </div>
+            {!allCards && lines.length > CARDS && <button class="plain" onClick={() => setAllCards(true)}>Vis alle {lines.length} øvelsene</button>}
+          </section>
+          <section class="group">
+            <div class="row between wrap"><h2>Sett denne uka</h2>{v.muscles.length > 0 && <span class="muted small">Streken er målet, {WEEKLY_SETS}</span>}</div>
+            {v.muscles.length === 0 ? <p class="muted small">Ingen sett ennå denne uka.</p> : (
+              <ul class="muscles">
+                {v.muscles.map(([name, n]) => (
+                  <li key={name}>
+                    <span>{name[0]!.toUpperCase() + name.slice(1)}</span>
+                    <span class="track" aria-hidden="true"><i style={`width:${(n / scale) * 100}%`} /><b style={`left:${(WEEKLY_SETS / scale) * 100}%`} /></span>
+                    <strong class="right">{num(n)}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <section class="group">
+            <h2>Økter</h2>
+            <ul class="list end">
+              {v.recent.slice(0, limit).map((s) => (
+                <li key={s.id}>
+                  <button class="item" onClick={() => go(`historikk/${s.id}`)}>
+                    <span>{s.name}{s.bonus ? ' (bonus)' : ''}<small>{v.places.get(s.locationId)}</small></span>
+                    <span class="muted small right">{dayText(s.startedAt)}<br />{s.endedAt ? `${minutesBetween(s.startedAt, s.endedAt)} min` : ''}</span><Icon name="hoyre" small />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {v.count > limit && <button class="plain" onClick={() => setLimit(limit + 20)}>Vis flere økter</button>}
+          </section>
+        </>
+      )}
     </main>
   );
 }
 
-function month(t: number): string {
-  const s = new Date(t).toLocaleDateString('nb-NO', { month: 'long', year: 'numeric' });
-  return s[0]!.toUpperCase() + s.slice(1);
+function Card({ exercise, points }: { exercise: Exercise; points: ReturnType<typeof pointsFor> }) {
+  const metric = metricsFor(exercise.type)[0]!;
+  const values = points.map((p) => valueOf(metric, p)).filter((n): n is number => n !== null);
+  const last = values.at(-1);
+  if (last === undefined) return null;
+  const unit = { vekt: 'kg', styrke: 'kg', hjelp: 'kg hjelp', reps: 'reps', sekunder: 'sek', meter: 'm' }[metric];
+  const change = changeOf(metric, points);
+  const amount = change && num(Math.abs(change.amount));
+  const sign = change && (change.amount > 0 ? '+' : '−');
+  return (
+    <button class="mini-card" onClick={() => go(`ovelse/${exercise.id}`)}>
+      <span class="soft small">{exercise.name}</span>
+      <Sparkline values={values} />
+      <span class="figures"><b>{num(last)} {unit}</b>
+        {change && <span class="muted tiny">{change.amount === 0 ? 'uendret' : `${sign}${amount} ${change.unit === 'reps' ? 'reps' : metric === 'hjelp' ? 'kg' : unit}`}{metric === 'hjelp' ? ', lavere er bedre' : ''}</span>}
+        {!change && metric === 'hjelp' && <span class="muted tiny">lavere er bedre</span>}
+      </span>
+    </button>
+  );
 }

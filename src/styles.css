@@ -198,3 +198,32 @@ svg.ok { color: var(--accent); }
 .item.link { cursor: pointer; position: relative; }
 .list > li.flat { padding: .3rem 0; }
 .flush { margin-top: -.5rem; }
+
+/* Fremgang og grafer */
+.h { font-size: 1.125rem; }
+.baseline { align-items: baseline; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.2rem, 100%), 1fr)); gap: 8px; }
+.mini-card { display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: .4rem; text-align: left; padding: .8rem .85rem; border-radius: 20px; font-weight: 500; }
+.figures { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: .4rem; }
+.figures b { font-size: 1.1875rem; font-weight: 700; }
+.spark { width: 100%; height: auto; overflow: visible; }
+.line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.dot { fill: var(--accent); stroke: var(--bg); stroke-width: 3; }
+.spark .dot { stroke: none; }
+.dot.chosen { fill: var(--pick); }
+.grid { stroke: var(--empty); stroke-width: 1; }
+.axis { fill: var(--muted); font-size: .8125rem; }
+.axis.now { fill: var(--text); font-weight: 600; }
+.bar { fill: var(--mid); }
+.bar.now { fill: var(--accent); }
+.chart { width: 100%; min-width: 0; touch-action: pan-y; cursor: pointer; border-radius: 8px; }
+.chart svg { display: block; }
+.muscles { list-style: none; padding: 0; display: grid; gap: .75rem; font-size: 1.0625rem; }
+.muscles li { display: grid; grid-template-columns: 6.6rem minmax(0, 1fr) 2.4rem; align-items: center; gap: 8px; }
+.track { position: relative; height: 20px; }
+.track i { position: absolute; inset: 4px auto 4px 0; background: var(--accent); border-radius: 0 4px 4px 0; }
+.track b { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: var(--text); border: solid var(--bg); border-width: 0 2px; }
+summary { min-height: 48px; display: flex; align-items: center; color: var(--soft); font-weight: 500; cursor: pointer; }
+table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+th { text-align: left; color: var(--muted); font-weight: 500; }
+th, td { padding: .5rem .6rem .5rem 0; border-top: 1px solid var(--line); vertical-align: top; }

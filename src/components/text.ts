@@ -21,3 +21,8 @@ export function muscleText(e: Pick<Exercise, 'primary' | 'secondary'>): string {
   const t = e.secondary[0] ? `${e.primary} og ${e.secondary[0]}` : e.primary;
   return t[0]!.toUpperCase() + t.slice(1);
 }
+
+/** Enheten for vekt, med hva tallet gjelder. */
+export function kgUnit(e: Pick<Exercise, 'type' | 'equipment'>): string {
+  return e.type === 'assistert' ? 'kg hjelp' : e.equipment === 'to manualer' ? 'kg per manual' : e.equipment === 'bære' ? 'kg per hånd' : 'kg';
+}

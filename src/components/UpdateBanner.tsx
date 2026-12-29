@@ -5,7 +5,7 @@ export function UpdateBanner({ hidden }: { hidden: boolean }) {
   const { needRefresh: [ready], updateServiceWorker } = useRegisterSW();
   if (!ready || hidden) return null;
   return (
-    <div class="card update" role="status">
+    <div class="update" role="status">
       <span>En ny versjon er klar.</span><button onClick={() => updateServiceWorker(true)}>Oppdater</button>
     </div>
   );

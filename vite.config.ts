@@ -11,7 +11,7 @@ export default defineConfig({
       // 'prompt': en ny versjon tas aldri i bruk midt i en økt.
       registerType: 'prompt',
       includeAssets: ['ikon-180.png', 'ikon.svg'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,webp}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'] },
       manifest: {
         id: './',
         name: 'Jevnt',
@@ -22,8 +22,8 @@ export default defineConfig({
         scope: './',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#12171a',
-        theme_color: '#12171a',
+        background_color: '#0e1512',
+        theme_color: '#0e1512',
         icons: [
           { src: 'ikon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'ikon-512.png', sizes: '512x512', type: 'image/png' },

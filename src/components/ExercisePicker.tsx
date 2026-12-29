@@ -11,13 +11,13 @@ export function ExercisePicker({ title, current, onPick, onClose }: { title: str
   const rest = all.filter((e) => e.id !== current?.id && (!q || e.name.toLowerCase().includes(q) || e.primary.includes(q)));
   const suggested = q ? [] : rest.filter((e) => current?.alternatives.includes(e.id));
   const button = (e: Exercise) => (
-    <button key={e.id} class="wide between" onClick={() => onPick(e.id)}><span>{e.name}</span><span class="muted small nowrap">{e.primary}</span></button>
+    <li key={e.id}><button class="item" onClick={() => onPick(e.id)}><span>{e.name}</span><span class="muted small nowrap">{e.primary}</span></button></li>
   );
   return (
     <Sheet title={title} onClose={onClose}>
       <input type="search" placeholder="Søk etter øvelse eller muskel" aria-label="Søk" value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
-      {suggested.length > 0 && <><h3>Alternativer</h3><div class="stack">{suggested.map(button)}</div><h3>Alle øvelser</h3></>}
-      <div class="stack">{rest.filter((e) => !suggested.includes(e)).map(button)}</div>
+      {suggested.length > 0 && <><h3>Alternativer</h3><ul class="list">{suggested.map(button)}</ul><h3>Alle øvelser</h3></>}
+      <ul class="list">{rest.filter((e) => !suggested.includes(e)).map(button)}</ul>
       {rest.length === 0 && all.length > 0 && <p class="muted">Ingen treff.</p>}
     </Sheet>
   );

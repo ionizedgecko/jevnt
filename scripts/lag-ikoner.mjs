@@ -2,8 +2,8 @@
 import { writeFileSync } from 'node:fs';
 import { deflateSync, crc32 } from 'node:zlib';
 
-const BG = [18, 23, 26];
-const FG = [126, 217, 170];
+const BG = [14, 21, 18];
+const FG = [163, 228, 181];
 // Tre stolper som stiger jevnt: [x, y, bredde, høyde] i et felt på 100 × 100.
 const BARS = [[24, 54, 13, 22], [43.5, 40, 13, 36], [63, 26, 13, 50]];
 

@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^6.0.0",
     "dexie": "^4.4.7",
     "preact": "^11.3.0"
   },

@@ -16,7 +16,7 @@ const read = () => location.hash.replace(/^#\/?/, '') || 'idag';
 export function useRoute(): string {
   const [route, setRoute] = useState(read);
   useEffect(() => {
-    const f = () => { setRoute(read()); scrollTo(0, 0); };
+    const f = () => { setRoute(read()); };
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);

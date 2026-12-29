@@ -33,12 +33,12 @@ export function Keypad({ title, unit, value, scale, decimals, onSave, onClose, o
   return (
     <Sheet title={title} onClose={onClose}>
       <div class="row">
-        <button class="big" aria-label="Mindre" onClick={() => step(-1)}>−</button>
+        <button class="step" aria-label="Mindre" onClick={() => step(-1)}>−</button>
         <output class="keypad-value grow" aria-live="polite">{text || '–'} <small>{unit}</small></output>
-        <button class="big" aria-label="Mer" onClick={() => step(1)}>+</button>
+        <button class="step" aria-label="Mer" onClick={() => step(1)}>+</button>
       </div>
       {loads && current !== null && (
-        <p class="small muted" style="text-align:center">
+        <p class="small muted center">
           {plates
             ? plates.length ? `På hver side: ${group(plates)}` : 'Uten skiver'
             : `Kan ikke bygges med skivene dine. Nærmeste under: ${num(loads.findLast((l) => l.kg <= current)?.kg ?? loads[0]!.kg)} kg`}

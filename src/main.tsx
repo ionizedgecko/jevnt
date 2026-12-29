@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { App } from './app';
 import { ensureSeed } from './db/seed';
+import '@fontsource-variable/figtree/index.css';
 import './styles.css';
 
 const root = document.getElementById('app')!;

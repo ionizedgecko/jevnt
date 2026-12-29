@@ -89,9 +89,12 @@ main.okt { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
 .set.done .value { background: none; }
 .set .tick { font-size: 1.5rem; }
 .set.done .tick { background: var(--accent); color: var(--on-accent); }
-.rir { display: flex; align-items: center; gap: 6px; padding-top: 8px; }
-.rir > span { flex: 1; }
-.rir button { padding: 0; }
+.set-no { flex-direction: column; line-height: 1.15; }
+.set-no small { font-size: .7rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.set.done .set-no { opacity: 1; }
+.reps-left { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; scroll-margin-bottom: calc(150px + env(safe-area-inset-bottom)); }
+.reps-left .row { gap: 8px; }
+.reps-left .grow { padding: 0; }
 .routine { padding-left: 1.4rem; display: grid; gap: 12px; }
 .bottom {
   position: fixed; inset: auto 0 0; margin: 0 auto; max-width: 480px; z-index: 2; display: grid; gap: 10px;

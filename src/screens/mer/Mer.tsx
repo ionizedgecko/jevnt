@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useLive } from '../../components/hooks';
 import { Sheet } from '../../components/Sheet';
-import { signal, unlockAudio } from '../../components/signal';
+import { signal, unlockAudio, type VibrationResult } from '../../components/signal';
 import { exportBackup, markBackedUp, restoreBackup } from '../../db/backup';
 import { db } from '../../db/db';
 import { importStartFile } from '../../db/seed';
@@ -28,6 +28,7 @@ export function Mer() {
   }), []);
   const persisted = useLive(async () => (await navigator.storage?.persisted?.()) ?? false, []);
   const [message, setMessage] = useState('');
+  const [test, setTest] = useState<VibrationResult | null>(null);
   const [pending, setPending] = useState<Backup | null>(null);
   if (!v) return null;
   const { settings, home, snapshot } = v;
@@ -82,7 +83,27 @@ export function Mer() {
         <h2>Under økten</h2>
         <label class="check"><input type="checkbox" checked={settings.sound} onChange={(e) => set({ sound: e.currentTarget.checked })} />Lyd når pausen er over</label>
         <label class="check"><input type="checkbox" checked={settings.vibration} onChange={(e) => set({ vibration: e.currentTarget.checked })} />Vibrasjon når pausen er over</label>
-        <button class="wide" onClick={() => { unlockAudio(); signal(settings.sound, settings.vibration); }}>Prøv signalet</button>
+        <button class="wide" onClick={() => { unlockAudio(); setTest(signal(true, true)); }}>Test lyd og vibrasjon</button>
+        {test && (
+          <div class="stack small" role="status">
+            <ul class="list">
+              <li class="row between"><span>Vibrasjon er slått på i appen</span><strong>{settings.vibration ? 'Ja' : 'Nei'}</strong></li>
+              <li class="row between"><span>Nettleseren støtter vibrasjon</span><strong>{test === 'støttes ikke' ? 'Nei' : 'Ja'}</strong></li>
+              <li class="row between"><span>Nettleseren godtok forsøket</span><strong>{test === 'godtatt' ? 'Ja' : 'Nei'}</strong></li>
+            </ul>
+            {test === 'støttes ikke' ? <p>Denne nettleseren kan ikke vibrere. Prøv Chrome på Android.</p> : (
+              <>
+                <p>Kjente du tre vibrasjoner? Hvis ikke, sjekk dette på telefonen:</p>
+                <ol class="routine">
+                  <li>Står telefonen på lydløs? Da stopper Chrome vibrasjonen, selv om forsøket godtas. Velg lyd eller vibrering, og test på nytt.</li>
+                  <li>Åpne Innstillinger, og søk etter «vibrasjon». Slå på vibrasjon, også for medier og berøring hvis telefonen har egne valg for det.</li>
+                  <li>Slå av strømsparing, og test på nytt.</li>
+                  <li>Oppdater Chrome i Play Butikk.</li>
+                </ol>
+              </>
+            )}
+          </div>
+        )}
         <p class="small muted">Signalet virker når appen er åpen. Er skjermen låst eller en annen app åpen, kan det utebli. Tiden er likevel riktig når du kommer tilbake.</p>
       </section>
 

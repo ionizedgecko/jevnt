@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { ExercisePicker } from '../../components/ExercisePicker';
 import { useLive } from '../../components/hooks';
 import { Keypad } from '../../components/Keypad';
@@ -8,10 +8,12 @@ import { exerciseHistory } from '../../db/queries';
 import { completeSet, patchExercise, patchSession, patchSet, setStep, swapExercise, undoSet, type SetValues } from '../../db/sessions';
 import { kg, num } from '../../logic/format';
 import { goalFor } from '../../logic/plan';
+import { setToAsk } from '../../logic/repsLeft';
 import { lightMode, lightSets, reason, suggestSet } from '../../logic/suggest';
 import { type Scale, scaleFor } from '../../logic/weights';
 import type { Exercise, Location, Session, SessionExercise, SetRow, SetType } from '../../types';
 import { PainSheet } from './PainSheet';
+import { RepsLeft } from './RepsLeft';
 
 type Field = keyof SetValues;
 type Draft = Partial<SetValues> & { type?: SetType };
@@ -21,6 +23,8 @@ const FIELD: Record<Exclude<Field, 'kg'>, { unit: string; name: string; step: nu
   reps: { unit: 'reps', name: 'Reps', step: 1 }, meters: { unit: 'm', name: 'Meter', step: 5 }, seconds: { unit: 'sek', name: 'Sekunder', step: 5 },
 };
 
+const rirText = (n: number) => (n === 4 ? '4+' : String(n));
+
 interface Props { session: Session; ex: SessionExercise; exercise: Exercise; loc: Location; sets: SetRow[] }
 
 export function ExerciseView({ session, ex, exercise, loc, sets }: Props) {
@@ -28,17 +32,23 @@ export function ExerciseView({ session, ex, exercise, loc, sets }: Props) {
   const [editing, setEditing] = useState<{ slot: number; field: Field } | null>(null);
   const [panel, setPanel] = useState<'smerte' | 'bytt' | null>(null);
   const history = useLive(() => exerciseHistory(session.id, session.locationId, exercise), [session.id, exercise.id]);
+  const [asking, setAsking] = useState<string | null>(null);
+  const doneSlots = new Map(sets.map((s) => [s.order, s]));
+  const slots = Math.max(ex.plannedSets, ...sets.map((s) => s.order + 1), 0);
+  const workLeft = Array.from({ length: slots }, (_, n) => !doneSlots.has(n) && (drafts[n]?.type ?? 'arbeid') === 'arbeid').filter(Boolean).length;
+  const countsReps = exercise.type !== 'distanse' && exercise.type !== 'tid';
+  const latestId = [...sets].sort((a, b) => b.completedAt - a.completedAt)[0]?.id;
+  // Nytt sett lukker et åpent spørsmål. Bare siste arbeidssett åpner et nytt.
+  useEffect(() => { setAsking(countsReps ? setToAsk(sets, workLeft, Date.now()) : null); }, [latestId]);
   if (!history) return null;
 
   const goal = goalFor(ex.targets, session.phase);
   const scale = scaleFor(loc, exercise);
   const reference = loc.references[exercise.id];
-  const bySlot = new Map(sets.map((s) => [s.order, s]));
+  const bySlot = doneSlots;
   const work = sets.filter((s) => s.type === 'arbeid');
-  const slots = Math.max(ex.plannedSets, ...sets.map((s) => s.order + 1), 0);
   const amountField: Exclude<Field, 'kg'> = exercise.type === 'distanse' ? 'meters' : exercise.type === 'tid' ? 'seconds' : 'reps';
   const hasKg = exercise.type !== 'kroppsvekt';
-  const latest = [...sets].sort((a, b) => b.completedAt - a.completedAt)[0];
 
   let workIndex = 0;
   let carried: number | null | undefined;
@@ -83,6 +93,7 @@ export function ExerciseView({ session, ex, exercise, loc, sets }: Props) {
   const edited = editing && rows[editing.slot];
   const editScale: Scale = editing?.field === 'kg' || !editing ? scale : { step: FIELD[editing.field].step };
   const lastRow = rows.at(-1);
+  const asked = rows.find((r) => r.done && r.done.id === asking);
   const kgName = exercise.type === 'assistert' ? 'kg hjelp' : exercise.equipment === 'to manualer' ? 'kg per manual' : exercise.equipment === 'bære' ? 'kg per hånd' : 'kg';
 
   return (
@@ -103,9 +114,13 @@ export function ExerciseView({ session, ex, exercise, loc, sets }: Props) {
         {rows.map((r) => (
           <div key={r.slot}>
             <div class={`set${r.done ? ' done' : ''}`}>
-              <button class="set-no" disabled={!!r.done} aria-label={`${TYPE_NAME[r.type]}. Trykk for å endre type`}
-                onClick={() => setDrafts({ ...drafts, [r.slot]: { ...drafts[r.slot], type: NEXT_TYPE[r.type] } })}>
-                {r.type === 'arbeid' ? r.number : r.type === 'oppvarming' ? 'O' : 'D'}
+              <button class="set-no" disabled={!!r.done && (r.type !== 'arbeid' || !countsReps)}
+                aria-label={r.done ? `Reps igjen i sett ${r.slot + 1}${r.done.rir === null ? '' : `: ${rirText(r.done.rir)}`}. Trykk for å endre` : `${TYPE_NAME[r.type]}. Trykk for å endre type`}
+                onClick={() => (r.done
+                  ? setAsking(asking === r.done.id ? null : r.done.id)
+                  : setDrafts({ ...drafts, [r.slot]: { ...drafts[r.slot], type: NEXT_TYPE[r.type] } }))}>
+                <span>{r.type === 'arbeid' ? r.number : r.type === 'oppvarming' ? 'O' : 'D'}</span>
+                {r.done && r.type === 'arbeid' && countsReps && <small>{r.done.rir === null ? 'igjen?' : `${rirText(r.done.rir)} igjen`}</small>}
               </button>
               {hasKg && (
                 <button class="value" aria-label={`Vekt i sett ${r.slot + 1}`} onClick={() => setEditing({ slot: r.slot, field: 'kg' })}>
@@ -117,16 +132,12 @@ export function ExerciseView({ session, ex, exercise, loc, sets }: Props) {
               </button>
               <button class={`tick${r.slot === nextSlot ? ' next-set' : ''}`} aria-pressed={!!r.done} aria-label={r.done ? `Angre sett ${r.slot + 1}` : `Fullfør sett ${r.slot + 1}`} onClick={() => toggle(r)}>{r.done ? '✓' : <span class="ring" />}</button>
             </div>
-            {r.done && r.done.id === latest?.id && r.type === 'arbeid' && (amountField === 'reps') && (
-              <div class="rir" role="group" aria-label="Reps igjen">
-                <span class="small muted">Reps igjen?</span>
-                {[0, 1, 2, 3, 4].map((n) => (
-                  <button key={n} aria-pressed={r.done!.rir === n} onClick={() => patchSet(r.done!.id, { rir: r.done!.rir === n ? null : n })}>{n === 4 ? '4+' : n}</button>
-                ))}
-              </div>
-            )}
           </div>
         ))}
+        {asked?.done && (
+          <RepsLeft key={asked.done.id} set={asked.done} name={`Sett ${asked.number}`} phase={session.phase} onClose={() => setAsking(null)}
+            onAnswer={async (rir) => { await patchSet(asked.done!.id, { rir }); setAsking(null); }} />
+        )}
         <div class="row">
           <button class="grow" onClick={() => patchExercise(ex.id, { plannedSets: slots + 1 })}>+ Sett</button>
           <button class="grow" disabled={!lastRow || !!lastRow.done} onClick={() => patchExercise(ex.id, { plannedSets: slots - 1 })}>− Sett</button>

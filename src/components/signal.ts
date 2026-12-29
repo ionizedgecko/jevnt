@@ -6,9 +6,24 @@ export function unlockAudio(): void {
   if (ctx.state === 'suspended') void ctx.resume();
 }
 
-export function signal(sound: boolean, vibration: boolean): void {
-  if (vibration) navigator.vibrate?.([200, 100, 200]);
-  if (!sound || !ctx) return;
+/** Tre tydelige vibrasjoner på 300 ms når pausen er ferdig. */
+const PATTERN = [300, 150, 300, 150, 300];
+
+export type VibrationResult = 'av' | 'støttes ikke' | 'godtatt' | 'avvist';
+
+/** «godtatt» betyr at nettleseren tok imot forsøket. Telefonen kan likevel la være å vibrere, for eksempel på lydløs. */
+function vibrate(): VibrationResult {
+  if (typeof navigator.vibrate !== 'function') return 'støttes ikke';
+  return navigator.vibrate(PATTERN) ? 'godtatt' : 'avvist';
+}
+
+export function signal(sound: boolean, vibration: boolean): VibrationResult {
+  const result = vibration ? vibrate() : 'av';
+  if (sound && ctx) beep(ctx);
+  return result;
+}
+
+function beep(ctx: AudioContext): void {
   for (const [i, freq] of [660, 880].entries()) {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();

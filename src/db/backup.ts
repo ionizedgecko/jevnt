@@ -11,7 +11,7 @@ export async function exportBackup(): Promise<{ text: string; filename: string; 
     for (const t of dataTables()) tables[t.name] = await t.toArray();
   });
   const sessions = tables.sessions!.filter((s) => (s as unknown as { status: string }).status === 'fullført').length;
-  return { text: JSON.stringify(makeBackup(tables, new Date())), filename: `treningsapp-kopi-${dateKey(Date.now())}.json`, sessions };
+  return { text: JSON.stringify(makeBackup(tables, new Date())), filename: `jevnt-kopi-${dateKey(Date.now())}.json`, sessions };
 }
 
 export async function markBackedUp(sessions: number): Promise<void> {

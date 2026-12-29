@@ -14,4 +14,5 @@ test('avviser feil med en forklaring', () => {
   expect(() => parseStartFile(file({ hytta: {} }), known)).toThrow('Ukjent sted');
   expect(() => parseStartFile(file({ hjemme: { references: { tull: { kg: 1, text: '' } } } }), known)).toThrow('Ukjent øvelse');
   expect(() => parseStartFile(file({ hjemme: { barbell: { bar: 'x' } } }), known)).toThrow('vektstangen');
+  expect(() => parseStartFile(file({ hjemme: { routines: { oppvarming: 'gå' } } }), known)).toThrow('oppvarmingen');
 });

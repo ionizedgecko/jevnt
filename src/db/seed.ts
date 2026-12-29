@@ -40,10 +40,17 @@ export async function ensureSeed(): Promise<void> {
 export async function importStartFile(text: string): Promise<string> {
   const file = parseStartFile(text, new Set(await db.exercises.toCollection().primaryKeys()));
   let refs = 0;
-  await db.transaction('rw', db.locations, async () => {
-    for (const [id, l] of Object.entries(file.locations)) {
+  await db.transaction('rw', db.locations, db.workoutTemplates, async () => {
+    for (const [id, { routines, ...l }] of Object.entries(file.locations)) {
       refs += Object.keys(l.references ?? {}).length;
       await db.locations.update(id, { ...l, updatedAt: Date.now() });
+      const loc = await db.locations.get(id);
+      if (routines && loc) {
+        await db.workoutTemplates.where('programId').equals(loc.programId).modify((w) => {
+          w.routines = w.routines.map((r) => ({ ...r, items: routines[r.part] ?? r.items }));
+          w.updatedAt = Date.now();
+        });
+      }
     }
   });
   return `Startfilen er lest: utstyr og ${refs} tidligere vekter er lagt inn.`;

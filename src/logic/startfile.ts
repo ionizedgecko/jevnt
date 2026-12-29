@@ -1,7 +1,9 @@
-import type { Barbell, Dumbbells, Plate, Reference } from '../types';
+import type { Barbell, Dumbbells, Plate, Reference, RoutinePart } from '../types';
 
 export interface StartLocation {
   endDate?: string; barbell?: Barbell; dumbbells?: Dumbbells; references?: Record<string, Reference>;
+  /** Egne tekster for oppvarming, kondisjon eller tøying på stedet. */
+  routines?: Partial<Record<RoutinePart, string[]>>;
 }
 export interface StartFile { format: 'jevnt-startfil'; version: 1; locations: Record<string, StartLocation> }
 
@@ -24,6 +26,10 @@ export function parseStartFile(text: string, knownExercises: Set<string>): Start
     if (b !== undefined && !(obj(b) && isNum(b.bar) && isNum(b.collars) && plates(b.plates))) throw new Error('Feil i vektstangen.');
     const d = l.dumbbells;
     if (d !== undefined && !(obj(d) && isNum(d.handle) && plates(d.plates) && typeof d.singleConfirmed === 'boolean' && isNum(d.singleUnconfirmedMax))) throw new Error('Feil i manualene.');
+    if (l.routines !== undefined) {
+      const ok = obj(l.routines) && Object.entries(l.routines).every(([part, items]) => ['oppvarming', 'kondisjon', 'toying'].includes(part) && Array.isArray(items) && items.every((i) => typeof i === 'string'));
+      if (!ok) throw new Error('Feil i oppvarmingen eller tøyingen.');
+    }
     if (l.references !== undefined) {
       if (!obj(l.references)) throw new Error('Feil i de tidligere vektene.');
       for (const [ex, r] of Object.entries(l.references)) {

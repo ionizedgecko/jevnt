@@ -14,7 +14,7 @@ export default defineConfig({
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,webp}'] },
       manifest: {
         id: './',
-        name: 'Jevnt: treningsdagbok',
+        name: 'Jevnt',
         short_name: 'Jevnt',
         description: 'Personlig treningsdagbok som virker uten nett',
         lang: 'nb',
@@ -32,5 +32,5 @@ export default defineConfig({
       },
     }),
   ],
-  test: { include: ['src/**/*.test.ts'] },
+  test: { include: ['src/**/*.test.ts', 'privat/**/*.test.ts'] },
 });

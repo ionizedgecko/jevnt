@@ -5,6 +5,7 @@ PLAN.md
 privat/
 *.privat.json
 treningsapp-kopi-*.json
+jevnt-kopi-*.json
 
 node_modules/
 dist/

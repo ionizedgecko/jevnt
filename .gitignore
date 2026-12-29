@@ -2,6 +2,8 @@
 OM-MEG.md
 SPEC.md
 PLAN.md
+CLAUDE.md
+PROMPTER.md
 privat/
 *.privat.json
 treningsapp-kopi-*.json

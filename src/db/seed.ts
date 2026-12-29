@@ -1,0 +1,50 @@
+import { EXERCISES } from '../data/exercises';
+import { PROGRAMS } from '../data/programs';
+import { parseStartFile } from '../logic/startfile';
+import type { Location } from '../types';
+import { db, row } from './db';
+
+/** Økes når innebygde øvelser endres. */
+const SEED_VERSION = 1;
+
+const location = (id: string, name: string): Location => ({
+  ...row(id), name, programId: id, nextIndex: 0, endDate: null, barbell: null, dumbbells: null, steps: id === 'senter' ? { pallof: 2.5 } : {}, references: {},
+});
+
+/** Legger inn startinnhold som mangler. Overskriver aldri programmer, steder eller økter. */
+export async function ensureSeed(): Promise<void> {
+  const current = await db.settings.get('app');
+  if (current && current.seedVersion >= SEED_VERSION) return;
+  await db.transaction('rw', [db.settings, db.exercises, db.programs, db.workoutTemplates, db.templateExercises, db.locations, db.trainingBlocks], async () => {
+    await db.exercises.bulkPut(EXERCISES.map((e) => ({ ...e, ...row(e.id) })));
+    for (const p of PROGRAMS) {
+      if (await db.programs.get(p.id)) continue;
+      await db.programs.add({ ...row(p.id), name: p.name, locationId: p.locationId });
+      await db.workoutTemplates.bulkAdd(p.workouts.map((w, order) => ({ ...row(w.id), programId: p.id, name: w.name, short: w.short, routines: w.routines, order })));
+      await db.templateExercises.bulkAdd(p.workouts.flatMap((w) => w.items.map((i, order) => ({ ...row(`${w.id}-${order}`), workoutId: w.id, order, ...i }))));
+    }
+    if (!(await db.locations.get('senter'))) await db.locations.add(location('senter', 'Treningssenter'));
+    if (!(await db.locations.get('hjemme'))) await db.locations.add(location('hjemme', 'Hjemme'));
+    if (!(await db.trainingBlocks.count())) await db.trainingBlocks.add({ ...row(), start: Date.now(), end: null, focus: 'grunnstyrke', length: 16 });
+    if (current) await db.settings.update('app', { seedVersion: SEED_VERSION, updatedAt: Date.now() });
+    else {
+      await db.settings.add({
+        ...row('app'), locationId: 'senter', today: null, weeklyGoal: 2, easySessions: 4, sound: true, vibration: true, theme: 'mørk',
+        sessionsAtBackup: 0, lastBackupAt: null, seedVersion: SEED_VERSION,
+      });
+    }
+  });
+}
+
+/** Leser den private startfilen. Endrer bare utstyr, tidligere vekter og sluttdato. */
+export async function importStartFile(text: string): Promise<string> {
+  const file = parseStartFile(text, new Set(await db.exercises.toCollection().primaryKeys()));
+  let refs = 0;
+  await db.transaction('rw', db.locations, async () => {
+    for (const [id, l] of Object.entries(file.locations)) {
+      refs += Object.keys(l.references ?? {}).length;
+      await db.locations.update(id, { ...l, updatedAt: Date.now() });
+    }
+  });
+  return `Startfilen er lest: utstyr og ${refs} tidligere vekter er lagt inn.`;
+}

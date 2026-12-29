@@ -1,0 +1,38 @@
+import type { Exercise } from '../types';
+
+type Def = Omit<Exercise, 'createdAt' | 'updatedAt'>;
+const e = (
+  id: string, name: string, primary: Def['primary'], secondary: Def['secondary'], equipment: Def['equipment'],
+  cue: string, alternatives: string[] = [], type: Def['type'] = equipment === 'kropp' ? 'kroppsvekt' : 'vekt', perSide = false,
+): Def => ({ id, name, primary, secondary, equipment, type, cue, alternatives, perSide });
+
+export const EXERCISES: Def[] = [
+  // Treningssenter
+  e('beinpress', 'Beinpress', 'forside lår', ['sete'], 'maskin', 'Bruk en dybde knærne tåler. Press med hele foten.', ['goblet-squat', 'glute-bridge']),
+  e('rdl-manualer', 'Rumensk markløft med manualer', 'bakside lår', ['sete', 'rygg'], 'to manualer', 'Skyv hoften bakover, og hold manualene tett på lårene.', ['kabel-pull-through', 'glute-drive']),
+  e('brystpress', 'Brystpressmaskin', 'bryst', ['triceps', 'skuldre'], 'maskin', 'Velg et grep som er godt for fingre og håndledd.', ['manualpress', 'pushup-knestaende']),
+  e('kabelroing', 'Sittende kabelroing', 'rygg', ['biceps'], 'kabel', 'Trekk albuene bak, uten å lene deg langt tilbake.', ['roing-bryststotte', 'enarms-roing']),
+  e('farmers-carry', 'Farmer\'s carry', 'mage', ['rygg'], 'bære', 'Gå rolig og rakt. Bytt til statisk hold hvis føtter eller ankler plager.', ['statisk-hold'], 'distanse'),
+  e('nedtrekk', 'Nedtrekk', 'rygg', ['biceps'], 'kabel', 'Trekk stangen mot øvre del av brystet. Velg et godt grep.', ['assistert-pullup', 'kabelroing']),
+  e('goblet-squat', 'Goblet squat', 'forside lår', ['sete', 'mage'], 'en manual', 'Bruk en dybde knærne tåler, gjerne til benk eller boks.', ['beinpress', 'glute-bridge']),
+  e('hip-thrust', 'Hip thrust', 'sete', ['bakside lår'], 'stang', 'Hold ribbeina nede, og klem setet på toppen.', ['glute-drive', 'glute-bridge-stang', 'glute-bridge']),
+  e('manualpress', 'Manualpress på benk', 'bryst', ['triceps', 'skuldre'], 'to manualer', 'Hold håndleddene rette, og senk rolig.', ['brystpress', 'floor-press']),
+  e('assistert-pullup', 'Assistert pull-up', 'rygg', ['biceps'], 'assistert', 'Tallet er kg hjelp. Mindre hjelp er tyngre.', ['nedtrekk'], 'assistert'),
+  e('skulderpress-maskin', 'Skulderpressmaskin', 'skuldre', ['triceps'], 'maskin', 'Stopp før skuldrene klager. Velg et godt grep.', ['sidehev', 'skulderpress']),
+  e('pallof', 'Pallof press', 'mage', [], 'kabel', 'Stå stødig, og ikke la kabelen vri deg.', ['dead-bug'], 'vekt', true),
+  // Hjemme
+  e('rdl-stang', 'Rumensk markløft med stang', 'bakside lår', ['sete', 'rygg'], 'stang', 'Skyv hoften bakover, og hold stangen tett på lårene.', ['glute-bridge-stang', 'glute-bridge']),
+  e('glute-bridge-stang', 'Glute bridge med stang', 'sete', ['bakside lår'], 'stang', 'Bruk polstring på hoften. Klem setet på toppen.', ['glute-bridge']),
+  e('glute-bridge', 'Glute bridge med manual', 'sete', ['bakside lår'], 'en manual', 'Hold manualen på hoften. Klem setet på toppen.', ['glute-bridge-stang']),
+  e('floor-press', 'Floor press', 'bryst', ['triceps', 'skuldre'], 'to manualer', 'La overarmene berøre gulvet rolig før du presser.', ['pushup-knestaende']),
+  e('enarms-roing', 'Enarms roing', 'rygg', ['biceps'], 'en manual', 'Støtt deg godt, og trekk albuen mot hoften.', ['kabelroing', 'roing-bryststotte'], 'vekt', true),
+  e('skulderpress', 'Skulderpress', 'skuldre', ['triceps'], 'to manualer', 'Hold ribbeina nede, og stopp før skuldrene klager.', ['sidehev']),
+  e('dead-bug', 'Dead bug', 'mage', [], 'kropp', 'Hold korsryggen mot gulvet hele tiden.', ['pallof'], 'kroppsvekt', true),
+  e('pushup-knestaende', 'Knestående push-ups', 'bryst', ['triceps', 'skuldre'], 'kropp', 'Hold kroppen rett fra kne til skulder.', ['floor-press', 'brystpress']),
+  // Alternativer
+  e('kabel-pull-through', 'Kabel pull-through', 'sete', ['bakside lår'], 'kabel', 'Skyv hoften bakover, og reis deg med setet.', ['glute-drive']),
+  e('glute-drive', 'Glute drive', 'sete', ['bakside lår'], 'maskin', 'Press med hælene, og klem setet på toppen.', ['hip-thrust']),
+  e('roing-bryststotte', 'Romaskin med bryststøtte', 'rygg', ['biceps'], 'maskin', 'Hold brystet mot puten, og trekk albuene bak.', ['kabelroing']),
+  e('statisk-hold', 'Statisk hold', 'mage', ['rygg'], 'bære', 'Stå rakt med en vekt i hver hånd.', ['farmers-carry'], 'tid'),
+  e('sidehev', 'Sidehev', 'skuldre', [], 'to manualer', 'Bruk lett vekt, og løft til skulderhøyde.', ['skulderpress']),
+];

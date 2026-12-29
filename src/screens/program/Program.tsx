@@ -24,7 +24,7 @@ export function Program() {
     const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
     return {
       locations, loc, easy: phaseFor(await db.sessions.toArray(), settings.easySessions) === 'rolig',
-      workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc.id !== 'senter'))),
+      workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc))),
     };
   }, [place]);
   if (!v) return <main />;

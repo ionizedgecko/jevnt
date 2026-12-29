@@ -6,11 +6,12 @@ import { PlaceButton, PlaceSheet } from '../../components/PlaceSheet';
 import { Sheet } from '../../components/Sheet';
 import { goalText } from '../../components/text';
 import { todayView } from '../../db/queries';
+import { startStretch } from '../../db/routine';
 import { startSession } from '../../db/sessions';
 
 export function Idag() {
   const v = useLive(todayView, []);
-  const [panel, setPanel] = useState<'sted' | 'økt' | null>(null);
+  const [panel, setPanel] = useState<'sted' | 'økt' | 'tøying' | null>(null);
   if (!v) return <main />;
   const { loc, next, settings, active, period } = v;
   const start = async (workoutId: string | null) => { await startSession(loc.id, workoutId); go('okt'); };
@@ -38,6 +39,7 @@ export function Idag() {
             <span>{Math.min(v.week, settings.weeklyGoal)} av {settings.weeklyGoal} denne uka{extra > 0 ? ` + ${extra} bonus` : ''}</span>
           </div>
         </div>
+        {active?.kind === 'tøying' && <p class="soft">Tøyingen teller ikke som styrkeøkt. Neste styrkeøkt er {next.workout.name}.</p>}
         {active && !empty && <p class="soft">Du har en uferdig økt. Alt du har fullført, er lagret.</p>}
         {!empty && (
           <ul class="list">
@@ -57,10 +59,21 @@ export function Idag() {
         {active
           ? <button class="primary" onClick={() => go('okt')}>Fortsett økt</button>
           : <button class="primary" onClick={() => start(next.workout.id)}>Start økt</button>}
-        {!active && <div class="actions"><button class="plain" onClick={() => setPanel('økt')}>Bytt økt</button></div>}
+        {!active && <div class="actions"><button class="plain" onClick={() => setPanel('økt')}>Bytt økt</button><button class="plain" onClick={() => setPanel('tøying')}>Bare tøying</button></div>}
       </div>
 
       {panel === 'sted' && <PlaceSheet places={v.locations} current={loc.id} temporary={loc.id !== settings.locationId} onClose={() => setPanel(null)} />}
+      {panel === 'tøying' && (
+        <Sheet title="Bare tøying" onClose={() => setPanel(null)}>
+          <p class="soft small">Teller ikke som styrkeøkt. Alle øvelsene kan gjøres {loc.id === 'hjemme' ? 'hjemme' : 'på treningssenteret'}.</p>
+          <ul class="list">
+            {v.stretch.map((s) => (
+              <li key={s.minutes}><button class="item" onClick={async () => { await startStretch(loc.id, s.minutes); go('okt'); }}>
+                <span>{s.minutes} minutter<small>Anslått tid: {s.about} min</small></span><Icon name="hoyre" small /></button></li>
+            ))}
+          </ul>
+        </Sheet>
+      )}
       {panel === 'økt' && (
         <Sheet title="Bytt økt" onClose={() => setPanel(null)}>
           <ul class="list">

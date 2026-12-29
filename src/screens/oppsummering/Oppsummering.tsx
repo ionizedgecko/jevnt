@@ -3,15 +3,18 @@ import { Icon } from '../../components/Icon';
 import { dayText, setText } from '../../components/text';
 import { db } from '../../db/db';
 import { patchSession, sessionExercises } from '../../db/sessions';
+import { isStrength } from '../../logic/plan';
 import { feelOf } from '../../logic/feel';
 import { liftedKg, minutesBetween } from '../../logic/summary';
 import type { Exercise } from '../../types';
+
+const PART = { oppvarming: 'Oppvarming', kondisjon: 'Kondisjon', toying: 'Tøying' };
 
 async function load(id: string) {
   const s = await db.sessions.get(id);
   if (!s) return null;
   const [exs, sets, steps, loc] = await Promise.all([
-    sessionExercises(id), db.sets.where('sessionId').equals(id).sortBy('order'), db.routineSteps.where('sessionId').equals(id).toArray(), db.locations.get(s.locationId),
+    sessionExercises(id), db.sets.where('sessionId').equals(id).sortBy('order'), db.routineSteps.where('sessionId').equals(id).sortBy('createdAt'), db.locations.get(s.locationId),
   ]);
   const exercises = (await db.exercises.bulkGet(exs.map((e) => e.exerciseId))) as Exercise[];
   const workouts = loc ? await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order') : [];
@@ -25,21 +28,35 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
   if (v === null) return <main><h1>Fant ikke økten</h1><button onClick={() => go('fremgang')}>Til Fremgang</button></main>;
   const { s, exs, exercises, sets, steps } = v;
   const total = sets.reduce((sum, x) => sum + liftedKg(x, exercises[exs.findIndex((e) => e.id === x.sessionExerciseId)]!), 0);
+  const strength = isStrength(s);
+  const moves = [...new Map(steps.filter((x) => x.key && x.status === 'fullført').map((x) => [x.name, x])).values()];
+  const count = (name: string) => steps.filter((x) => x.key && x.name === name && x.status === 'fullført').length;
+  // Deler jeg begynte på uten å fullføre, vises også.
+  const parts = (['oppvarming', 'kondisjon', 'toying'] as const).flatMap((p) => {
+    const mine = steps.filter((x) => x.part === p);
+    const whole = mine.find((x) => !x.key);
+    return mine.length ? [`${PART[p]}: ${whole?.status === 'fullført' ? 'fullført' : mine.some((x) => x.key && x.status === 'fullført') ? 'delvis gjort' : whole?.status ?? 'hoppet over'}`] : [];
+  });
   const work = sets.filter((x) => x.type !== 'oppvarming').length;
   return (
     <>
       <main>
         {fromHistory && <button class="plain back" onClick={() => history.back()}><Icon name="venstre" />Tilbake</button>}
         <div>
-          <h1>{fromHistory ? s.name : 'Økten er lagret'}</h1>
-          <p class="soft body">{fromHistory ? '' : `${s.name}, `}{dayText(s.startedAt)}, {v.loc?.name}{s.bonus ? ', bonusøkt' : ''}{s.phase === 'rolig' ? ', rolig start' : ''}</p>
+          <h1>{fromHistory ? s.name : strength ? 'Økten er lagret' : 'Tøyingen er lagret'}</h1>
+          <p class="soft body">{fromHistory || !strength ? '' : `${s.name}, `}{dayText(s.startedAt)}, {v.loc?.name}{s.bonus ? ', bonusøkt' : ''}{strength && s.phase === 'rolig' ? ', rolig start' : ''}</p>
         </div>
         <section class="stats">
           <div><b>{s.endedAt ? minutesBetween(s.startedAt, s.endedAt) : '–'}</b><span class="muted small">minutter</span></div>
-          <div><b>{work}</b><span class="muted small">arbeidssett</span></div>
-          <div><b class="nowrap">{Math.round(total).toLocaleString('nb-NO')}</b><span class="muted small">kg løftet</span></div>
+          {strength ? (
+            <>
+              <div><b>{work}</b><span class="muted small">arbeidssett</span></div>
+              <div><b class="nowrap">{Math.round(total).toLocaleString('nb-NO')}</b><span class="muted small">kg løftet</span></div>
+            </>
+          ) : <div><b>{moves.length}</b><span class="muted small">øvelser</span></div>}
         </section>
         <ul class="list end">
+          {!strength && moves.map((m) => <li key={m.id} class="row between"><span>{m.name}</span><span class="muted nowrap">{m.sec ? `${count(m.name)} × ${m.sec} sek` : `${m.reps} reps`}</span></li>)}
           {exs.map((e, i) => {
             const mine = sets.filter((x) => x.sessionExerciseId === e.id);
             return (
@@ -52,9 +69,9 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
             );
           })}
         </ul>
-        {steps.length > 0 && <p class="small muted">{steps.map((x) => `${x.name}: ${x.status}`).join(', ')}</p>}
+        {strength && parts.length > 0 && <p class="small muted">{parts.join(', ')}</p>}
         <section class="stack">
-          <h2>Hvordan var økten?</h2>
+          <h2>Hvordan var {strength ? 'økten' : 'tøyingen'}?</h2>
           <div class="row" role="group" aria-label="Vurdering fra 1, dårlig, til 5, veldig bra">
             {[1, 2, 3, 4, 5].map((n) => <button key={n} class="grow" aria-pressed={s.rating === n} onClick={() => patchSession(id, { rating: s.rating === n ? null : n })}>{n}</button>)}
           </div>
@@ -64,7 +81,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
       </main>
       {!fromHistory && (
         <div class="foot">
-          {v.next && <p class="small soft">Neste gang: {v.next.name}, {v.next.short.toLowerCase()}. Vektene fra i dag er fylt ut når du gjør øvelsene igjen.</p>}
+          {strength && v.next && <p class="small soft">Neste gang: {v.next.name}, {v.next.short.toLowerCase()}. Vektene fra i dag er fylt ut når du gjør øvelsene igjen.</p>}
           <button class="primary" onClick={() => go('idag', true)}>Ferdig</button>
         </div>
       )}

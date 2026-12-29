@@ -14,7 +14,21 @@ export interface Exercise extends Row {
 export interface Program extends Row { name: string; locationId: string }
 
 export type RoutinePart = 'oppvarming' | 'kondisjon' | 'toying';
-export interface Routine { part: RoutinePart; title: string; minutes: number; items: string[] }
+export interface Routine { part: RoutinePart; title: string; minutes: number; items: string[];
+  /** Listen når jeg har byttet eller fjernet noe. Ellers brukes standarden i `src/data/moves.ts`. */
+  moves?: string[];
+}
+export type Side = 'venstre' | 'høyre';
+/** Hvor jeg er i oppvarmingen eller tøyingen. Lagres hele tiden, så klokken er riktig etter at appen har vært lukket. */
+export interface RoutineRun {
+  part: RoutinePart; key: string; stage: 'klar' | 'aktiv';
+  /** Når klokken går ut. Null når den står. */
+  endsAt: number | null;
+  /** Millisekunder igjen når klokken står. Null når steget ikke har klokke. */
+  left: number | null;
+}
+/** Innholdet i en økt med bare tøying. */
+export interface StretchPlan { minutes: number; moves: { id: string; rounds: number; sec?: number }[] }
 
 export interface WorkoutTemplate extends Row {
   programId: string; name: string; short: string; order: number; routines: Routine[];
@@ -36,6 +50,12 @@ export interface Session extends Row {
   rating: number | null; note: string; currentIndex: number;
   /** Når pausen er ferdig. Lagres, så klokken er riktig også etter at appen har vært lukket. */
   restEndsAt: number | null;
+  /** Mangler på økter fra før tøying kunne gjøres alene. De er alle styrkeøkter. */
+  kind?: 'styrke' | 'tøying';
+  /** Delen av økten som vises. */
+  part?: RoutinePart | 'styrke';
+  run?: RoutineRun | null;
+  stretch?: StretchPlan;
 }
 
 export interface SessionExercise extends Row {
@@ -61,6 +81,8 @@ export interface SetRow extends Row {
 
 export interface RoutineStep extends Row {
   sessionId: string; part: RoutinePart; name: string; status: 'fullført' | 'hoppet over';
+  /** Finnes bare på enkeltsteg. Raden uten nøkkel gjelder hele delen. */
+  key?: string; side?: Side | null; sec?: number | null; reps?: string | null;
 }
 
 export interface Plate { kg: number; count: number }
@@ -75,6 +97,8 @@ export interface Location extends Row {
   /** Vektsteg valgt for enkelte øvelser. Ellers brukes standarden for utstyret. */
   steps: Record<string, number>;
   references: Record<string, Reference>;
+  /** Egen tid og antall runder for tøyningene. */
+  stretch?: { sec?: number; rounds?: number };
 }
 
 export interface TrainingBlock extends Row { start: number; end: number | null; focus: string; length: number }

@@ -1,0 +1,169 @@
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Sheet } from '../../components/Sheet';
+import { signal, unlockAudio } from '../../components/signal';
+import { MOVES } from '../../data/moves';
+import { changeMove, resetMoves, restartPart, type RoutineView as View, saveRun, setStretch } from '../../db/routine';
+import { patchSession } from '../../db/sessions';
+import { clock } from '../../logic/format';
+import { advance, entering, extend, goBack, pause, resume, type Step, tick, waiting } from '../../logic/routine';
+import type { RoutineRun, RoutineStep, Session, Settings } from '../../types';
+
+interface Props {
+  session: Session; view: View; done: RoutineStep[]; ended: boolean; settings: Pick<Settings, 'sound' | 'vibration'>;
+  header: (title: string, count: number, index: number, done: boolean[]) => ComponentChildren; mini: ComponentChildren;
+  /** Det som kommer etter hele delen. */
+  next: { action: string; onClick: () => void }; onSkipAll: () => void;
+}
+
+const detail = (s: Step) => [s.side && `${s.side} side`, s.rounds > 1 && `runde ${s.round} av ${s.rounds}`].filter(Boolean).join(', ');
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+export function RoutineView({ session, view, done, ended, settings, header, mini, next, onSkipAll }: Props) {
+  const [panel, setPanel] = useState<'tilpass' | 'bytt' | null>(null);
+  const [, redraw] = useState(0);
+  const { steps } = view;
+  const doneKeys = new Set(done.map((d) => d.key));
+  const saved = session.run?.part === view.part && steps.some((s) => s.key === session.run!.key) ? session.run : null;
+  const first = steps.find((s) => !doneKeys.has(s.key));
+  const run: RoutineRun | null = saved ?? (first ? { ...waiting(first), part: view.part } : null);
+  const latest = useRef({ session, view, run, settings });
+  latest.current = { session, view, run, settings };
+
+  const running = !!run?.endsAt;
+  useEffect(() => {
+    if (!running) return;
+    let busy = false;
+    const step = async () => {
+      redraw((n) => n + 1);
+      const c = latest.current;
+      const change = c.run && !busy ? tick(c.view.steps, c.run, Date.now()) : null;
+      if (!change) return;
+      busy = true;
+      try {
+        if (await saveRun(c.session, c.view, change) && change.signal) signal(c.settings.sound, c.settings.vibration);
+      } finally { busy = false; }
+    };
+    void step();
+    const id = setInterval(step, 200);
+    return () => clearInterval(id);
+  }, [running]);
+
+  const moves = [...new Set(steps.map((s) => s.move.id))];
+  const moveDone = moves.map((m) => steps.filter((s) => s.move.id === m).every((s) => doneKeys.has(s.key)));
+  const lower = view.title.toLowerCase();
+
+  if (!run || (ended && !saved)) {
+    const names = [...new Set(done.filter((d) => d.status === 'fullført').map((d) => d.name))];
+    return (
+      <>
+        <main>
+          {header(view.title, moves.length, -1, moves.map(() => true))}
+          <div><h1>{view.title}en er ferdig</h1>{view.part === 'toying' && <p class="soft body">Fint. Reis deg rolig opp.</p>}</div>
+          {names.length > 0 && <ul class="list">{names.map((n) => <li key={n}>{n}</li>)}</ul>}
+        </main>
+        <div class="foot last">
+          {mini}
+          <div class="actions"><button class="plain" onClick={() => restartPart(session, view.part)}>Gjør {lower}en på nytt</button></div>
+          <button class="primary" onClick={next.onClick}>{next.action}</button>
+        </div>
+      </>
+    );
+  }
+
+  const i = steps.findIndex((s) => s.key === run.key);
+  const step = steps[i]!;
+  const after = steps[i + 1];
+  const { move } = step;
+  const single = moves.length === 1;
+  const now = Date.now();
+  const timed = step.sec !== null;
+  const ready = run.stage === 'klar';
+  const ms = run.endsAt !== null ? Math.max(0, run.endsAt - now) : run.left ?? 0;
+  const total = ready ? 5000 : (step.sec ?? 1) * 1000;
+  const untouched = !running && !ready && timed && run.left === step.sec! * 1000;
+  const save = (r: ReturnType<typeof waiting> | null, extra: Partial<Parameters<typeof saveRun>[2]> = {}) => { unlockAudio(); return saveRun(session, view, { run: r, ...extra }); };
+  const leave = (status: 'fullført' | 'hoppet over') => save(advance(steps, run, Date.now()), { done: step, status });
+  const customize = async () => { if (running) await save(pause(run, Date.now())); setPanel('tilpass'); };
+  const text = view.note ?? move.cue;
+  const others = MOVES.filter((m) => m.kind === move.kind && !moves.includes(m.id));
+  const nextText = !after ? next.action === 'Avslutt og lagre' ? 'Ferdig' : next.action.replace(/^(Start|Til) /, '') : after.move.id !== move.id ? after.move.name : detail(after);
+
+  return (
+    <>
+      <main class="resting">
+        {header(single ? view.title : `${view.title}, ${moves.indexOf(move.id) + 1} av ${moves.length}`, moves.length, moves.indexOf(move.id), moveDone)}
+        <div class="guide">
+          <h1>{move.name}</h1>
+          {detail(step) && <p class="side">{cap(detail(step))}</p>}
+          <p class="soft body" role="status">{ready ? 'Gjør deg klar' : !timed ? 'I ditt eget tempo' : running ? 'I gang' : untouched ? 'Klar når du er' : 'Pause'}</p>
+          {timed ? (
+            <>
+              <div class="time" role="timer" aria-label={`${Math.ceil(ms / 1000)} sekunder igjen`}>{clock(Math.ceil(ms / 1000))}</div>
+              <div class="meter"><i style={`width:${Math.min(100, (ms / total) * 100)}%`} /></div>
+            </>
+          ) : <div class="time">{move.reps}<small>{move.unit ?? 'reps'}</small></div>}
+          <div class="row controls">
+            <button class="adjust" disabled={i === 0} onClick={() => { const r = goBack(steps, run, Date.now()); void save(r, { reopen: r.key }); }}>Tilbake</button>
+            {timed && running && <button class="adjust" onClick={() => save(pause(run, Date.now()))}>Pause</button>}
+            {timed && <button class="adjust" aria-label="15 sekunder lengre" onClick={() => save(extend(run, 15))}>+15 s</button>}
+          </div>
+          <p class="soft body">{text}</p>
+          {move.kind === 'tøy' && <p class="small muted">Det skal stramme, men ikke gjøre vondt. Hopp over et ledd som er hovent, varmt eller verre enn vanlig.</p>}
+        </div>
+        <div class="stack bottom">
+          {mini}
+          <p class="body"><span class="muted">Neste: </span>{cap(nextText)}</p>
+        </div>
+      </main>
+      <div class="foot last">
+        <div class="actions tight">
+          <button class="plain" onClick={customize}>Tilpass</button>
+          <button class="plain" onClick={onSkipAll}>Hopp over {moves.indexOf(move.id) === 0 ? lower : 'resten'}</button>
+        </div>
+        {!timed ? (
+          <button class="primary" onClick={() => leave('fullført')}>Ferdig</button>
+        ) : running ? <button class="main-button" onClick={() => leave('hoppet over')}>Hopp over steget</button>
+          : <button class="primary" onClick={() => save(untouched ? entering(step, Date.now()) : resume(run, Date.now()))}>{untouched ? 'Start' : 'Fortsett'}</button>}
+      </div>
+
+      {panel === 'tilpass' && (
+        <Sheet title={move.name} onClose={() => setPanel(null)}>
+          <ul class="list">
+            {others.length > 0 && <li><button class="item" onClick={() => setPanel('bytt')}><span>Bytt for godt<small>Velg en annen øvelse i stedet</small></span></button></li>}
+            <li><button class="item" disabled={single} onClick={async () => { setPanel(null); await changeMove(session, view, move.id, null); }}>
+              <span>Fjern for godt<small>{single ? 'Den eneste øvelsen her. Du kan hoppe over i stedet.' : 'Den kommer ikke tilbake i senere økter'}</small></span></button></li>
+            {!running && <li><button class="item" onClick={async () => { setPanel(null); await leave('hoppet over'); }}><span>Hopp over bare nå</span></button></li>}
+            {view.changed && <li><button class="item" onClick={async () => { setPanel(null); await resetMoves(session, view.part); }}><span>Tilbake til standardlisten<small>Alt du har byttet og fjernet i {lower}en, kommer tilbake</small></span></button></li>}
+          </ul>
+          {view.part === 'toying' && !session.stretch && (
+            <>
+              <h3>Tid per tøyning</h3>
+              <div class="chips" role="group" aria-label="Tid per tøyning">
+                {[20, 30, 45, 60].map((s) => <button key={s} aria-pressed={s === view.sec} onClick={() => setStretch(session, { sec: s })}>{s} sek</button>)}
+              </div>
+              <h3>Runder</h3>
+              <div class="chips" role="group" aria-label="Runder">
+                {[1, 2].map((r) => <button key={r} aria-pressed={r === view.rounds} onClick={() => setStretch(session, { rounds: r })}>{r === 1 ? '1 runde' : `${r} runder`}</button>)}
+              </div>
+            </>
+          )}
+          <p class="small muted">Endringer gjelder alle øktene på dette stedet.</p>
+        </Sheet>
+      )}
+      {panel === 'bytt' && (
+        <Sheet title={`Bytt ${move.name}`} onClose={() => setPanel(null)}>
+          <ul class="list">
+            {others.map((m) => <li key={m.id}><button class="item" onClick={async () => { setPanel(null); await changeMove(session, view, move.id, m.id); }}><span>{m.name}<small>{m.cue}</small></span></button></li>)}
+          </ul>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+/** Stopper klokken når jeg går til en annen del av økten. */
+export async function showPart(session: Session, part: NonNullable<Session['part']>): Promise<void> {
+  const run = session.run;
+  await patchSession(session.id, { part, ...(run?.endsAt && run.part !== part ? { run: { ...pause(run, Date.now()), part: run.part } } : {}) });
+}

@@ -1,5 +1,7 @@
 import { BACKUP_VERSION, makeBackup, parseBackup, type Backup, type Tables } from '../logic/backup';
+import { isStrength } from '../logic/plan';
 import { dateKey } from '../logic/week';
+import type { Session } from '../types';
 import { db, row } from './db';
 import { ensureSeed } from './seed';
 
@@ -10,7 +12,7 @@ export async function exportBackup(): Promise<{ text: string; filename: string; 
   await db.transaction('r', dataTables(), async () => {
     for (const t of dataTables()) tables[t.name] = await t.toArray();
   });
-  const sessions = tables.sessions!.filter((s) => (s as unknown as { status: string }).status === 'fullført').length;
+  const sessions = tables.sessions!.filter((s) => { const x = s as unknown as Session; return x.status === 'fullført' && isStrength(x); }).length;
   return { text: JSON.stringify(makeBackup(tables, new Date())), filename: `jevnt-kopi-${dateKey(Date.now())}.json`, sessions };
 }
 

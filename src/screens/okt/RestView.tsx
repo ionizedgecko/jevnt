@@ -10,7 +10,7 @@ import { FeelQuestion } from './FeelQuestion';
 
 interface Props {
   session: Session; set: SetRow; ex: SessionExercise; exercise: Exercise; exerciseDone: boolean; left: number;
-  header: ComponentChildren; next: { label: string; detail: string; action: string }; onProceed: () => void;
+  header: ComponentChildren; next: { label: string; detail: string; action: string; skip?: { action: string; onClick: () => void } }; onProceed: () => void;
 }
 
 export function RestView({ session, set, ex, exercise, exerciseDone, left, header, next, onProceed }: Props) {
@@ -40,7 +40,8 @@ export function RestView({ session, set, ex, exercise, exerciseDone, left, heade
       </main>
       <div class="foot last">
         <div class="row between body"><span><span class="muted">Neste: </span>{next.label}</span><span class="muted nowrap">{next.detail}</span></div>
-        <button class={over ? 'primary' : 'main-button'} onClick={onProceed}>{over ? next.action : 'Hopp over hvilen'}</button>
+        <button class={over ? 'primary' : 'main-button'} onClick={onProceed}>{over ? next.action : next.skip ? next.action : 'Hopp over hvilen'}</button>
+        {next.skip && <div class="actions"><button class="plain" onClick={next.skip.onClick}>{next.skip.action}</button></div>}
       </div>
     </>
   );

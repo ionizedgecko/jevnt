@@ -6,14 +6,16 @@ import { Sheet } from '../../components/Sheet';
 import { goalText } from '../../components/text';
 import { db } from '../../db/db';
 import {
-  activeSession, addExercise, discardEmptySession, finishSession, markRoutine, moveExercise, patchSession, removeExercise, sessionExercises,
+  activeSession, addExercise, discardEmptySession, finishSession, moveExercise, patchSession, removeExercise, sessionExercises,
 } from '../../db/sessions';
+import { endPart, routinesOf, stretchView } from '../../db/routine';
 import { clock } from '../../logic/format';
-import { goalFor } from '../../logic/plan';
+import { goalFor, isStrength } from '../../logic/plan';
 import type { Exercise, RoutinePart } from '../../types';
 import { ExerciseView } from './ExerciseView';
 import { Header } from './Header';
 import { RestView } from './RestView';
+import { RoutineView, showPart } from './RoutineView';
 import { useRest } from './useRest';
 
 type Part = RoutinePart | 'styrke';
@@ -26,11 +28,11 @@ async function load() {
   if (!session) return { session: null };
   const [exs, sets, steps, loc, settings, workout] = await Promise.all([
     sessionExercises(session.id), db.sets.where('sessionId').equals(session.id).sortBy('completedAt'),
-    db.routineSteps.where('sessionId').equals(session.id).toArray(), db.locations.get(session.locationId), db.settings.get('app'),
+    db.routineSteps.where('sessionId').equals(session.id).sortBy('createdAt'), db.locations.get(session.locationId), db.settings.get('app'),
     session.workoutId ? db.workoutTemplates.get(session.workoutId) : undefined,
   ]);
   const exercises = (await db.exercises.bulkGet(exs.map((e) => e.exerciseId))) as Exercise[];
-  return { session, exs, exercises, sets, steps, loc: loc!, settings: settings!, routines: workout?.routines ?? [] };
+  return { session, exs, exercises, sets, steps, loc: loc!, settings: settings!, routines: isStrength(session) ? routinesOf(workout, loc!) : stretchView(session) };
 }
 
 function useWakeLock() {
@@ -52,7 +54,6 @@ function useWakeLock() {
 
 export function Okt() {
   const v = useLive(load, []);
-  const [chosen, setChosen] = useState<Part | null>(null);
   const [panel, setPanel] = useState<'liste' | 'legg-til' | 'avslutt' | null>(null);
   /** Settet jeg har gått tilbake til øvelsen fra. Hvilen går videre i en smal linje. */
   const [leftRestOf, setLeftRestOf] = useState<string | null>(null);
@@ -63,12 +64,14 @@ export function Okt() {
   useEffect(() => { if (missing) go('idag', true); }, [missing]);
   if (!v || !v.session) return <main />;
 
-  const { session, exs, exercises, sets, steps, loc, routines } = v;
+  const { session, exs, exercises, sets, steps, loc, routines, settings } = v;
   const before = routines.filter((r) => r.part === 'oppvarming');
   const after = routines.filter((r) => r.part !== 'oppvarming');
-  const parts: Part[] = [...before.map((r) => r.part), 'styrke', ...after.map((r) => r.part)];
-  const status = (p: Part) => steps.find((s) => s.part === p)?.status;
-  const part: Part = chosen ?? (before.length && !status('oppvarming') && !sets.length ? 'oppvarming' : 'styrke');
+  const strength = isStrength(session);
+  const parts: Part[] = strength ? [...before.map((r) => r.part), 'styrke', ...after.map((r) => r.part)] : ['toying'];
+  const status = (p: Part) => steps.find((s) => s.part === p && !s.key)?.status;
+  const part: Part = session.part && parts.includes(session.part) ? session.part : !strength ? 'toying' : (before.length && !status('oppvarming') && !sets.length ? 'oppvarming' : 'styrke');
+  const nothingDone = strength ? sets.length === 0 : !steps.some((s) => s.key && s.status === 'fullført');
   const index = Math.min(session.currentIndex, Math.max(0, exs.length - 1));
   const ex = exs[index];
   const doneIn = (id: string) => sets.filter((s) => s.sessionExerciseId === id).length;
@@ -76,16 +79,16 @@ export function Okt() {
   const missingSets = exs.reduce((n, e) => n + Math.max(0, e.plannedSets - doneIn(e.id)), 0);
   const nextPart = (p: Part) => parts[parts.indexOf(p) + 1];
   const move = (to: number) => { if (to >= 0 && to < exs.length) void patchSession(session.id, { currentIndex: to }); };
-  const show = (p: Part) => setChosen(p);
+  const show = (p: Part) => { void showPart(session, p); };
   const finish = async () => { await finishSession(session.id); go(`oppsummering/${session.id}`, true); };
-  const askFinish = () => (missingSets > 0 || sets.length === 0 ? setPanel('avslutt') : void finish());
+  const askFinish = () => (missingSets > 0 || nothingDone ? setPanel('avslutt') : void finish());
   const routine = routines.find((r) => r.part === part);
   const following = nextPart(part);
   const afterStrength = nextPart('styrke');
 
   const endRoutine = async (s: 'fullført' | 'hoppet over') => {
-    await markRoutine(session.id, routine!.part, routine!.title, s);
-    if (following) show(following); else askFinish();
+    await endPart(session, routine!, s);
+    if (following) await patchSession(session.id, { part: following }); else askFinish();
   };
 
   /** Det som kommer etter øvelse nummer `i`. */
@@ -95,7 +98,8 @@ export function Okt() {
       const e = exercises[i + 1]!;
       return { label: e.name, detail: goalText({ ...goalFor(n.targets, session.phase), sets: n.plannedSets || 1 }, e.type), action: 'Neste øvelse', onClick: () => move(i + 1) };
     }
-    if (afterStrength) return { label: PART_NAME[afterStrength], detail: '', action: `Start ${PART_NAME[afterStrength].toLowerCase()}`, onClick: () => show(afterStrength) };
+    if (afterStrength) return { label: PART_NAME[afterStrength], detail: '', action: `Start ${PART_NAME[afterStrength].toLowerCase()}`, onClick: () => show(afterStrength),
+      skip: { action: `Avslutt uten ${after.map((r) => r.title.toLowerCase()).join(' og ')}`, onClick: askFinish } };
     return { label: 'Ferdig', detail: '', action: 'Avslutt økten', onClick: askFinish };
   };
 
@@ -114,20 +118,10 @@ export function Okt() {
   let view;
   if (routine) {
     view = (
-      <>
-        <main>
-          {header(session.name, -1)}
-          <div><h1>{routine.title}</h1><p class="soft body">Omtrent {routine.minutes} min</p></div>
-          <ol class="routine">{routine.items.map((i) => <li key={i}>{i}</li>)}</ol>
-          {routine.part === 'toying' && <p class="small muted">Det skal stramme, men ikke gjøre vondt. Ikke tøy et ledd som er hovent, varmt eller tydelig verre enn vanlig.</p>}
-          {status(part) && <p class="small muted">Markert som {status(part)}.</p>}
-        </main>
-        <div class="foot last">
-          {mini}
-          <div class="actions"><button class="plain" onClick={() => endRoutine('hoppet over')}>Hopp over {routine.title.toLowerCase()}</button></div>
-          <button class="primary" onClick={() => endRoutine('fullført')}>{following ? `Ferdig, til ${PART_NAME[following].toLowerCase()}` : 'Ferdig, avslutt økten'}</button>
-        </div>
-      </>
+      <RoutineView key={part} session={session} view={routine} done={steps.filter((s) => s.part === part && s.key)} ended={status(part) === 'fullført'} settings={settings} mini={mini}
+        header={(title, count, i, done) => <Header title={title} count={count} index={i} done={done} onList={() => setPanel('liste')} />}
+        next={following ? { action: `${following === 'styrke' ? 'Til' : 'Start'} ${PART_NAME[following].toLowerCase()}`, onClick: () => show(following) } : { action: 'Avslutt og lagre', onClick: askFinish }}
+        onSkipAll={() => endRoutine('hoppet over')} />
     );
   } else if (resting && leftRestOf !== latest.id) {
     const exerciseDone = isDone(restIndex);
@@ -172,7 +166,7 @@ export function Okt() {
       {panel === 'liste' && (
         <Sheet title={`${session.name}, ${loc.name}${session.bonus ? ' (bonus)' : ''}`} onClose={() => setPanel(null)}>
           <ul class="list">
-            {before.map((r) => partRow(r.part))}
+            {strength && before.map((r) => partRow(r.part))}
             {exs.map((e, i) => (
               <li key={e.id} class="row" style="gap:0">
                 <button class="item" aria-current={part === 'styrke' && i === index} onClick={() => { if (latest) setLeftRestOf(latest.id); show('styrke'); move(i); setPanel(null); }}>
@@ -185,8 +179,8 @@ export function Okt() {
             ))}
             {after.map((r) => partRow(r.part))}
           </ul>
-          <button class="wide" onClick={() => setPanel('legg-til')}>Legg til øvelse</button>
-          <button class="plain wide" onClick={() => { setPanel(null); askFinish(); }}>Avslutt økten</button>
+          {strength && <button class="wide" onClick={() => setPanel('legg-til')}>Legg til øvelse</button>}
+          <button class="plain wide" onClick={() => { setPanel(null); askFinish(); }}>Avslutt {strength ? 'økten' : 'tøyingen'}</button>
         </Sheet>
       )}
       {panel === 'legg-til' && (
@@ -195,10 +189,10 @@ export function Okt() {
       )}
       {panel === 'avslutt' && (
         <Sheet title="Avslutte økten?" onClose={() => setPanel(null)}>
-          {sets.length === 0 ? (
+          {nothingDone ? (
             <>
-              <p class="soft">Ingen sett er fullført, så det er ingenting å lagre. Økten kan forkastes uten at A/B-rekken flyttes.</p>
-              <button class="main-button" onClick={async () => { await discardEmptySession(session.id); go('idag', true); }}>Forkast økten</button>
+              <p class="soft">{strength ? 'Ingen sett er fullført, så det er ingenting å lagre. Økten kan forkastes uten at A/B-rekken flyttes.' : 'Ingen øvelser er fullført, så det er ingenting å lagre.'}</p>
+              <button class="main-button" onClick={async () => { await discardEmptySession(session.id); go('idag', true); }}>Forkast {strength ? 'økten' : 'tøyingen'}</button>
             </>
           ) : (
             <>

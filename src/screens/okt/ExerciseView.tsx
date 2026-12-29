@@ -28,7 +28,7 @@ const FIELD: Record<Exclude<Field, 'kg'>, { unit: string; name: string; step: nu
 };
 
 interface Props { session: Session; ex: SessionExercise; exercise: Exercise; loc: Location; sets: SetRow[];
-  header: ComponentChildren; mini: ComponentChildren; next: { action: string; onClick: () => void };
+  header: ComponentChildren; mini: ComponentChildren; next: { action: string; onClick: () => void; skip?: { action: string; onClick: () => void } };
   swipe: { onTouchStart: (e: TouchEvent) => void; onTouchEnd: (e: TouchEvent) => void };
 }
 
@@ -164,6 +164,7 @@ export function ExerciseView({ session, ex, exercise, loc, sets, header, mini, n
         {active
           ? <button class="primary" onClick={() => complete(active)}>Fullfør {active.type === 'arbeid' ? `sett ${active.number}` : TYPE_NAME[active.type].toLowerCase()}</button>
           : <button class="primary" onClick={next.onClick}>{next.action}</button>}
+        {!active && next.skip && <div class="actions"><button class="plain" onClick={next.skip.onClick}>{next.skip.action}</button></div>}
       </div>
 
       {openedRow?.done && (

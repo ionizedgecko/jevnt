@@ -1,5 +1,5 @@
 import type { Exercise, ExerciseType, Muscle, Session, SetRow } from '../types';
-import { countsInPeriod } from './plan';
+import { countsInPeriod, isStrength } from './plan';
 import { liftedKg } from './summary';
 import { weekStart } from './week';
 
@@ -58,7 +58,7 @@ export function changeOf(metric: Metric, points: Point[]): { amount: number; uni
 export type Range = 'periode' | 'år' | 'alt';
 
 /** Når perioden jeg er i, startet. Null før den første økten i en ny periode. */
-export function periodStart(sessions: Pick<Session, 'startedAt' | 'status' | 'bonus' | 'short'>[], length: number): number | null {
+export function periodStart(sessions: Pick<Session, 'startedAt' | 'status' | 'bonus' | 'short' | 'kind'>[], length: number): number | null {
   const counting = sessions.filter(countsInPeriod).map((s) => s.startedAt).sort((a, b) => a - b);
   return counting[Math.floor(counting.length / length) * length] ?? null;
 }
@@ -79,9 +79,9 @@ export function rangesFor(points: { at: number }[], start: number | null, now: n
 }
 
 /** Uker på rad der ukemålet er nådd. Uka jeg er i, bryter aldri rekken. */
-export function weekStreak(sessions: Pick<Session, 'startedAt' | 'status'>[], goal: number, now: number): number {
+export function weekStreak(sessions: Pick<Session, 'startedAt' | 'status' | 'kind'>[], goal: number, now: number): number {
   const perWeek = new Map<number, number>();
-  for (const s of sessions) if (s.status === 'fullført') { const w = weekStart(s.startedAt); perWeek.set(w, (perWeek.get(w) ?? 0) + 1); }
+  for (const s of sessions) if (s.status === 'fullført' && isStrength(s)) { const w = weekStart(s.startedAt); perWeek.set(w, (perWeek.get(w) ?? 0) + 1); }
   let week = weekStart(now);
   let streak = (perWeek.get(week) ?? 0) >= goal ? 1 : 0;
   for (;;) {

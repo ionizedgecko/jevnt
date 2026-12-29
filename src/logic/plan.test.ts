@@ -40,3 +40,12 @@ test('A og B veksler', () => {
   expect(nextIndex(0, 2)).toBe(1);
   expect(nextIndex(1, 2)).toBe(0);
 });
+
+test('bare tøying endrer ikke ukemål, bonus, rolig start eller periode', () => {
+  const stretch = Array.from({ length: 9 }, () => done('2027-01-05', { kind: 'tøying' as const }));
+  const s = [done('2027-01-04'), ...stretch];
+  expect(sessionsThisWeek(s, at('2027-01-08'))).toBe(1);
+  expect(isBonus(s, at('2027-01-08'), 2)).toBe(false);
+  expect(phaseFor(s, 4)).toBe('rolig');
+  expect(periodPosition(s, 16)).toBe(2);
+});

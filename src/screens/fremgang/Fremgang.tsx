@@ -6,7 +6,7 @@ import { Icon } from '../../components/Icon';
 import { dayText } from '../../components/text';
 import { db } from '../../db/db';
 import { num } from '../../logic/format';
-import { periodPosition } from '../../logic/plan';
+import { isStrength, periodPosition } from '../../logic/plan';
 import { changeOf, inRange, metricsFor, muscleSets, periodStart, pointsFor, type Range, rangesFor, valueOf, weekStreak } from '../../logic/progress';
 import { minutesBetween } from '../../logic/summary';
 import type { Exercise, SetRow } from '../../types';
@@ -24,6 +24,7 @@ async function load() {
   const now = Date.now();
   const length = block?.length ?? 16;
   const sessions = all.filter((s) => s.status === 'fullført');
+  const strength = sessions.filter(isStrength);
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const byExercise = new Map<string, SetRow[]>();
   for (const s of sets) if (byId.has(s.sessionId)) { const list = byExercise.get(s.exerciseId); if (list) list.push(s); else byExercise.set(s.exerciseId, [s]); }
@@ -35,8 +36,8 @@ async function load() {
   }).sort((a, b) => b.points.at(-1)!.at - a.points.at(-1)!.at);
   const goal = settings?.weeklyGoal ?? 2;
   return {
-    now, length, lines, done: periodPosition(sessions, length) - 1, count: sessions.length, start: periodStart(sessions, length),
-    easy: sessions.length < length ? settings?.easySessions ?? 4 : 0, streak: weekStreak(sessions, goal, now),
+    now, length, lines, done: periodPosition(sessions, length) - 1, count: strength.length, start: periodStart(sessions, length),
+    easy: strength.length < length ? settings?.easySessions ?? 4 : 0, streak: weekStreak(sessions, goal, now),
     muscles: muscleSets(sets.filter((s) => byId.has(s.sessionId)), known, now), recent: sessions.reverse(), places: new Map(locations.map((l) => [l.id, l.name])),
   };
 }
@@ -47,7 +48,7 @@ export function Fremgang() {
   const [limit, setLimit] = useState(PAGE);
   const [allCards, setAllCards] = useState(false);
   if (!v) return <main />;
-  const options = rangesFor(v.recent.map((s) => ({ at: s.startedAt })), v.start, v.now);
+  const options = rangesFor(v.recent.filter(isStrength).map((s) => ({ at: s.startedAt })), v.start, v.now);
   const lines = v.lines.map((l) => ({ ...l, points: inRange(l.points, options.length ? range : 'alt', v.start, v.now) })).filter((l) => l.points.length);
   const scale = Math.max(WEEKLY_SETS * 1.5, ...v.muscles.map(([, n]) => n));
   return (
@@ -82,6 +83,9 @@ export function Fremgang() {
               </ul>
             )}
           </section>
+        </>
+      )}
+      {v.recent.length > 0 && (
           <section class="group">
             <h2>Økter</h2>
             <ul class="list end">
@@ -94,9 +98,8 @@ export function Fremgang() {
                 </li>
               ))}
             </ul>
-            {v.count > limit && <button class="plain" onClick={() => setLimit(limit + 20)}>Vis flere økter</button>}
+            {v.recent.length > limit && <button class="plain" onClick={() => setLimit(limit + 20)}>Vis flere økter</button>}
           </section>
-        </>
       )}
     </main>
   );

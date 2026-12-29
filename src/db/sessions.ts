@@ -1,5 +1,5 @@
 import type { Joint, Phase, RoutinePart, Session, SessionExercise, SetRow, SetType, Targets } from '../types';
-import { goalFor, isBonus, nextIndex, phaseFor } from '../logic/plan';
+import { goalFor, isBonus, isStrength, nextIndex, phaseFor } from '../logic/plan';
 import { db, row } from './db';
 
 export async function activeSession(): Promise<Session | undefined> {
@@ -166,6 +166,8 @@ export async function finishSession(id: string): Promise<void> {
 export async function discardEmptySession(id: string): Promise<boolean> {
   return db.transaction('rw', db.sessions, db.sessionExercises, db.sets, db.routineSteps, async () => {
     if (await db.sets.where('sessionId').equals(id).count()) return false;
+    const s = await db.sessions.get(id);
+    if (s && !isStrength(s) && await db.routineSteps.where('sessionId').equals(id).filter((x) => !!x.key && x.status === 'fullført').count()) return false;
     await db.sessionExercises.where('sessionId').equals(id).delete();
     await db.routineSteps.where('sessionId').equals(id).delete();
     await db.sessions.delete(id);

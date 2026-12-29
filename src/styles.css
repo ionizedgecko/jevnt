@@ -148,6 +148,11 @@ nav.tabs a[aria-current="page"] { color: var(--accent); }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .keys button { min-height: 54px; font-size: 1.4rem; }
 
+.feels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.feels button { min-height: 76px; padding: .5rem .25rem; border-radius: 18px; }
+.feels small { display: block; font-size: .875rem; font-weight: 400; color: var(--muted); }
+.feels button[aria-pressed="true"] small { color: var(--on-pick-muted); }
+
 .routine { padding-left: 1.5rem; display: grid; gap: .8rem; font-size: 1.0625rem; }
 .routine.small { font-size: .9375rem; gap: .5rem; }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

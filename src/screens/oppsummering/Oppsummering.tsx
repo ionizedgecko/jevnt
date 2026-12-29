@@ -2,6 +2,7 @@ import { go, useLive } from '../../components/hooks';
 import { dayText, setText } from '../../components/text';
 import { db } from '../../db/db';
 import { patchSession, sessionExercises } from '../../db/sessions';
+import { feelOf } from '../../logic/feel';
 import { num } from '../../logic/format';
 import { liftedKg, minutesBetween } from '../../logic/summary';
 import type { Exercise } from '../../types';
@@ -44,7 +45,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
             return (
               <li key={e.id}>
                 <strong>{exercises[i]!.name}</strong>
-                <div class="muted small">{mine.length ? mine.map((x) => `${x.type === 'oppvarming' ? 'oppv. ' : x.type === 'dropp' ? 'dropp ' : ''}${setText(x)}${x.rir !== null ? ` (${x.rir === 4 ? '4+' : x.rir} igjen)` : ''}`).join(', ') : 'Ikke gjort'}</div>
+                <div class="muted small">{mine.length ? mine.map((x) => `${x.type === 'oppvarming' ? 'oppv. ' : x.type === 'dropp' ? 'dropp ' : ''}${setText(x)}${feelOf(x) ? ` (${feelOf(x)})` : ''}`).join(', ') : 'Ikke gjort'}</div>
                 {e.pain && <div class="warn small">Gjorde vondt{e.pain.joint ? `: ${e.pain.joint}` : ''}</div>}
                 {e.note && <div class="small">Notat: {e.note}</div>}
               </li>

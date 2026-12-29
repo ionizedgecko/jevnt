@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import { feelFromReps } from '../logic/feel';
 import type {
   Exercise, Location, Program, Row, RoutineStep, Session, SessionExercise, SetRow, Settings, Snapshot,
   TemplateExercise, TrainingBlock, WorkoutTemplate,
@@ -38,6 +39,10 @@ class TrainingDb extends Dexie {
       trainingBlocks: 'id, start',
       snapshots: 'id, createdAt',
     });
+    // Versjon 2: svaret på hvordan settet kjentes. Det gamle tallet blir stående urørt.
+    this.version(2).stores({}).upgrade((tx) => tx.table<SetRow>('sets').toCollection().modify((s) => {
+      if (s.feel === undefined) s.feel = feelFromReps(s.rir);
+    }));
   }
 }
 

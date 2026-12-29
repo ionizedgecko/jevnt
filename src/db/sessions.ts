@@ -62,7 +62,7 @@ export async function completeSet(session: Session, ex: SessionExercise, slot: n
     if (await db.sets.get(id)) return;
     await db.sets.add({
       ...row(id), sessionId: session.id, sessionExerciseId: ex.id, exerciseId: ex.exerciseId, locationId: session.locationId,
-      order: slot, type, ...values, rir: null, completedAt: now,
+      order: slot, type, ...values, rir: null, feel: null, completedAt: now,
     });
     await patchSession(session.id, { restEndsAt: type === 'oppvarming' ? null : now + ex.targets.restSec * 1000 });
   });

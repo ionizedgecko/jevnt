@@ -8,12 +8,12 @@ import { exerciseHistory } from '../../db/queries';
 import { completeSet, patchExercise, patchSession, patchSet, setStep, swapExercise, undoSet, type SetValues } from '../../db/sessions';
 import { kg, num } from '../../logic/format';
 import { goalFor } from '../../logic/plan';
-import { setToAsk } from '../../logic/repsLeft';
+import { feelOf, setToAsk } from '../../logic/feel';
 import { lightMode, lightSets, reason, suggestSet } from '../../logic/suggest';
 import { type Scale, scaleFor } from '../../logic/weights';
 import type { Exercise, Location, Session, SessionExercise, SetRow, SetType } from '../../types';
 import { PainSheet } from './PainSheet';
-import { RepsLeft } from './RepsLeft';
+import { FeelQuestion } from './FeelQuestion';
 
 type Field = keyof SetValues;
 type Draft = Partial<SetValues> & { type?: SetType };
@@ -22,8 +22,6 @@ const NEXT_TYPE: Record<SetType, SetType> = { arbeid: 'oppvarming', oppvarming: 
 const FIELD: Record<Exclude<Field, 'kg'>, { unit: string; name: string; step: number }> = {
   reps: { unit: 'reps', name: 'Reps', step: 1 }, meters: { unit: 'm', name: 'Meter', step: 5 }, seconds: { unit: 'sek', name: 'Sekunder', step: 5 },
 };
-
-const rirText = (n: number) => (n === 4 ? '4+' : String(n));
 
 interface Props { session: Session; ex: SessionExercise; exercise: Exercise; loc: Location; sets: SetRow[] }
 
@@ -115,12 +113,12 @@ export function ExerciseView({ session, ex, exercise, loc, sets }: Props) {
           <div key={r.slot}>
             <div class={`set${r.done ? ' done' : ''}`}>
               <button class="set-no" disabled={!!r.done && (r.type !== 'arbeid' || !countsReps)}
-                aria-label={r.done ? `Reps igjen i sett ${r.slot + 1}${r.done.rir === null ? '' : `: ${rirText(r.done.rir)}`}. Trykk for å endre` : `${TYPE_NAME[r.type]}. Trykk for å endre type`}
+                aria-label={r.done ? `Hvordan kjentes sett ${r.slot + 1}? ${feelOf(r.done) ?? 'Ikke besvart'}. Trykk for å endre` : `${TYPE_NAME[r.type]}. Trykk for å endre type`}
                 onClick={() => (r.done
                   ? setAsking(asking === r.done.id ? null : r.done.id)
                   : setDrafts({ ...drafts, [r.slot]: { ...drafts[r.slot], type: NEXT_TYPE[r.type] } }))}>
                 <span>{r.type === 'arbeid' ? r.number : r.type === 'oppvarming' ? 'O' : 'D'}</span>
-                {r.done && r.type === 'arbeid' && countsReps && <small>{r.done.rir === null ? 'igjen?' : `${rirText(r.done.rir)} igjen`}</small>}
+                {r.done && r.type === 'arbeid' && countsReps && <small>{feelOf(r.done) ?? '…'}</small>}
               </button>
               {hasKg && (
                 <button class="value" aria-label={`Vekt i sett ${r.slot + 1}`} onClick={() => setEditing({ slot: r.slot, field: 'kg' })}>
@@ -135,8 +133,8 @@ export function ExerciseView({ session, ex, exercise, loc, sets }: Props) {
           </div>
         ))}
         {asked?.done && (
-          <RepsLeft key={asked.done.id} set={asked.done} name={`Sett ${asked.number}`} phase={session.phase} onClose={() => setAsking(null)}
-            onAnswer={async (rir) => { await patchSet(asked.done!.id, { rir }); setAsking(null); }} />
+          <FeelQuestion key={asked.done.id} set={asked.done} title={`Hvordan kjentes sett ${asked.number}?`} phase={session.phase} type={exercise.type} max={goal.max}
+            onExpire={() => setAsking(null)} onAnswer={(feel) => patchSet(asked.done!.id, { feel })} />
         )}
         <div class="row">
           <button class="grow" onClick={() => patchExercise(ex.id, { plannedSets: slots + 1 })}>+ Sett</button>

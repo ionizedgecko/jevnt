@@ -46,12 +46,17 @@ export interface SessionExercise extends Row {
   plannedSets: number;
 }
 
+/** Hvordan settet kjentes: 0–1, 2–3 eller 4 og flere reps igjen. */
+export type Feel = 'tungt' | 'passe' | 'lett';
 export type SetType = 'oppvarming' | 'arbeid' | 'dropp';
 export interface SetRow extends Row {
   sessionId: string; sessionExerciseId: string; exerciseId: string; locationId: string;
   order: number; type: SetType;
   kg: number | null; reps: number | null; meters: number | null; seconds: number | null;
-  rir: number | null; completedAt: number;
+  /** Svar fra første versjon, i reps. Beholdes uendret, men brukes ikke for nye sett. */
+  rir: number | null;
+  feel?: Feel | null;
+  completedAt: number;
 }
 
 export interface RoutineStep extends Row {

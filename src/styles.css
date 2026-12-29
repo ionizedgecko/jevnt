@@ -194,3 +194,7 @@ svg.ok { color: var(--accent); }
 .adjust { min-width: 92px; min-height: 52px; }
 .back { align-self: flex-start; padding: 0 .5rem 0 0; margin-left: -6px; gap: .35rem; }
 .sets > .row .plain { padding-left: 0; }
+.group { display: grid; gap: .6rem; grid-template-columns: minmax(0, 1fr); padding-top: .5rem; }
+.item.link { cursor: pointer; position: relative; }
+.list > li.flat { padding: .3rem 0; }
+.flush { margin-top: -.5rem; }

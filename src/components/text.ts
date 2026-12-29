@@ -1,4 +1,4 @@
-import type { ExerciseType, SetRow } from '../types';
+import type { Exercise, ExerciseType, SetRow } from '../types';
 import { num } from '../logic/format';
 
 export function goalText(g: { sets: number; min: number; max: number }, type: ExerciseType, perSide?: boolean): string {
@@ -14,4 +14,10 @@ export function setText(s: Pick<SetRow, 'kg' | 'reps' | 'meters' | 'seconds'>): 
 
 export function dayText(time: number): string {
   return new Date(time).toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/** «Forside lår og sete». */
+export function muscleText(e: Pick<Exercise, 'primary' | 'secondary'>): string {
+  const t = e.secondary[0] ? `${e.primary} og ${e.secondary[0]}` : e.primary;
+  return t[0]!.toUpperCase() + t.slice(1);
 }

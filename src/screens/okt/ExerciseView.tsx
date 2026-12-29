@@ -1,49 +1,50 @@
-import { useEffect, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
 import { ExercisePicker } from '../../components/ExercisePicker';
 import { useLive } from '../../components/hooks';
+import { Icon } from '../../components/Icon';
 import { Keypad } from '../../components/Keypad';
+import { Sheet } from '../../components/Sheet';
 import { unlockAudio } from '../../components/signal';
 import { dayText, goalText, setText } from '../../components/text';
 import { exerciseHistory } from '../../db/queries';
 import { completeSet, patchExercise, patchSession, patchSet, setStep, swapExercise, undoSet, type SetValues } from '../../db/sessions';
 import { kg, num } from '../../logic/format';
 import { goalFor } from '../../logic/plan';
-import { feelOf, setToAsk } from '../../logic/feel';
+import { feelOf } from '../../logic/feel';
 import { lightMode, lightSets, reason, suggestSet } from '../../logic/suggest';
-import { type Scale, scaleFor } from '../../logic/weights';
+import { type Scale, scaleFor, stepWeight } from '../../logic/weights';
 import type { Exercise, Location, Session, SessionExercise, SetRow, SetType } from '../../types';
 import { PainSheet } from './PainSheet';
-import { FeelQuestion } from './FeelQuestion';
+import { SetSheet } from './SetSheet';
 
 type Field = keyof SetValues;
 type Draft = Partial<SetValues> & { type?: SetType };
 const TYPE_NAME: Record<SetType, string> = { arbeid: 'Arbeidssett', oppvarming: 'Oppvarmingssett', dropp: 'Dropsett' };
+const LINE_NAME = { oppvarming: 'Oppvarming', dropp: 'Dropsett' };
 const NEXT_TYPE: Record<SetType, SetType> = { arbeid: 'oppvarming', oppvarming: 'dropp', dropp: 'arbeid' };
 const FIELD: Record<Exclude<Field, 'kg'>, { unit: string; name: string; step: number }> = {
   reps: { unit: 'reps', name: 'Reps', step: 1 }, meters: { unit: 'm', name: 'Meter', step: 5 }, seconds: { unit: 'sek', name: 'Sekunder', step: 5 },
 };
 
-interface Props { session: Session; ex: SessionExercise; exercise: Exercise; loc: Location; sets: SetRow[] }
+interface Props { session: Session; ex: SessionExercise; exercise: Exercise; loc: Location; sets: SetRow[];
+  header: ComponentChildren; mini: ComponentChildren; next: { action: string; onClick: () => void };
+  swipe: { onTouchStart: (e: TouchEvent) => void; onTouchEnd: (e: TouchEvent) => void };
+}
 
-export function ExerciseView({ session, ex, exercise, loc, sets }: Props) {
+export function ExerciseView({ session, ex, exercise, loc, sets, header, mini, next, swipe }: Props) {
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [editing, setEditing] = useState<{ slot: number; field: Field } | null>(null);
-  const [panel, setPanel] = useState<'smerte' | 'bytt' | null>(null);
+  const [panel, setPanel] = useState<'smerte' | 'bytt' | 'notat' | null>(null);
+  const [opened, setOpened] = useState<number | null>(null);
   const history = useLive(() => exerciseHistory(session.id, session.locationId, exercise), [session.id, exercise.id]);
-  const [asking, setAsking] = useState<string | null>(null);
-  const doneSlots = new Map(sets.map((s) => [s.order, s]));
-  const slots = Math.max(ex.plannedSets, ...sets.map((s) => s.order + 1), 0);
-  const workLeft = Array.from({ length: slots }, (_, n) => !doneSlots.has(n) && (drafts[n]?.type ?? 'arbeid') === 'arbeid').filter(Boolean).length;
-  const countsReps = exercise.type !== 'distanse' && exercise.type !== 'tid';
-  const latestId = [...sets].sort((a, b) => b.completedAt - a.completedAt)[0]?.id;
-  // Nytt sett lukker et åpent spørsmål. Bare siste arbeidssett åpner et nytt.
-  useEffect(() => { setAsking(countsReps ? setToAsk(sets, workLeft, Date.now()) : null); }, [latestId]);
-  if (!history) return null;
+  if (!history) return <main>{header}</main>;
 
+  const slots = Math.max(ex.plannedSets, ...sets.map((s) => s.order + 1), 0);
   const goal = goalFor(ex.targets, session.phase);
   const scale = scaleFor(loc, exercise);
   const reference = loc.references[exercise.id];
-  const bySlot = doneSlots;
+  const bySlot = new Map(sets.map((s) => [s.order, s]));
   const work = sets.filter((s) => s.type === 'arbeid');
   const amountField: Exclude<Field, 'kg'> = exercise.type === 'distanse' ? 'meters' : exercise.type === 'tid' ? 'seconds' : 'reps';
   const hasKg = exercise.type !== 'kroppsvekt';
@@ -68,7 +69,7 @@ export function ExerciseView({ session, ex, exercise, loc, sets }: Props) {
   });
   const firstKg = rows.find((r) => r.type === 'arbeid')?.values.kg ?? null;
   const light = lightSets(firstKg, exercise.type, scale, lightMode(ex.order, exercise.equipment, session.locationId !== 'senter'));
-  const nextSlot = rows.find((r) => !r.done)?.slot;
+  const active = rows.find((r) => !r.done);
 
   const save = async (n: number) => {
     if (!editing) return;
@@ -78,79 +79,104 @@ export function ExerciseView({ session, ex, exercise, loc, sets }: Props) {
     else setDrafts({ ...drafts, [slot]: { ...drafts[slot], [field]: n } });
     setEditing(null);
   };
-  const toggle = async (r: (typeof rows)[number]) => {
+  const complete = async (r: (typeof rows)[number]) => {
     unlockAudio();
-    if (r.done) {
-      const { kg: k, reps, meters, seconds, type } = r.done;
-      setDrafts({ ...drafts, [r.slot]: { kg: k, reps, meters, seconds, type } });
-      await undoSet(r.done.id);
-    } else if (hasKg && r.values.kg === null) setEditing({ slot: r.slot, field: 'kg' });
+    if (hasKg && r.values.kg === null) setEditing({ slot: r.slot, field: 'kg' });
     else await completeSet(session, ex, r.slot, r.type, { kg: r.values.kg, reps: r.values.reps, meters: r.values.meters, seconds: r.values.seconds });
+  };
+  const undo = async (s: SetRow) => {
+    setDrafts({ ...drafts, [s.order]: { kg: s.kg, reps: s.reps, meters: s.meters, seconds: s.seconds, type: s.type } });
+    setOpened(null);
+    await undoSet(s.id);
+  };
+  const nudge = (r: (typeof rows)[number], field: Field, dir: 1 | -1) => {
+    const now = r.values[field];
+    if (now === null && dir < 0) return;
+    const value = field === 'kg' ? stepWeight(scale, now ?? 0, dir) : Math.max(1, stepWeight({ step: FIELD[field].step }, now ?? 0, dir));
+    setDrafts({ ...drafts, [r.slot]: { ...drafts[r.slot], [field]: value } });
   };
 
   const edited = editing && rows[editing.slot];
   const editScale: Scale = editing?.field === 'kg' || !editing ? scale : { step: FIELD[editing.field].step };
   const lastRow = rows.at(-1);
-  const asked = rows.find((r) => r.done && r.done.id === asking);
+  const openedRow = opened === null ? undefined : rows[opened];
+  const nameOf = (r: (typeof rows)[number]) => (r.type === 'arbeid' ? `Sett ${r.number}` : LINE_NAME[r.type]);
+  const amountUnit = `${FIELD[amountField].unit}${exercise.perSide ? ' per side' : ''}`;
   const kgName = exercise.type === 'assistert' ? 'kg hjelp' : exercise.equipment === 'to manualer' ? 'kg per manual' : exercise.equipment === 'bære' ? 'kg per hånd' : 'kg';
 
   return (
     <>
-      <section class="card">
-        <div class="row between"><h1>{exercise.name}</h1></div>
-        <p><strong>{goalText({ ...goal, sets: ex.plannedSets || goal.sets }, exercise.type, exercise.perSide)}</strong> <span class="muted">· {session.phase === 'rolig' ? 'ca. 4' : '2–3'} reps igjen</span></p>
-        <p class="small muted">{exercise.cue}</p>
-        {ex.pain && <p class="warn">Markert: gjør vondt{ex.pain.joint ? ` (${ex.pain.joint})` : ''}. Ikke øk vekten.</p>}
-        {!ex.pain && history.pain && <p class="warn">Forrige gang gjorde denne vondt{history.pain.joint ? ` (${history.pain.joint})` : ''}. Vurder et alternativ.</p>}
-        {history.last.length > 0 && <p class="small">Sist, {dayText(history.lastAt!)}: {history.last.map(setText).join(', ')}</p>}
-        <p class="small muted">{reason({ type: exercise.type, last: history.last, reference, scale }, session.phase === 'rolig')}</p>
-        {history.note && <p class="small">Notat fra sist: {history.note}</p>}
-        {light.length > 0 && <p class="small">Lette sett først: {light.map((l) => `${kg(l.kg)}${exercise.type === 'assistert' ? ' hjelp' : ''} × ${l.reps}`).join(', ')}</p>}
-      </section>
-
-      <section class="card" aria-label="Sett">
-        {rows.map((r) => (
-          <div key={r.slot}>
-            <div class={`set${r.done ? ' done' : ''}`}>
-              <button class="set-no" disabled={!!r.done && (r.type !== 'arbeid' || !countsReps)}
-                aria-label={r.done ? `Hvordan kjentes sett ${r.slot + 1}? ${feelOf(r.done) ?? 'Ikke besvart'}. Trykk for å endre` : `${TYPE_NAME[r.type]}. Trykk for å endre type`}
-                onClick={() => (r.done
-                  ? setAsking(asking === r.done.id ? null : r.done.id)
-                  : setDrafts({ ...drafts, [r.slot]: { ...drafts[r.slot], type: NEXT_TYPE[r.type] } }))}>
-                <span>{r.type === 'arbeid' ? r.number : r.type === 'oppvarming' ? 'O' : 'D'}</span>
-                {r.done && r.type === 'arbeid' && countsReps && <small>{feelOf(r.done) ?? '…'}</small>}
-              </button>
-              {hasKg && (
-                <button class="value" aria-label={`Vekt i sett ${r.slot + 1}`} onClick={() => setEditing({ slot: r.slot, field: 'kg' })}>
-                  <b>{r.values.kg === null ? '–' : num(r.values.kg)}</b><small>{kgName}</small>
-                </button>
-              )}
-              <button class="value" aria-label={`${FIELD[amountField].name} i sett ${r.slot + 1}`} onClick={() => setEditing({ slot: r.slot, field: amountField })}>
-                <b>{num(r.values[amountField] ?? 0)}</b><small>{FIELD[amountField].unit}{exercise.perSide ? ' per side' : ''}</small>
-              </button>
-              <button class={`tick${r.slot === nextSlot ? ' next-set' : ''}`} aria-pressed={!!r.done} aria-label={r.done ? `Angre sett ${r.slot + 1}` : `Fullfør sett ${r.slot + 1}`} onClick={() => toggle(r)}>{r.done ? '✓' : <span class="ring" />}</button>
-            </div>
-          </div>
-        ))}
-        {asked?.done && (
-          <FeelQuestion key={asked.done.id} set={asked.done} title={`Hvordan kjentes sett ${asked.number}?`} phase={session.phase} type={exercise.type} max={goal.max}
-            onExpire={() => setAsking(null)} onAnswer={(feel) => patchSet(asked.done!.id, { feel })} />
-        )}
-        <div class="row">
-          <button class="grow" onClick={() => patchExercise(ex.id, { plannedSets: slots + 1 })}>+ Sett</button>
-          <button class="grow" disabled={!lastRow || !!lastRow.done} onClick={() => patchExercise(ex.id, { plannedSets: slots - 1 })}>− Sett</button>
+      <main {...swipe}>
+        {header}
+        <div>
+          <h1>{exercise.name}</h1>
+          <p class="soft body">Mål: {goalText({ ...goal, sets: ex.plannedSets || goal.sets }, exercise.type, exercise.perSide)}, skal kjennes {session.phase === 'rolig' ? 'lett' : 'passe'}</p>
         </div>
-      </section>
+        <div class="facts small muted">
+          {ex.pain && <p class="warn">Markert: gjør vondt{ex.pain.joint ? ` (${ex.pain.joint})` : ''}. Ikke øk vekten.</p>}
+          {!ex.pain && history.pain && <p class="warn">Forrige gang gjorde denne vondt{history.pain.joint ? ` (${history.pain.joint})` : ''}. Vurder et alternativ.</p>}
+          {history.last.length > 0 && <p class="soft">Sist, {dayText(history.lastAt!)}: {history.last.map(setText).join(', ')}</p>}
+          {work.length === 0 && <p>{reason({ type: exercise.type, last: history.last, reference, scale }, session.phase === 'rolig')}</p>}
+          {work.length === 0 && light.length > 0 && <p class="soft">Lette sett først: {light.map((l) => `${kg(l.kg)}${exercise.type === 'assistert' ? ' hjelp' : ''} × ${l.reps}`).join(', ')}</p>}
+          {history.note && <p class="soft">Notat fra sist: {history.note}</p>}
+          <p>{exercise.cue}</p>
+        </div>
 
-      <div class="row">
-        <button class="grow" onClick={() => setPanel('bytt')}>Bytt øvelse</button>
-        <button class="grow" aria-pressed={!!ex.pain} onClick={() => setPanel('smerte')}>Gjør vondt</button>
+        <section class="sets" aria-label="Sett">
+          {rows.map((r) => (r.done ? (
+            <button key={r.slot} class="item set-line" aria-label={`${nameOf(r)} fullført, ${setText(r.done)}. Trykk for å endre`} onClick={() => setOpened(r.slot)}>
+              <span>{nameOf(r)}</span>
+              <span class="nowrap">{setText(r.done)}{feelOf(r.done) ? <span class="muted">, {feelOf(r.done)}</span> : null}</span>
+              <Icon name="hake" class="ok" />
+            </button>
+          ) : r === active ? (
+            <div key={r.slot} class="panel active-set">
+              <div class="row between">
+                <h2>{nameOf(r)}</h2>
+                <button class="plain small" aria-label={`${TYPE_NAME[r.type]}. Trykk for å endre type`} onClick={() => setDrafts({ ...drafts, [r.slot]: { ...drafts[r.slot], type: NEXT_TYPE[r.type] } })}>{TYPE_NAME[r.type]}</button>
+              </div>
+              {(hasKg ? (['kg', amountField] as Field[]) : [amountField]).map((field) => (
+                <div key={field} class="adjuster">
+                  <button class="step" aria-label={field === 'kg' ? 'Mindre vekt' : `Færre ${FIELD[field].name.toLowerCase()}`} onClick={() => nudge(r, field, -1)}>−</button>
+                  <button class="number" aria-label={`${field === 'kg' ? 'Vekt' : FIELD[field].name} i sett ${r.slot + 1}`} onClick={() => setEditing({ slot: r.slot, field })}>
+                    <b>{r.values[field] === null ? '–' : num(r.values[field]!)}</b> <small>{field === 'kg' ? kgName : amountUnit}</small>
+                  </button>
+                  <button class="step" aria-label={field === 'kg' ? 'Mer vekt' : `Flere ${FIELD[field].name.toLowerCase()}`} onClick={() => nudge(r, field, 1)}>+</button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div key={r.slot} class="item set-line muted"><span>{nameOf(r)}</span><span class="nowrap">{r.values.kg === null && hasKg ? '' : setText({ ...r.values, kg: hasKg ? r.values.kg : null })}</span></div>
+          )))}
+          <div class="row">
+            <button class="plain small" onClick={() => patchExercise(ex.id, { plannedSets: slots + 1 })}>+ Sett</button>
+            <button class="plain small" disabled={!lastRow || !!lastRow.done} onClick={() => patchExercise(ex.id, { plannedSets: slots - 1 })}>− Sett</button>
+          </div>
+        </section>
+      </main>
+      <div class="foot last">
+        {mini}
+        <div class="actions">
+          <button class="plain" onClick={() => setPanel('bytt')}>Bytt øvelse</button>
+          <button class="plain" onClick={() => setPanel('notat')}>{ex.note ? 'Notat ✓' : 'Notat'}</button>
+          <button class="plain warn" onClick={() => setPanel('smerte')}>Gjør vondt</button>
+        </div>
+        {active
+          ? <button class="primary" onClick={() => complete(active)}>Fullfør {active.type === 'arbeid' ? `sett ${active.number}` : TYPE_NAME[active.type].toLowerCase()}</button>
+          : <button class="primary" onClick={next.onClick}>{next.action}</button>}
       </div>
-      <label class="stack small">
-        Notat til neste gang
-        <textarea rows={2} defaultValue={ex.note} onInput={(e) => patchExercise(ex.id, { note: e.currentTarget.value })} />
-      </label>
 
+      {openedRow?.done && (
+        <SetSheet title={nameOf(openedRow)} set={openedRow.done} phase={session.phase} type={exercise.type} max={goal.max} kgName={kgName} hasKg={hasKg}
+          amount={{ field: amountField, name: FIELD[amountField].name, unit: amountUnit }}
+          onEdit={(field) => setEditing({ slot: openedRow.slot, field })} onUndo={() => undo(openedRow.done!)} onClose={() => setOpened(null)} />
+      )}
+      {panel === 'notat' && (
+        <Sheet title="Notat til neste gang" onClose={() => setPanel(null)}>
+          <textarea rows={4} aria-label="Notat" defaultValue={ex.note} onInput={(e) => patchExercise(ex.id, { note: e.currentTarget.value })} />
+          <p class="small muted">Lagres mens du skriver.</p>
+        </Sheet>
+      )}
       {editing && edited && (
         <Keypad key={`${editing.slot}${editing.field}`} title={editing.field === 'kg' ? `Vekt, ${kgName}` : FIELD[editing.field].name}
           unit={editing.field === 'kg' ? 'kg' : FIELD[editing.field].unit} decimals={editing.field === 'kg'}

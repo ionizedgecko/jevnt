@@ -166,30 +166,31 @@ nav.tabs a[aria-current="page"] { color: var(--accent); }
   button, .button, .switch input { border: 1px solid; }
 }
 
-/* MIDLERTIDIG: gamle skjermer til de er bygget om */
-.action button { min-height: 56px; }
-main.okt { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
-.set { display: grid; grid-template-columns: 48px 1fr 1fr 64px; gap: 8px; align-items: stretch; }
-.set > .value:nth-last-child(2):nth-child(2) { grid-column: 2 / 4; }
-.set button { min-height: 60px; padding: 4px; }
-.set-no { background: none; border-style: dashed; }
-.value { flex-direction: column; line-height: 1.15; }
-.value b { font-size: 1.5rem; }
-.value small { color: var(--muted); font-weight: 400; font-size: .75rem; }
-.set.done .value { background: none; }
-.set .tick { font-size: 1.5rem; }
-.set.done .tick { background: var(--accent); color: var(--on-accent); }
-.set-no { flex-direction: column; line-height: 1.15; }
-.set-no small { font-size: .7rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
-.set.done .set-no { opacity: 1; }
-.reps-left { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; scroll-margin-bottom: calc(150px + env(safe-area-inset-bottom)); }
-.reps-left .row { gap: 8px; }
-.reps-left .grow { padding: 0; }
-.rest { display: flex; align-items: center; gap: 8px; }
-.rest strong { flex: 1; text-align: center; font-size: 1.7rem; font-variant-numeric: tabular-nums; }
-.rest.done { justify-content: center; color: var(--accent); font-weight: 700; min-height: 52px; }
-.ring { width: 26px; height: 26px; border: 3px solid var(--muted); border-radius: 50%; }
-.next-set { border: 2px solid var(--accent); }
-.next-set .ring { border-color: var(--accent); }
-.bottom { position: fixed; inset: auto 0 0; margin: 0 auto; max-width: 480px; padding: 12px 22px; background: var(--bg); display: grid; gap: 10px; }
-/* SLUTT MIDLERTIDIG */
+
+/* Aktiv økt */
+.steps { display: flex; gap: 5px; }
+.steps i { flex: 1; height: 4px; border-radius: 4px; background: var(--empty); }
+.steps .done { background: var(--mid); }
+.steps .now { background: var(--accent); }
+.facts { display: grid; gap: .3rem; }
+.sets { display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr); }
+.set-line { margin: 0; padding: .4rem 0; min-height: 46px; color: var(--soft); }
+.set-line.muted { color: var(--muted); font-weight: 400; }
+svg.ok { color: var(--accent); }
+.active-set { border-radius: 26px; }
+.active-set .plain { background: none; }
+.adjuster { display: flex; align-items: center; gap: 8px; }
+.panel button.number { flex: 1; min-width: 0; background: none; min-height: 60px; padding: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; column-gap: .35rem; line-height: 1; }
+.number b { font-size: 3.25rem; font-weight: 700; letter-spacing: -.02em; }
+.number small { font-size: 1.0625rem; font-weight: 500; color: var(--muted); }
+.mini { width: 100%; min-height: 44px; justify-content: space-between; font-size: 1rem; }
+
+/* Hvile */
+.rest-clock { display: grid; gap: .75rem; padding: 1.5rem 0 1rem; text-align: center; }
+.time { font-size: min(7rem, 32vw); line-height: 1; font-weight: 700; letter-spacing: -.03em; }
+@media (min-width: 480px) { .time { font-size: 7rem; } }
+.meter { height: 10px; border-radius: 10px; background: var(--empty); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 10px; background: var(--accent); }
+.adjust { min-width: 92px; min-height: 52px; }
+.back { align-self: flex-start; padding: 0 .5rem 0 0; margin-left: -6px; gap: .35rem; }
+.sets > .row .plain { padding-left: 0; }

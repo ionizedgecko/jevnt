@@ -13,7 +13,7 @@ export function currentLocationId(s: Settings): string {
   return s.today?.date === dateKey(Date.now()) ? s.today.locationId : s.locationId;
 }
 
-export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Location) {
+export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Location, switchSec?: number) {
   const home = loc.id !== 'senter';
   const items = await db.templateExercises.where('workoutId').equals(w.id).sortBy('order');
   const exercises = await db.exercises.bulkGet(items.map((i) => i.exerciseId));
@@ -23,7 +23,7 @@ export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Locatio
   });
   const minutes = estimateMinutes(rows.map((r, n) => ({
     targets: r.template, perSide: r.exercise.perSide, lightSets: LIGHT[lightMode(n, r.exercise.equipment, home)],
-  })), routinesOf(w, loc), phase);
+  })), routinesOf(w, loc, switchSec), phase);
   return { workout: w, rows, minutes };
 }
 
@@ -44,10 +44,10 @@ export async function todayView() {
   const finished = sessions.filter((s) => s.status === 'fullført' && isStrength(s)).length;
   return {
     settings, locations: locations.sort((a, b) => b.id.localeCompare(a.id)), loc, active, workouts, phase,
-    next: await workoutView(next, phase, loc),
+    next: await workoutView(next, phase, loc, settings.switchSec),
     week: sessionsThisWeek(sessions, now), bonus: isBonus(sessions, now, settings.weeklyGoal),
     period: { position: period, length, easy: firstPeriod ? settings.easySessions : 0 },
-    stretch: [10, 20].map((minutes) => ({ minutes, about: stretchPlan(loc, workouts, minutes).minutes })),
+    stretch: [10, 20].map((minutes) => ({ minutes, about: stretchPlan(loc, workouts, minutes, settings.switchSec).minutes })),
     backupDue: finished - settings.sessionsAtBackup >= 10,
   };
 }

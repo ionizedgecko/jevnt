@@ -8,7 +8,7 @@ import { db } from '../../db/db';
 import {
   activeSession, addExercise, discardEmptySession, finishSession, moveExercise, patchSession, removeExercise, sessionExercises,
 } from '../../db/sessions';
-import { endPart, routinesOf, stretchView } from '../../db/routine';
+import { changesAt, endPart, routinesOf, stretchView } from '../../db/routine';
 import { clock } from '../../logic/format';
 import { goalFor, isStrength } from '../../logic/plan';
 import type { Exercise, RoutinePart } from '../../types';
@@ -32,7 +32,11 @@ async function load() {
     session.workoutId ? db.workoutTemplates.get(session.workoutId) : undefined,
   ]);
   const exercises = (await db.exercises.bulkGet(exs.map((e) => e.exerciseId))) as Exercise[];
-  return { session, exs, exercises, sets, steps, loc: loc!, settings: settings!, routines: isStrength(session) ? routinesOf(workout, loc!) : stretchView(session) };
+  const atPlace = await db.workoutTemplates.where('programId').equals(loc!.programId).toArray();
+  return {
+    session, exs, exercises, sets, steps, loc: loc!, settings: settings!, atPlace,
+    routines: isStrength(session) ? routinesOf(workout, loc!, settings!.switchSec) : stretchView(session, settings!.switchSec),
+  };
 }
 
 function useWakeLock() {
@@ -64,7 +68,7 @@ export function Okt() {
   useEffect(() => { if (missing) go('idag', true); }, [missing]);
   if (!v || !v.session) return <main />;
 
-  const { session, exs, exercises, sets, steps, loc, routines, settings } = v;
+  const { session, exs, exercises, sets, steps, loc, routines, settings, atPlace } = v;
   const before = routines.filter((r) => r.part === 'oppvarming');
   const after = routines.filter((r) => r.part !== 'oppvarming');
   const strength = isStrength(session);
@@ -118,7 +122,7 @@ export function Okt() {
   let view;
   if (routine) {
     view = (
-      <RoutineView key={part} session={session} view={routine} done={steps.filter((s) => s.part === part && s.key)} ended={status(part) === 'fullført'} settings={settings} mini={mini}
+      <RoutineView key={part} session={session} view={routine} done={steps.filter((s) => s.part === part && s.key)} ended={status(part) === 'fullført'} settings={settings} mini={mini} changes={changesAt(atPlace, routine.part)}
         header={(title, count, i, done) => <Header title={title} count={count} index={i} done={done} onList={() => setPanel('liste')} />}
         next={following ? { action: `${following === 'styrke' ? 'Til' : 'Start'} ${PART_NAME[following].toLowerCase()}`, onClick: () => show(following) } : { action: 'Avslutt og lagre', onClick: askFinish }}
         onSkipAll={() => endRoutine('hoppet over')} />

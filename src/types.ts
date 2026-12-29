@@ -17,6 +17,8 @@ export type RoutinePart = 'oppvarming' | 'kondisjon' | 'toying';
 export interface Routine { part: RoutinePart; title: string; minutes: number; items: string[];
   /** Listen når jeg har byttet eller fjernet noe. Ellers brukes standarden i `src/data/moves.ts`. */
   moves?: string[];
+  /** Ny øvelse → øvelsen den erstattet i standardlisten. */
+  swaps?: Record<string, string>;
 }
 export type Side = 'venstre' | 'høyre';
 /** Hvor jeg er i oppvarmingen eller tøyingen. Lagres hele tiden, så klokken er riktig etter at appen har vært lukket. */
@@ -108,7 +110,9 @@ export interface Settings extends Row {
   /** Sted som bare gjelder én dag, som «ÅÅÅÅ-MM-DD». */
   today: { locationId: string; date: string } | null;
   weeklyGoal: number; easySessions: number;
-  sound: boolean; vibration: boolean; theme: 'mørk' | 'lys';
+  sound: boolean; vibration: boolean;
+  /** Sekunder mellom stegene i oppvarming og tøying. Mangler den, brukes standarden. */
+  switchSec?: number; theme: 'mørk' | 'lys';
   sessionsAtBackup: number; lastBackupAt: number | null; seedVersion: number;
 }
 

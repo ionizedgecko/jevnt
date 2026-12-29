@@ -1,8 +1,11 @@
 import type { Move } from '../data/moves';
 import type { RoutineRun, Side } from '../types';
 
-/** Tid til å gjøre seg klar mellom to steg. */
-export const READY_MS = 5000;
+/** Byttetid: sekunder til å gjøre seg klar mellom to steg. */
+export const SWITCH_SEC = 7;
+export const SWITCH_CHOICES = [5, 7, 10];
+/** «−15 s» går aldri under dette. */
+const MIN_MS = 5000;
 /** Har appen vært borte lenger enn dette når klokken går ut, venter neste steg til jeg trykker start. */
 const LATE_MS = 3000;
 
@@ -25,17 +28,17 @@ export function stepsOf(plan: Plan[]): Step[] {
   }))).flat());
 }
 
-/** Anslått tid i sekunder, med 5 sekunder mellom stegene og 4 sekunder per rep. */
-export function secondsOf(steps: Step[]): number {
+/** Anslått tid i sekunder, med byttetid mellom stegene og 4 sekunder per rep. */
+export function secondsOf(steps: Step[], switchSec = SWITCH_SEC): number {
   const work = steps.reduce((n, s) => n + (s.sec ?? parseInt(s.move.reps ?? '0', 10) * 4 * (s.move.unit ? 2 : 1)), 0);
-  return work + Math.max(0, steps.length - 1) * (READY_MS / 1000);
+  return work + Math.max(0, steps.length - 1) * switchSec;
 }
 
 /** «Bare tøying»: én runde av alt, og så flere runder ovenfra til tiden er brukt. Pusten står til slutt. */
-export function fitStretch(moves: Move[], minutes: number, sec?: number): Plan[] {
+export function fitStretch(moves: Move[], minutes: number, sec?: number, switchSec = SWITCH_SEC): Plan[] {
   const unique = moves.filter((m, i) => moves.findIndex((x) => x.id === m.id) === i);
   const plan = planFor([...unique.filter((m) => m.kind !== 'pust'), ...unique.filter((m) => m.kind === 'pust')], 1, sec);
-  const total = () => secondsOf(stepsOf(plan));
+  const total = () => secondsOf(stepsOf(plan), switchSec);
   for (const limit of [2, 3]) {
     if (limit === 3 && total() >= minutes * 60 * 0.8) break;
     for (const p of plan) {
@@ -52,16 +55,16 @@ const stopped = (s: Step): Pick<RoutineRun, 'key' | 'stage' | 'endsAt' | 'left'>
 /** Klart til start, uten at klokken går. */
 export function waiting(s: Step): ReturnType<typeof stopped> { return stopped(s); }
 
-/** Går videre til steget: 5 sekunder til å gjøre seg klar, eller rett på når det ikke har klokke. */
-export function entering(s: Step, from: number): ReturnType<typeof stopped> {
-  return s.sec === null ? stopped(s) : { key: s.key, stage: 'klar', endsAt: from + READY_MS, left: null };
+/** Går videre til steget: byttetid først, eller rett på når det ikke har klokke. */
+export function entering(s: Step, from: number, switchSec = SWITCH_SEC): ReturnType<typeof stopped> {
+  return s.sec === null ? stopped(s) : { key: s.key, stage: 'klar', endsAt: from + switchSec * 1000, left: null };
 }
 
 type Clock = ReturnType<typeof stopped>;
 export interface Change { run: Clock | null; done?: Step; signal?: 'bytte' | 'ferdig' }
 
 /** Det klokken fører til akkurat nå. Null når ingenting skal skje. `run: null` betyr at delen er ferdig. */
-export function tick(steps: Step[], run: Clock, now: number): Change | null {
+export function tick(steps: Step[], run: Clock, now: number, switchSec = SWITCH_SEC): Change | null {
   if (run.endsAt === null || now < run.endsAt) return null;
   const i = steps.findIndex((s) => s.key === run.key);
   const step = steps[i];
@@ -71,19 +74,19 @@ export function tick(steps: Step[], run: Clock, now: number): Change | null {
   const next = steps[i + 1];
   return {
     done: step, signal: late ? undefined : next?.move.id === step.move.id ? 'bytte' : 'ferdig',
-    run: !next ? null : late ? waiting(next) : entering(next, run.endsAt),
+    run: !next ? null : late ? waiting(next) : entering(next, run.endsAt, switchSec),
   };
 }
 
 /** «Ferdig» eller «Hopp over»: rett videre til neste steg. */
-export function advance(steps: Step[], run: Clock, now: number): Clock | null {
+export function advance(steps: Step[], run: Clock, now: number, switchSec = SWITCH_SEC): Clock | null {
   const next = steps[steps.findIndex((s) => s.key === run.key) + 1];
-  return next ? entering(next, now) : null;
+  return next ? entering(next, now, switchSec) : null;
 }
 
-export function goBack(steps: Step[], run: Clock, now: number): Clock {
+export function goBack(steps: Step[], run: Clock, now: number, switchSec = SWITCH_SEC): Clock {
   const i = steps.findIndex((s) => s.key === run.key);
-  return i > 0 ? entering(steps[i - 1]!, now) : run;
+  return i > 0 ? entering(steps[i - 1]!, now, switchSec) : run;
 }
 
 export function pause(run: Clock, now: number): Clock {
@@ -94,9 +97,19 @@ export function resume(run: Clock, now: number): Clock {
   return run.left === null ? run : { ...run, endsAt: now + run.left, left: null };
 }
 
-export function extend(run: Clock, seconds: number): Clock {
-  if (run.endsAt !== null) return { ...run, endsAt: run.endsAt + seconds * 1000 };
-  return run.left === null ? run : { ...run, left: run.left + seconds * 1000 };
+/** Mer eller mindre tid på steget jeg er på. Kortere stopper på 5 sekunder, og gjør aldri tiden lengre. */
+export function adjust(run: Clock, seconds: number, now: number): Clock {
+  const left = run.endsAt !== null ? run.endsAt - now : run.left;
+  if (left === null) return run;
+  const next = seconds < 0 ? Math.max(Math.min(left, MIN_MS), left + seconds * 1000) : left + seconds * 1000;
+  return run.endsAt !== null ? { ...run, endsAt: now + next } : { ...run, left: next };
+}
+
+/** Hva jeg skal gjøre i byttetiden. */
+export function switchText(steps: Step[], i: number): string {
+  const step = steps[i]!, before = steps[i - 1];
+  if (before?.move.id !== step.move.id) return step.side ? `Gjør deg klar, ${step.side} side først` : 'Gjør deg klar';
+  return step.side && step.side !== before.side ? `Bytt til ${step.side} side` : 'Slapp av, så en runde til';
 }
 
 /** Bytter eller fjerner en øvelse i en liste. Finnes den nye fra før, blir den stående én gang. */
@@ -104,4 +117,24 @@ export function editMoves(list: string[], id: string, to: string | null): string
   if (!list.includes(id)) return list;
   if (to === null || list.includes(to)) return list.filter((m) => m !== id);
   return list.map((m) => (m === id ? to : m));
+}
+
+export interface ListChanges { swapped: { from: string | null; to: string }[]; removed: string[] }
+
+/** Det som skiller listen min fra standardlisten. `swaps` sier hva hver ny øvelse erstattet. */
+export function changesIn(standard: string[], mine: string[], swaps: Record<string, string> = {}): ListChanges {
+  const missing = standard.filter((m) => !mine.includes(m));
+  const added = mine.filter((m) => !standard.includes(m));
+  const from = new Map(added.flatMap((m) => (swaps[m] && missing.includes(swaps[m]) ? [[m, swaps[m]] as const] : [])));
+  // Endringer fra før byttene ble lagret: like mange nye som manglende betyr at de er byttet, i samme rekkefølge.
+  const loose = added.filter((m) => !from.has(m));
+  const lost = missing.filter((m) => ![...from.values()].includes(m));
+  if (loose.length === lost.length) loose.forEach((m, i) => from.set(m, lost[i]!));
+  return { swapped: added.map((to) => ({ to, from: from.get(to) ?? null })), removed: missing.filter((m) => ![...from.values()].includes(m)) };
+}
+
+/** Oppdaterer oversikten over bytter. Bytter jeg flere ganger, huskes den opprinnelige øvelsen. */
+export function editSwaps(swaps: Record<string, string>, id: string, to: string | null): Record<string, string> {
+  const { [id]: origin, ...rest } = swaps;
+  return to === null || to === origin ? rest : { ...rest, [to]: origin ?? id };
 }

@@ -1,6 +1,6 @@
 import { DEFAULT_MOVES, DEFAULT_ROUNDS, type Move, MOVES } from '../data/moves';
 import { phaseFor } from '../logic/plan';
-import { type Change, editMoves, fitStretch, planFor, secondsOf, type Step, stepsOf, waiting } from '../logic/routine';
+import { type Change, changesIn, editMoves, editSwaps, fitStretch, type ListChanges, type Plan, planFor, secondsOf, type Step, stepsOf, SWITCH_SEC, waiting } from '../logic/routine';
 import type { Location, Routine, RoutinePart, RoutineRun, Session, WorkoutTemplate } from '../types';
 import { db, row } from './db';
 import { activeSession, markRoutine, patchSession } from './sessions';
@@ -15,30 +15,30 @@ function listFor(w: Workout, r: Routine): string[] {
 
 const roundsFor = (loc: Location) => loc.stretch?.rounds ?? DEFAULT_ROUNDS[loc.id] ?? 1;
 
-export interface RoutineView { part: RoutinePart; title: string; steps: Step[]; note: string | null; changed: boolean; sec: number; rounds: number; minutes: number }
+export interface RoutineView { part: RoutinePart; title: string; steps: Step[]; note: string | null; sec: number; rounds: number; minutes: number }
 
 /** Stegene i hver del av økten, med mine egne endringer. */
-export function routinesOf(w: Workout | undefined, loc: Location): RoutineView[] {
+export function routinesOf(w: Workout | undefined, loc: Location, switchSec = SWITCH_SEC): RoutineView[] {
   return (w?.routines ?? []).flatMap((r) => {
     const steps = stepsOf(planFor(known(listFor(w!, r)), roundsFor(loc), loc.stretch?.sec));
     if (!steps.length) return [];
     // Egen tekst fra startfilen, for eksempel farten på tredemøllen, gjelder bare det opprinnelige steget.
     const note = !r.moves && r.items.length === 1 ? r.items[0]! : null;
-    return [{ part: r.part, title: r.title, steps, note, changed: !!r.moves, sec: loc.stretch?.sec ?? 30, rounds: roundsFor(loc), minutes: Math.round(secondsOf(steps) / 60) }];
+    return [{ part: r.part, title: r.title, steps, note, sec: loc.stretch?.sec ?? 30, rounds: roundsFor(loc), minutes: Math.round(secondsOf(steps, switchSec) / 60) }];
   });
 }
 
-export function stretchView(s: Session): RoutineView[] {
+export function stretchView(s: Session, switchSec = SWITCH_SEC): RoutineView[] {
   const steps = stepsOf((s.stretch?.moves ?? []).flatMap((m) => { const move = BY_ID.get(m.id); return move ? [{ move, rounds: m.rounds, sec: m.sec }] : []; }));
-  return [{ part: 'toying', title: 'Tøying', steps, note: null, changed: false, sec: 30, rounds: 1, minutes: Math.round(secondsOf(steps) / 60) }];
+  return [{ part: 'toying', title: 'Tøying', steps, note: null, sec: 30, rounds: 1, minutes: Math.round(secondsOf(steps, switchSec) / 60) }];
 }
 
 /** Øvelsene for «Bare tøying»: 10 minutter bruker listen for neste økt, 20 minutter bruker alle listene på stedet. */
-export function stretchPlan(loc: Location, workouts: Workout[], minutes: number) {
+export function stretchPlan(loc: Location, workouts: Workout[], minutes: number, switchSec = SWITCH_SEC) {
   const first = loc.nextIndex % Math.max(1, workouts.length);
   const ordered = [...workouts.slice(first), ...workouts.slice(0, first)].slice(0, minutes > 10 ? undefined : 1);
-  const plan = fitStretch(ordered.flatMap((w) => w.routines.filter((r) => r.part === 'toying').flatMap((r) => known(listFor(w, r)))), minutes, loc.stretch?.sec);
-  return { plan, minutes: Math.round(secondsOf(stepsOf(plan)) / 60) };
+  const plan = fitStretch(ordered.flatMap((w) => w.routines.filter((r) => r.part === 'toying').flatMap((r) => known(listFor(w, r)))), minutes, loc.stretch?.sec, switchSec);
+  return { plan, minutes: Math.round(secondsOf(stepsOf(plan), switchSec) / 60) };
 }
 
 /** Starter en økt med bare tøying. Finnes det en uferdig økt, brukes den. */
@@ -47,17 +47,18 @@ export async function startStretch(locationId: string, minutes: number): Promise
     if (await activeSession()) return;
     const loc = (await db.locations.get(locationId))!;
     const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
-    const { plan } = stretchPlan(loc, workouts, minutes);
     const settings = (await db.settings.get('app'))!;
+    const { plan } = stretchPlan(loc, workouts, minutes, settings.switchSec);
     await db.sessions.add({
       ...row(), kind: 'tøying', locationId, workoutId: null, name: 'Tøying', startedAt: Date.now(), endedAt: null, status: 'aktiv',
       phase: phaseFor(await db.sessions.toArray(), settings.easySessions), bonus: false, short: false, light: false, blockId: null, rating: null, note: '',
       currentIndex: 0, restEndsAt: null, part: 'toying', run: null,
-      stretch: { minutes, moves: plan.map((p) => ({ id: p.move.id, rounds: p.rounds, ...(p.sec ? { sec: p.sec } : {}) })) },
+      stretch: { minutes, moves: savedPlan(plan) },
     });
   });
 }
 
+const savedPlan = (plan: Plan[]) => plan.map((p) => ({ id: p.move.id, rounds: p.rounds, ...(p.sec ? { sec: p.sec } : {}) }));
 const stepId = (sessionId: string, part: RoutinePart, key: string) => `${sessionId}:${part}:${key}`;
 const same = (a: RoutineRun | null | undefined, b: RoutineRun | null | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -99,15 +100,40 @@ export async function restartPart(session: Session, part: RoutinePart): Promise<
   });
 }
 
+export interface NamedChanges { swapped: { from: string | null; to: string }[]; removed: string[]; ids: string[] }
+
+/** Hva jeg har byttet og fjernet i én del, samlet for alle øktene på stedet. */
+export function changesAt(workouts: Workout[], part: RoutinePart): NamedChanges | null {
+  const name = (id: string) => BY_ID.get(id)?.name ?? id;
+  const all = workouts.flatMap((w) => w.routines.filter((r) => r.part === part && r.moves).map((r): ListChanges => changesIn(DEFAULT_MOVES[w.id]?.[part] ?? [], r.moves!, r.swaps)));
+  const swapped = [...new Map(all.flatMap((c) => c.swapped).map((s) => [`${s.from}>${s.to}`, s])).values()];
+  const removed = [...new Set(all.flatMap((c) => c.removed))];
+  if (!swapped.length && !removed.length) return null;
+  return { swapped: swapped.map((s) => ({ from: s.from && name(s.from), to: name(s.to) })), removed: removed.map(name), ids: swapped.map((s) => s.to) };
+}
+
+/** Slik det var rett før et bytte, så det kan angres. */
+export interface Undo { part: RoutinePart; key: string | null; lists: { id: string; moves?: string[]; swaps?: Record<string, string> }[]; run: RoutineRun | null; stretch?: Session['stretch']; ended: boolean }
+
 /** Bytter (`to`) eller fjerner en øvelse for godt, i alle øktene på stedet. Den siste i en liste blir alltid stående. */
-export async function changeMove(session: Session, view: RoutineView, id: string, to: string | null): Promise<void> {
-  await db.transaction('rw', [db.sessions, db.locations, db.workoutTemplates, db.routineSteps], async () => {
+export async function changeMove(session: Session, view: RoutineView, id: string, to: string | null): Promise<Undo> {
+  return db.transaction('rw', [db.sessions, db.locations, db.workoutTemplates, db.routineSteps], async () => {
     const loc = (await db.locations.get(session.locationId))!;
+    const before = await db.workoutTemplates.where('programId').equals(loc.programId).toArray();
+    const current = (await db.sessions.get(session.id))!;
+    const undo: Undo = {
+      part: view.part, key: null, run: current.run ?? null, stretch: current.stretch, ended: !!(await db.routineSteps.get(`${session.id}:${view.part}`)),
+      lists: before.map((w) => { const r = w.routines.find((x) => x.part === view.part); return { id: w.id, moves: r?.moves, swaps: r?.swaps }; }),
+    };
     const edit = (list: string[]) => { const next = editMoves(list, id, to); return next.length ? next : list; };
     await db.workoutTemplates.where('programId').equals(loc.programId).modify((w) => {
       w.routines = w.routines.map((r) => {
         const list = listFor(w, r);
-        return r.part === view.part && list.includes(id) ? { ...r, moves: edit(list) } : r;
+        if (r.part !== view.part || !list.includes(id)) return r;
+        const { moves: _m, swaps, ...rest } = r;
+        const moves = edit(list);
+        // Er listen lik standarden igjen, lagres ingen egen liste.
+        return JSON.stringify(moves) === JSON.stringify(DEFAULT_MOVES[w.id]?.[r.part]) ? rest : { ...rest, moves, swaps: editSwaps(swaps ?? {}, id, moves.includes(to ?? '') && !list.includes(to ?? '') ? to : null) };
       });
       w.updatedAt = Date.now();
     });
@@ -134,18 +160,42 @@ export async function changeMove(session: Session, view: RoutineView, id: string
       await markRoutine(session.id, view.part, view.title, 'fullført');
       await patchSession(session.id, { run: null });
     }
+    return { ...undo, key: step?.key ?? null };
+  });
+}
+
+/** Angrer byttet eller fjerningen, og går tilbake til steget jeg sto på. */
+export async function undoChange(session: Session, u: Undo): Promise<void> {
+  await db.transaction('rw', db.sessions, db.workoutTemplates, db.routineSteps, async () => {
+    for (const l of u.lists) {
+      await db.workoutTemplates.where('id').equals(l.id).modify((w) => {
+        w.routines = w.routines.map((r) => {
+          if (r.part !== u.part) return r;
+          const { moves: _m, swaps: _s, ...rest } = r;
+          return { ...rest, ...(l.moves ? { moves: l.moves } : {}), ...(l.swaps ? { swaps: l.swaps } : {}) };
+        });
+        w.updatedAt = Date.now();
+      });
+    }
+    if (!u.ended) await markRoutine(session.id, u.part, '', null);
+    await patchSession(session.id, { run: u.run, ...(u.stretch ? { stretch: u.stretch } : {}) });
   });
 }
 
 /** Tilbake til standardlisten for denne delen, i alle øktene på stedet. */
 export async function resetMoves(session: Session, part: RoutinePart): Promise<void> {
-  await db.transaction('rw', db.sessions, db.locations, db.workoutTemplates, async () => {
+  await db.transaction('rw', [db.sessions, db.locations, db.workoutTemplates, db.settings], async () => {
     const loc = (await db.locations.get(session.locationId))!;
     await db.workoutTemplates.where('programId').equals(loc.programId).modify((w) => {
-      w.routines = w.routines.map(({ moves, ...r }) => (r.part === part || !moves ? r : { ...r, moves }));
+      w.routines = w.routines.map((r) => { if (r.part !== part) return r; const { moves: _m, swaps: _s, ...rest } = r; return rest; });
       w.updatedAt = Date.now();
     });
-    await patchSession(session.id, { run: null });
+    let stretch = session.stretch;
+    if (stretch) {
+      const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
+      stretch = { ...stretch, moves: savedPlan(stretchPlan(loc, workouts, stretch.minutes, (await db.settings.get('app'))?.switchSec).plan) };
+    }
+    await patchSession(session.id, { run: null, ...(stretch ? { stretch } : {}) });
   });
 }
 

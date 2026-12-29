@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { DEFAULT_MOVES, DEFAULT_ROUNDS, type Move, MOVES } from '../data/moves';
 import { PROGRAMS } from '../data/programs';
-import { advance, editMoves, entering, extend, fitStretch, goBack, pause, planFor, resume, secondsOf, stepsOf, tick, waiting } from './routine';
+import { adjust, advance, changesIn, editMoves, editSwaps, entering, fitStretch, goBack, pause, planFor, resume, secondsOf, stepsOf, switchText, tick, waiting } from './routine';
 
 const move = (id: string) => MOVES.find((m) => m.id === id)!;
 const list = (workout: string, part: 'oppvarming' | 'toying' | 'kondisjon') => (DEFAULT_MOVES[workout]![part] ?? []).map(move);
@@ -27,15 +27,15 @@ test('tiden kan settes, men gjelder ikke pust og reps', () => {
   expect(stepsOf(planFor([move('legg-vegg'), move('cat-cow'), move('rolig-pust')], 1, 45)).map((s) => s.sec)).toEqual([45, 45, null, 60]);
 });
 
-test('klokken: 5 sekunder til å gjøre seg klar, steget, signal og sidebytte', () => {
+test('klokken: 7 sekunder til å gjøre seg klar, steget, signal og sidebytte', () => {
   const a = entering(steps[0]!, 0);
-  expect(tick(steps, a, 4999)).toBeNull();
-  const b = tick(steps, a, 5100)!;
-  expect(b).toEqual({ run: { key: steps[0]!.key, stage: 'aktiv', endsAt: 35_000, left: null } });
-  const c = tick(steps, b.run!, 35_100)!;
+  expect(tick(steps, a, 6999)).toBeNull();
+  const b = tick(steps, a, 7100)!;
+  expect(b).toEqual({ run: { key: steps[0]!.key, stage: 'aktiv', endsAt: 37_000, left: null } });
+  const c = tick(steps, b.run!, 37_100)!;
   expect(c.done).toBe(steps[0]);
   expect(c.signal).toBe('bytte');
-  expect(c.run).toEqual({ key: steps[1]!.key, stage: 'klar', endsAt: 40_000, left: null });
+  expect(c.run).toEqual({ key: steps[1]!.key, stage: 'klar', endsAt: 44_000, left: null });
   expect(tick(steps, { ...waiting(steps[3]!), endsAt: 100, left: null }, 100)!.signal).toBe('ferdig');
 });
 
@@ -58,9 +58,9 @@ test('pause, fortsett og 15 sekunder til', () => {
   const run = { key: steps[0]!.key, stage: 'aktiv' as const, endsAt: 30_000, left: null };
   const p = pause(run, 10_000);
   expect(p).toEqual({ ...run, endsAt: null, left: 20_000 });
-  expect(extend(p, 15).left).toBe(35_000);
+  expect(adjust(p, 15, 0).left).toBe(35_000);
   expect(resume(p, 50_000).endsAt).toBe(70_000);
-  expect(extend(run, 15).endsAt).toBe(45_000);
+  expect(adjust(run, 15, 10_000).endsAt).toBe(45_000);
 });
 
 test('steg med reps har ingen klokke og starter med en gang', () => {
@@ -69,9 +69,9 @@ test('steg med reps har ingen klokke og starter med en gang', () => {
   expect(run).toEqual({ key: cat.key, stage: 'aktiv', endsAt: null, left: null });
   expect(pause(run, 0)).toBe(run);
   expect(resume(run, 0)).toBe(run);
-  expect(extend(run, 15)).toBe(run);
+  expect(adjust(run, 15, 0)).toBe(run);
   expect(tick(steps, run, 1e9)).toBeNull();
-  expect(advance(steps, run, 2000)).toEqual({ key: steps[7]!.key, stage: 'klar', endsAt: 7000, left: null });
+  expect(advance(steps, run, 2000)).toEqual({ key: steps[7]!.key, stage: 'klar', endsAt: 9000, left: null });
 });
 
 test('tilbake går ett steg, men ikke forbi det første', () => {
@@ -84,7 +84,7 @@ test('tidene stemmer med programmet', () => {
   for (const w of ['senter-a', 'senter-b']) {
     expect(minutes(list(w, 'oppvarming'), 1)).toBeGreaterThan(7);
     expect(minutes(list(w, 'oppvarming'), 1)).toBeLessThan(10);
-    expect(Math.abs(minutes(list(w, 'toying'), DEFAULT_ROUNDS.senter!) - 10)).toBeLessThan(2);
+    expect(Math.abs(minutes(list(w, 'toying'), DEFAULT_ROUNDS.senter!) - 10)).toBeLessThan(2.5);
   }
   expect(minutes(list('hjemme-a', 'toying'), 1)).toBeGreaterThan(5);
   expect(minutes(list('hjemme-a', 'toying'), 1)).toBeLessThan(8);
@@ -107,4 +107,45 @@ test('bytte og fjerne en øvelse', () => {
   expect(editMoves(['a', 'b', 'c'], 'b', 'c')).toEqual(['a', 'c']);
   expect(editMoves(['a', 'b'], 'b', null)).toEqual(['a']);
   expect(editMoves(['a'], 'x', null)).toEqual(['a']);
+});
+
+test('byttetiden kan velges, og er med i samlet tid', () => {
+  expect(entering(steps[0]!, 0, 10).endsAt).toBe(10_000);
+  expect(tick(steps, { key: steps[0]!.key, stage: 'aktiv', endsAt: 1000, left: null }, 1000, 5)!.run!.endsAt).toBe(6000);
+  expect(advance(steps, waiting(steps[0]!), 0, 5)!.endsAt).toBe(5000);
+  expect(goBack(steps, waiting(steps[1]!), 0, 10).endsAt).toBe(10_000);
+  expect(secondsOf(steps, 10) - secondsOf(steps, 5)).toBe(5 * (steps.length - 1));
+  expect(secondsOf(steps)).toBe(secondsOf(steps, 7));
+});
+
+test('15 sekunder kortere går aldri under 5 sekunder, og gjør aldri tiden lengre', () => {
+  const run = (left: number) => ({ key: 'x', stage: 'aktiv' as const, endsAt: 100_000 + left, left: null });
+  const left = (n: number) => adjust(run(n), -15, 100_000).endsAt! - 100_000;
+  expect([left(30_000), left(20_000), left(12_000), left(3000)]).toEqual([15_000, 5000, 5000, 3000]);
+  expect(adjust({ key: 'x', stage: 'aktiv', endsAt: null, left: 18_000 }, -15, 0).left).toBe(5000);
+});
+
+test('byttetiden sier hva jeg skal gjøre', () => {
+  expect(steps.map((_, i) => switchText(steps, i))).toEqual([
+    'Gjør deg klar, venstre side først', 'Bytt til høyre side', 'Bytt til venstre side', 'Bytt til høyre side',
+    'Gjør deg klar', 'Slapp av, så en runde til', 'Gjør deg klar', 'Gjør deg klar',
+  ]);
+});
+
+test('viser hva som er byttet og fjernet', () => {
+  const std = ['a', 'b', 'c', 'd'];
+  expect(changesIn(std, std)).toEqual({ swapped: [], removed: [] });
+  expect(changesIn(std, ['x', 'c', 'd'], { x: 'b' })).toEqual({ swapped: [{ to: 'x', from: 'b' }], removed: ['a'] });
+  // Endringer gjort før byttene ble lagret.
+  expect(changesIn(std, ['a', 'x', 'c', 'd'])).toEqual({ swapped: [{ to: 'x', from: 'b' }], removed: [] });
+  expect(changesIn(std, ['x', 'c', 'd'])).toEqual({ swapped: [{ to: 'x', from: null }], removed: ['a', 'b'] });
+  expect(changesIn(std, ['a', 'c'])).toEqual({ swapped: [], removed: ['b', 'd'] });
+});
+
+test('flere bytter på rad husker den opprinnelige øvelsen', () => {
+  const one = editSwaps({}, 'b', 'x');
+  expect(one).toEqual({ x: 'b' });
+  expect(editSwaps(one, 'x', 'y')).toEqual({ y: 'b' });
+  expect(editSwaps(one, 'x', 'b')).toEqual({});
+  expect(editSwaps(one, 'x', null)).toEqual({});
 });

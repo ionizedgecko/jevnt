@@ -3,6 +3,7 @@ import { useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
 import { Switch } from '../../components/Switch';
+import { SWITCH_CHOICES, SWITCH_SEC } from '../../logic/routine';
 import { signal, unlockAudio, type VibrationResult } from '../../components/signal';
 import { exportBackup, markBackedUp, restoreBackup } from '../../db/backup';
 import { db } from '../../db/db';
@@ -75,6 +76,10 @@ export function Mer() {
           <li class="flat"><Switch checked={settings.vibration} onChange={(on) => set({ vibration: on })}>Vibrasjon når pausen er over</Switch></li>
           <li><button class="item" onClick={() => { unlockAudio(); setTest(signal(true, true)); }}><span>Test lyd og vibrasjon</span><Icon name="hoyre" small /></button></li>
         </ul>
+        <div><h3 id="byttetid">Byttetid i oppvarming og tøying</h3><p class="small muted">Tid til å bytte side eller gjøre klar neste øvelse.</p></div>
+        <div class="segments" role="group" aria-labelledby="byttetid">
+          {SWITCH_CHOICES.map((s) => <button key={s} aria-pressed={s === (settings.switchSec ?? SWITCH_SEC)} onClick={() => set({ switchSec: s })}>{s} sek</button>)}
+        </div>
       </section>
 
       <section class="group">

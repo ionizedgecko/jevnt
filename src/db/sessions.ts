@@ -1,0 +1,168 @@
+import type { Joint, Phase, RoutinePart, Session, SessionExercise, SetRow, SetType, Targets } from '../types';
+import { goalFor, isBonus, nextIndex, phaseFor } from '../logic/plan';
+import { db, row } from './db';
+
+export async function activeSession(): Promise<Session | undefined> {
+  return db.sessions.where('status').equals('aktiv').first();
+}
+
+export async function sessionExercises(sessionId: string): Promise<SessionExercise[]> {
+  return db.sessionExercises.where('sessionId').equals(sessionId).sortBy('order');
+}
+
+/** Starter en økt. Finnes det allerede en uferdig økt, brukes den. `workoutId` null gir en tom økt. */
+export async function startSession(locationId: string, workoutId: string | null): Promise<Session> {
+  return db.transaction('rw', [db.sessions, db.sessionExercises, db.settings, db.workoutTemplates, db.templateExercises, db.trainingBlocks], async () => {
+    const existing = await activeSession();
+    if (existing) return existing;
+    const settings = (await db.settings.get('app'))!;
+    const all = await db.sessions.toArray();
+    const now = Date.now();
+    const phase: Phase = phaseFor(all, settings.easySessions);
+    const workout = workoutId ? await db.workoutTemplates.get(workoutId) : undefined;
+    const block = await db.trainingBlocks.orderBy('start').last();
+    const session: Session = {
+      ...row(), locationId, workoutId: workout?.id ?? null, name: workout?.name ?? 'Egen økt',
+      startedAt: now, endedAt: null, status: 'aktiv', phase, bonus: isBonus(all, now, settings.weeklyGoal),
+      short: false, light: false, blockId: block?.id ?? null, rating: null, note: '', currentIndex: 0, restEndsAt: null,
+    };
+    await db.sessions.add(session);
+    if (workout) {
+      const items = await db.templateExercises.where('workoutId').equals(workout.id).sortBy('order');
+      await db.sessionExercises.bulkAdd(items.map((t, order) => newExercise(session, t.exerciseId, order, t)));
+    }
+    return session;
+  });
+}
+
+const DEFAULT_TARGETS: Targets = { sets: 3, min: 6, max: 10, easySets: 2, easyMin: 10, easyMax: 10, restSec: 120 };
+
+function newExercise(session: Session, exerciseId: string, order: number, t: Targets = DEFAULT_TARGETS): SessionExercise {
+  const targets: Targets = {
+    sets: t.sets, min: t.min, max: t.max, easySets: t.easySets, easyMin: t.easyMin, easyMax: t.easyMax, restSec: t.restSec,
+  };
+  return { ...row(), sessionId: session.id, exerciseId, order, note: '', pain: null, targets, plannedSets: goalFor(targets, session.phase).sets };
+}
+
+export async function patchSession(id: string, patch: Partial<Session>): Promise<void> {
+  await db.sessions.update(id, { ...patch, updatedAt: Date.now() });
+}
+
+export async function patchExercise(id: string, patch: Partial<SessionExercise>): Promise<void> {
+  await db.sessionExercises.update(id, { ...patch, updatedAt: Date.now() });
+}
+
+export type SetValues = Pick<SetRow, 'kg' | 'reps' | 'meters' | 'seconds'>;
+
+/** Lagrer settet og hviletiden i samme transaksjon. `slot` er raden i listen, så et dobbelttrykk ikke gir to sett. */
+export async function completeSet(session: Session, ex: SessionExercise, slot: number, type: SetType, values: SetValues): Promise<void> {
+  await db.transaction('rw', db.sets, db.sessions, async () => {
+    const now = Date.now();
+    const id = `${ex.id}:${slot}`;
+    if (await db.sets.get(id)) return;
+    await db.sets.add({
+      ...row(id), sessionId: session.id, sessionExerciseId: ex.id, exerciseId: ex.exerciseId, locationId: session.locationId,
+      order: slot, type, ...values, rir: null, completedAt: now,
+    });
+    await patchSession(session.id, { restEndsAt: type === 'oppvarming' ? null : now + ex.targets.restSec * 1000 });
+  });
+}
+
+export async function patchSet(id: string, patch: Partial<SetRow>): Promise<void> {
+  await db.sets.update(id, { ...patch, updatedAt: Date.now() });
+}
+
+/** Angrer ett sett. Raden blir stående som ikke utført. */
+export async function undoSet(id: string): Promise<void> {
+  await db.sets.delete(id);
+}
+
+export async function addExercise(session: Session, exerciseId: string): Promise<number> {
+  return db.transaction('rw', db.sessionExercises, async () => {
+    const list = await sessionExercises(session.id);
+    await db.sessionExercises.add(newExercise(session, exerciseId, list.length));
+    return list.length;
+  });
+}
+
+/** Bytter øvelse i dag. Er det alt gjort sett, blir de stående, og den nye øvelsen legges rett etter. */
+export async function swapExercise(session: Session, ex: SessionExercise, exerciseId: string): Promise<number> {
+  return db.transaction('rw', db.sessionExercises, db.sets, async () => {
+    const list = await sessionExercises(session.id);
+    const at = list.findIndex((e) => e.id === ex.id);
+    const done = await db.sets.where('sessionExerciseId').equals(ex.id).toArray();
+    const fresh = newExercise(session, exerciseId, at, ex.targets);
+    if (done.length === 0) {
+      // Smertemarkeringen gjelder den gamle øvelsen, og må bevares selv om den ikke ble gjort.
+      if (!ex.pain) {
+        await patchExercise(ex.id, { exerciseId, note: '' });
+        return at;
+      }
+      await patchExercise(ex.id, { plannedSets: 0 });
+    } else {
+      const work = done.filter((s) => s.type === 'arbeid').length;
+      fresh.plannedSets = Math.max(1, ex.plannedSets - work);
+      await patchExercise(ex.id, { plannedSets: Math.max(...done.map((s) => s.order)) + 1 });
+    }
+    const order = [...list.slice(0, at + 1), fresh, ...list.slice(at + 1)];
+    await db.sessionExercises.bulkPut(order.map((e, i) => (e.id === ex.id ? null : { ...e, order: i })).filter((e) => e !== null));
+    await patchExercise(ex.id, { order: at });
+    return at + 1;
+  });
+}
+
+export async function moveExercise(sessionId: string, from: number, to: number): Promise<void> {
+  await db.transaction('rw', db.sessionExercises, async () => {
+    const list = await sessionExercises(sessionId);
+    const [item] = list.splice(from, 1);
+    if (!item || to < 0 || to > list.length) return;
+    list.splice(to, 0, item);
+    await db.sessionExercises.bulkPut(list.map((e, i) => ({ ...e, order: i })));
+  });
+}
+
+/** Fjerner en øvelse fra dagens økt. Øvelser med fullførte sett fjernes ikke. */
+export async function removeExercise(ex: SessionExercise): Promise<boolean> {
+  return db.transaction('rw', db.sessionExercises, db.sets, async () => {
+    if (await db.sets.where('sessionExerciseId').equals(ex.id).count()) return false;
+    await db.sessionExercises.delete(ex.id);
+    const list = await sessionExercises(ex.sessionId);
+    await db.sessionExercises.bulkPut(list.map((e, i) => ({ ...e, order: i })));
+    return true;
+  });
+}
+
+export async function setPain(ex: SessionExercise, pain: { joint: Joint | null } | null): Promise<void> {
+  await patchExercise(ex.id, { pain });
+}
+
+export async function markRoutine(sessionId: string, part: RoutinePart, name: string, status: 'fullført' | 'hoppet over' | null): Promise<void> {
+  const id = `${sessionId}:${part}`;
+  if (status === null) await db.routineSteps.delete(id);
+  else await db.routineSteps.put({ ...row(id), sessionId, part, name, status });
+}
+
+/** Fullfører økten og flytter A/B-rekken. Bonusøkter flytter også rekken. */
+export async function finishSession(id: string): Promise<void> {
+  await db.transaction('rw', db.sessions, db.locations, db.workoutTemplates, async () => {
+    const s = await db.sessions.get(id);
+    if (!s || s.status !== 'aktiv') return;
+    await patchSession(id, { status: 'fullført', endedAt: Date.now(), restEndsAt: null });
+    const workout = s.workoutId ? await db.workoutTemplates.get(s.workoutId) : undefined;
+    const loc = await db.locations.get(s.locationId);
+    if (!workout || !loc) return;
+    const count = await db.workoutTemplates.where('programId').equals(workout.programId).count();
+    await db.locations.update(loc.id, { nextIndex: nextIndex(workout.order, count), updatedAt: Date.now() });
+  });
+}
+
+/** Forkaster en økt uten fullførte sett. Har økten sett, skjer ingenting. */
+export async function discardEmptySession(id: string): Promise<boolean> {
+  return db.transaction('rw', db.sessions, db.sessionExercises, db.sets, db.routineSteps, async () => {
+    if (await db.sets.where('sessionId').equals(id).count()) return false;
+    await db.sessionExercises.where('sessionId').equals(id).delete();
+    await db.routineSteps.where('sessionId').equals(id).delete();
+    await db.sessions.delete(id);
+    return true;
+  });
+}

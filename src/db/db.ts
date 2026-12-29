@@ -1,0 +1,49 @@
+import Dexie, { type Table } from 'dexie';
+import type {
+  Exercise, Location, Program, Row, RoutineStep, Session, SessionExercise, SetRow, Settings, Snapshot,
+  TemplateExercise, TrainingBlock, WorkoutTemplate,
+} from '../types';
+
+/**
+ * Endres tabellene, skal det legges til en ny `version(n)` med `upgrade` som bevarer gamle data.
+ * En versjon som er tatt i bruk, skal aldri endres.
+ */
+class TrainingDb extends Dexie {
+  settings!: Table<Settings, string>;
+  exercises!: Table<Exercise, string>;
+  programs!: Table<Program, string>;
+  workoutTemplates!: Table<WorkoutTemplate, string>;
+  templateExercises!: Table<TemplateExercise, string>;
+  sessions!: Table<Session, string>;
+  sessionExercises!: Table<SessionExercise, string>;
+  routineSteps!: Table<RoutineStep, string>;
+  sets!: Table<SetRow, string>;
+  locations!: Table<Location, string>;
+  trainingBlocks!: Table<TrainingBlock, string>;
+  snapshots!: Table<Snapshot, string>;
+
+  constructor() {
+    super('jevnt');
+    this.version(1).stores({
+      settings: 'id',
+      exercises: 'id, name',
+      programs: 'id, locationId',
+      workoutTemplates: 'id, programId',
+      templateExercises: 'id, workoutId',
+      sessions: 'id, status, startedAt',
+      sessionExercises: 'id, sessionId, exerciseId',
+      routineSteps: 'id, sessionId',
+      sets: 'id, sessionId, sessionExerciseId, [exerciseId+completedAt]',
+      locations: 'id',
+      trainingBlocks: 'id, start',
+      snapshots: 'id, createdAt',
+    });
+  }
+}
+
+export const db = new TrainingDb();
+
+export function row(id: string = crypto.randomUUID()): Row {
+  const now = Date.now();
+  return { id, createdAt: now, updatedAt: now };
+}

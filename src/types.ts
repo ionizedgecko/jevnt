@@ -1,0 +1,87 @@
+/** Datamodellen. Alle rader har stabil id og tidspunkt for opprettelse og endring (ms). */
+export interface Row { id: string; createdAt: number; updatedAt: number }
+
+export type Muscle = 'bryst' | 'rygg' | 'skuldre' | 'biceps' | 'triceps' | 'forside lår' | 'bakside lår' | 'sete' | 'legger' | 'mage';
+export type Equipment = 'maskin' | 'kabel' | 'en manual' | 'to manualer' | 'stang' | 'assistert' | 'kropp' | 'bære';
+export type ExerciseType = 'vekt' | 'assistert' | 'kroppsvekt' | 'distanse' | 'tid';
+export type Joint = 'kne' | 'fot' | 'ankel' | 'hofte' | 'rygg' | 'skulder' | 'albue' | 'håndledd' | 'fingre' | 'nakke';
+
+export interface Exercise extends Row {
+  name: string; primary: Muscle; secondary: Muscle[]; equipment: Equipment; type: ExerciseType;
+  perSide?: boolean; cue: string; alternatives: string[];
+}
+
+export interface Program extends Row { name: string; locationId: string }
+
+export type RoutinePart = 'oppvarming' | 'kondisjon' | 'toying';
+export interface Routine { part: RoutinePart; title: string; minutes: number; items: string[] }
+
+export interface WorkoutTemplate extends Row {
+  programId: string; name: string; short: string; order: number; routines: Routine[];
+}
+
+/** Målene for en øvelse. reps, meter eller sekunder, avhengig av øvelsens type. */
+export interface Targets {
+  sets: number; min: number; max: number;
+  easySets: number; easyMin: number; easyMax: number;
+  restSec: number;
+}
+export interface TemplateExercise extends Row, Targets { workoutId: string; exerciseId: string; order: number }
+
+export type Phase = 'rolig' | 'styrke';
+export interface Session extends Row {
+  locationId: string; workoutId: string | null; name: string;
+  startedAt: number; endedAt: number | null; status: 'aktiv' | 'fullført';
+  phase: Phase; bonus: boolean; short: boolean; light: boolean; blockId: string | null;
+  rating: number | null; note: string; currentIndex: number;
+  /** Når pausen er ferdig. Lagres, så klokken er riktig også etter at appen har vært lukket. */
+  restEndsAt: number | null;
+}
+
+export interface SessionExercise extends Row {
+  sessionId: string; exerciseId: string; order: number; note: string;
+  pain: { joint: Joint | null } | null;
+  /** Kopi av målene som gjaldt da. */
+  targets: Targets;
+  plannedSets: number;
+}
+
+export type SetType = 'oppvarming' | 'arbeid' | 'dropp';
+export interface SetRow extends Row {
+  sessionId: string; sessionExerciseId: string; exerciseId: string; locationId: string;
+  order: number; type: SetType;
+  kg: number | null; reps: number | null; meters: number | null; seconds: number | null;
+  rir: number | null; completedAt: number;
+}
+
+export interface RoutineStep extends Row {
+  sessionId: string; part: RoutinePart; name: string; status: 'fullført' | 'hoppet over';
+}
+
+export interface Plate { kg: number; count: number }
+export interface Barbell { bar: number; collars: number; plates: Plate[] }
+export interface Dumbbells { handle: number; plates: Plate[]; singleConfirmed: boolean; singleUnconfirmedMax: number }
+/** Vekt fra før appen ble tatt i bruk. Merkes «tidligere». */
+export interface Reference { kg: number; text: string; unconfirmed?: boolean }
+
+export interface Location extends Row {
+  name: string; programId: string; nextIndex: number; endDate: string | null;
+  barbell: Barbell | null; dumbbells: Dumbbells | null;
+  /** Vektsteg valgt for enkelte øvelser. Ellers brukes standarden for utstyret. */
+  steps: Record<string, number>;
+  references: Record<string, Reference>;
+}
+
+export interface TrainingBlock extends Row { start: number; end: number | null; focus: string; length: number }
+
+export interface Settings extends Row {
+  locationId: string;
+  /** Sted som bare gjelder én dag, som «ÅÅÅÅ-MM-DD». */
+  today: { locationId: string; date: string } | null;
+  weeklyGoal: number; easySessions: number;
+  sound: boolean; vibration: boolean; theme: 'mørk' | 'lys';
+  sessionsAtBackup: number; lastBackupAt: number | null; seedVersion: number;
+}
+
+/** Automatisk kopi som tas før en gjenoppretting. */
+export interface Snapshot extends Row { json: string }

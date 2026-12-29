@@ -97,7 +97,7 @@ export function Ovelse({ id }: { id: string }) {
             <summary>Vis tallene som tabell</summary>
             <table>
               <thead><tr><th scope="col">Dato</th><th scope="col">{TAB[current]}</th><th scope="col">Sett</th></tr></thead>
-              <tbody>{[...points].reverse().map((x) => <tr key={x.sessionId}><td class="nowrap">{new Date(x.at).toLocaleDateString('nb-NO')}</td><td class="nowrap">{show(x.value)}</td><td>{x.sets.map(setText).join(', ')}</td></tr>)}</tbody>
+              <tbody>{[...points].reverse().map((x) => <tr key={x.sessionId}><td class="nowrap">{new Date(x.at).toLocaleDateString('nb-NO')}</td><td class="nowrap">{show(x.value)}</td><td>{setsText(x)}</td></tr>)}</tbody>
             </table>
           </details>
         </>

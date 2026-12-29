@@ -155,7 +155,7 @@ nav.tabs a[aria-current="page"] { color: var(--accent); }
 
 .routine { padding-left: 1.5rem; display: grid; gap: .8rem; font-size: 1.0625rem; }
 .routine.small { font-size: .9375rem; gap: .5rem; }
-.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.2rem, 1fr)); gap: 8px; }
 .stats b { display: block; font-size: 2.125rem; line-height: 1.15; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -180,8 +180,8 @@ svg.ok { color: var(--accent); }
 .active-set { border-radius: 26px; }
 .active-set .plain { background: none; }
 .adjuster { display: flex; align-items: center; gap: 8px; }
-.panel button.number { flex: 1; min-width: 0; background: none; min-height: 60px; padding: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; column-gap: .35rem; line-height: 1; }
-.number b { font-size: 3.25rem; font-weight: 700; letter-spacing: -.02em; }
+.panel button.number { flex: 1; min-width: 0; background: none; min-height: 60px; padding: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; column-gap: .35rem; line-height: 1.2; }
+.number b { font-size: min(3.25rem, 16vw); font-weight: 700; letter-spacing: -.02em; }
 .number small { font-size: 1.0625rem; font-weight: 500; color: var(--muted); }
 .mini { width: 100%; min-height: 44px; justify-content: space-between; font-size: 1rem; }
 
@@ -201,6 +201,7 @@ svg.ok { color: var(--accent); }
 
 /* Fremgang og grafer */
 .h { font-size: 1.125rem; }
+.reading + .right { margin-left: auto; }
 .baseline { align-items: baseline; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.2rem, 100%), 1fr)); gap: 8px; }
 .mini-card { display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: .4rem; text-align: left; padding: .8rem .85rem; border-radius: 20px; font-weight: 500; }

@@ -37,7 +37,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
         <section class="stats">
           <div><b>{s.endedAt ? minutesBetween(s.startedAt, s.endedAt) : '–'}</b><span class="muted small">minutter</span></div>
           <div><b>{work}</b><span class="muted small">arbeidssett</span></div>
-          <div><b>{Math.round(total).toLocaleString('nb-NO')}</b><span class="muted small">kg løftet</span></div>
+          <div><b class="nowrap">{Math.round(total).toLocaleString('nb-NO')}</b><span class="muted small">kg løftet</span></div>
         </section>
         <ul class="list end">
           {exs.map((e, i) => {

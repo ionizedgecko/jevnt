@@ -14,7 +14,7 @@ export function Idag() {
   if (!v) return <main />;
   const { loc, next, settings, active, period } = v;
   const start = async (workoutId: string | null) => { await startSession(loc.id, workoutId); go('okt'); };
-  const date = new Date().toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = new Date().toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'short' });
   const extra = v.week - settings.weeklyGoal;
   const empty = active !== undefined && active.workoutId === null;
   const n = next.rows.length;

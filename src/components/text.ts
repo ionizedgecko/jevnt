@@ -9,7 +9,7 @@ export function goalText(g: { sets: number; min: number; max: number }, type: Ex
 
 export function setText(s: Pick<SetRow, 'kg' | 'reps' | 'meters' | 'seconds'>): string {
   const amount = s.meters !== null ? `${num(s.meters)} m` : s.seconds !== null ? `${num(s.seconds)} sek` : `${s.reps ?? 0}`;
-  return s.kg !== null ? `${num(s.kg)} kg × ${amount}` : s.reps !== null ? `${amount} reps` : amount;
+  return s.kg !== null ? `${num(s.kg)}\u00a0kg\u00a0×\u00a0${amount}` : s.reps !== null ? `${amount} reps` : amount;
 }
 
 export function dayText(time: number): string {

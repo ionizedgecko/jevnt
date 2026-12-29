@@ -1,0 +1,13 @@
+# Private filer: skal aldri publiseres
+OM-MEG.md
+SPEC.md
+PLAN.md
+privat/
+*.privat.json
+treningsapp-kopi-*.json
+
+node_modules/
+dist/
+dev-dist/
+*.log
+.claude/settings.local.json

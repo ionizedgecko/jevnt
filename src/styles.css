@@ -5,7 +5,7 @@
   --accent: #a3e4b5; --on-accent: #0c2014; --mid: #5e8e72; --low: #3f5a4b; --warn: #f2b8a0;
   --pick: #edf4ef; --on-pick: #0e1512; --on-pick-muted: #3f4f47; --edge: #7d9187;
   color-scheme: dark;
-  font: 100%/1.4 'Figtree Variable', system-ui, sans-serif;
+  font-family: 'Figtree Variable', system-ui, sans-serif; font-size: 100%; line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
 :root[data-theme="lys"] {
@@ -70,7 +70,8 @@ button.plain.warn { color: var(--warn); }
 button.icon, dialog button.icon { background: none; padding: 0; width: 44px; min-height: 44px; flex: none; color: var(--soft); }
 svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 svg.i.s { width: 20px; height: 20px; }
-.pill { border-radius: 99px; min-height: 44px; padding: .4rem .9rem .4rem 1.1rem; gap: .5rem; font-size: 1rem; }
+svg.i.dots { stroke-width: 3.6; }
+.pill { flex: none; white-space: nowrap; border-radius: 99px; min-height: 44px; padding: .4rem .9rem .4rem 1.1rem; gap: .5rem; font-size: 1rem; }
 .wide { width: 100%; }
 .grow { flex: 1; min-width: 0; }
 
@@ -132,6 +133,14 @@ nav.tabs a[aria-current="page"] { color: var(--accent); }
 .update button { background: var(--raised); }
 .notice { background: var(--card); border-radius: 16px; padding: .85rem 1rem; }
 
+/* Søylene for perioden */
+.bars { display: flex; align-items: flex-end; gap: 5px; height: 40px; }
+.bars i { flex: 1; min-width: 0; height: 34px; border-radius: 4px; background: var(--empty); }
+.bars .low { height: 20px; }
+.bars .easy { background: var(--low); }
+.bars .past { background: var(--mid); }
+.bars .on { background: var(--accent); }
+
 /* Talltastatur */
 .keypad-value { text-align: center; font-size: 3.25rem; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; }
 .keypad-value small { font-size: 1.0625rem; color: var(--muted); font-weight: 500; letter-spacing: 0; }
@@ -153,10 +162,6 @@ nav.tabs a[aria-current="page"] { color: var(--accent); }
 }
 
 /* MIDLERTIDIG: gamle skjermer til de er bygget om */
-main.has-action { padding-bottom: calc(168px + env(safe-area-inset-bottom)); }
-.tag { border: 1px solid var(--accent); color: var(--accent); border-radius: 99px; padding: 2px 10px; font-size: .85rem; white-space: nowrap; }
-.check { display: flex; align-items: center; gap: 12px; min-height: 48px; }
-.check input { width: 24px; height: 24px; accent-color: var(--accent); flex: none; }
 .action button { min-height: 56px; }
 main.okt { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
 .set { display: grid; grid-template-columns: 48px 1fr 1fr 64px; gap: 8px; align-items: stretch; }
@@ -181,5 +186,5 @@ main.okt { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
 .ring { width: 26px; height: 26px; border: 3px solid var(--muted); border-radius: 50%; }
 .next-set { border: 2px solid var(--accent); }
 .next-set .ring { border-color: var(--accent); }
-.bottom, .action { position: fixed; inset: auto 0 0; margin: 0 auto; max-width: 480px; padding: 12px 22px; background: var(--bg); display: grid; gap: 10px; } .action { bottom: 74px; display: flex; }
+.bottom { position: fixed; inset: auto 0 0; margin: 0 auto; max-width: 480px; padding: 12px 22px; background: var(--bg); display: grid; gap: 10px; }
 /* SLUTT MIDLERTIDIG */

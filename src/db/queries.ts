@@ -1,4 +1,4 @@
-import { goalFor, isBonus, periodPosition, phaseFor, sessionsThisWeek } from '../logic/plan';
+import { countsInPeriod, goalFor, isBonus, periodPosition, phaseFor, sessionsThisWeek } from '../logic/plan';
 import { estimateMinutes } from '../logic/estimate';
 import { lightMode } from '../logic/suggest';
 import { dateKey } from '../logic/week';
@@ -31,23 +31,28 @@ export async function todayView() {
   const [locations, sessions, active, block] = await Promise.all([
     db.locations.toArray(), db.sessions.toArray(), activeSession(), db.trainingBlocks.orderBy('start').last(),
   ]);
-  const loc = locations.find((l) => l.id === currentLocationId(settings)) ?? locations[0]!;
+  // Med en uferdig økt vises stedet og innholdet for den.
+  const loc = locations.find((l) => l.id === (active?.locationId ?? currentLocationId(settings))) ?? locations[0]!;
   const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
   const phase = phaseFor(sessions, settings.easySessions);
   const length = block?.length ?? 16;
-  const next = workouts[loc.nextIndex % workouts.length]!;
+  const next = workouts.find((w) => w.id === active?.workoutId) ?? workouts[loc.nextIndex % workouts.length]!;
+  const period = periodPosition(sessions, length);
+  const firstPeriod = sessions.filter(countsInPeriod).length < length;
   const finished = sessions.filter((s) => s.status === 'fullført').length;
   return {
     settings, locations: locations.sort((a, b) => b.id.localeCompare(a.id)), loc, active, workouts, phase,
     next: await workoutView(next, phase, loc.id !== 'senter'),
     week: sessionsThisWeek(sessions, now), bonus: isBonus(sessions, now, settings.weeklyGoal),
-    period: { position: periodPosition(sessions, length), length },
+    period: { position: period, length, easy: firstPeriod ? settings.easySessions : 0 },
     backupDue: finished - settings.sessionsAtBackup >= 10,
   };
 }
 
 /** Bytter sted. `onlyToday` lar det vanlige stedet stå. */
 export async function setLocation(id: string, onlyToday: boolean): Promise<void> {
+  const settings = await db.settings.get('app');
+  if (settings?.locationId === id) onlyToday = false;
   await db.settings.update('app', onlyToday
     ? { today: { locationId: id, date: dateKey(Date.now()) }, updatedAt: Date.now() }
     : { locationId: id, today: null, updatedAt: Date.now() });

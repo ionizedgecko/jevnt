@@ -4,5 +4,5 @@ const PATHS = {
 };
 
 export function Icon({ name, small, class: extra = '' }: { name: keyof typeof PATHS; small?: boolean; class?: string }) {
-  return <svg class={`i${small ? ' s' : ''} ${extra}`} viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>;
+  return <svg class={`i${small ? ' s' : ''}${name === 'prikker' ? ' dots' : ''} ${extra}`} viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>;
 }

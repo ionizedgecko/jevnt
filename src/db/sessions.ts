@@ -68,6 +68,11 @@ export async function completeSet(session: Session, ex: SessionExercise, slot: n
   });
 }
 
+/** Vektsteg for én øvelse på ett sted. */
+export async function setStep(locationId: string, exerciseId: string, step: number): Promise<void> {
+  await db.locations.where('id').equals(locationId).modify((l) => { l.steps[exerciseId] = step; l.updatedAt = Date.now(); });
+}
+
 export async function patchSet(id: string, patch: Partial<SetRow>): Promise<void> {
   await db.sets.update(id, { ...patch, updatedAt: Date.now() });
 }
@@ -86,10 +91,11 @@ export async function addExercise(session: Session, exerciseId: string): Promise
 }
 
 /** Bytter øvelse i dag. Er det alt gjort sett, blir de stående, og den nye øvelsen legges rett etter. */
-export async function swapExercise(session: Session, ex: SessionExercise, exerciseId: string): Promise<number> {
+export async function swapExercise(session: Session, old: SessionExercise, exerciseId: string): Promise<number> {
   return db.transaction('rw', db.sessionExercises, db.sets, async () => {
     const list = await sessionExercises(session.id);
-    const at = list.findIndex((e) => e.id === ex.id);
+    const at = list.findIndex((e) => e.id === old.id);
+    const ex = list[at] ?? old;
     const done = await db.sets.where('sessionExerciseId').equals(ex.id).toArray();
     const fresh = newExercise(session, exerciseId, at, ex.targets);
     if (done.length === 0) {

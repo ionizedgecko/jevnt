@@ -2,11 +2,11 @@ import { useState } from 'preact/hooks';
 import { discardSession, finishSession, type SessionProgress } from '../db/sessions';
 import { cardioState, hasCardio } from '../logic/cardio';
 import { endChoice } from '../logic/plan';
+import { lower } from './text';
 import { progressText } from './cardio';
 import { go } from './hooks';
 import { Sheet } from './Sheet';
 
-const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 
 /** Avslutning av økten. Brukes fra «I dag» og fra selve økten, så valgene alltid er de samme. Ingenting endres før jeg har valgt. */

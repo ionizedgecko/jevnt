@@ -38,14 +38,19 @@
 /* Vanlige telefoner: litt lavere tegning, så forklaringen under får plass. */
 @media (max-height: 56rem) { .exercise .art .figur { height: 5rem; } main.exercise { gap: .7rem; } }
 /* Lave skjermer: tegningen står under navnet, men mindre, så vekt, reps og «Fullfør sett» får plass. */
-@media (max-height: 48rem) { .exercise .art .figur { height: 3rem; } .exercise .own-images img { height: 5.5rem; } }
+@media (max-height: 48rem) { .exercise .art .figur { height: 2.9rem; } .exercise .own-images img { height: 5.5rem; } }
 @media (max-height: 43.5rem) { .exercise .art { padding: .2rem .5rem; } .exercise .art .figur { height: 2.25rem; } .exercise .own-images img { height: 3.75rem; } }
 @media (max-height: 48rem) {
-  main.exercise { gap: .5rem; padding-top: calc(.75rem + env(safe-area-inset-top)); }
+  main.exercise { gap: .4rem; padding-top: calc(.6rem + env(safe-area-inset-top)); }
   .exercise h1 { font-size: 1.625rem; }
   .exercise .facts { gap: .1rem; }
   .exercise .cue { display: flex; gap: .4rem; }
-  .exercise .cue span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .exercise .cue .text-link { flex: none; }
+  .exercise .cue span { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .exercise .cue .text-link { flex: none; align-self: flex-start; }
   .exercise .active-set { padding: .5rem 1rem .75rem; gap: 6px; }
 }
+/* Lave skjermer: én linje, så vekt og reps får plass. Med stor skrift må siden rulles uansett, og da vises hele forklaringen. */
+@media (min-height: 34rem) and (max-height: 43.5rem) { .exercise .cue span { display: block; text-overflow: ellipsis; white-space: nowrap; } }
+@media (max-height: 34rem) { .exercise .cue span { display: inline; } .guide.asking .time { font-size: min(4rem, 24vw); } }
+@media (max-height: 28rem) { .guide.asking .cue { display: none; } }
+@media (min-height: 22rem) and (max-height: 30rem) { main.resting + .foot.last { position: sticky; bottom: 0; background: var(--bg); } }

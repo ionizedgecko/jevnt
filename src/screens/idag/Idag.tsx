@@ -9,7 +9,7 @@ import { Icon } from '../../components/Icon';
 import { PlaceButton, PlaceSheet } from '../../components/PlaceSheet';
 import { Sheet } from '../../components/Sheet';
 import { progressText } from '../../components/cardio';
-import { atPlace, goalText, startedText } from '../../components/text';
+import { atPlace, goalText, lower, startedText } from '../../components/text';
 import { todayView } from '../../db/queries';
 import { readinessOf } from '../../logic/form';
 import { declinePull, setStepTo } from '../../db/periods';
@@ -127,7 +127,7 @@ export function Idag() {
               <p class="soft small">{v.phase === 'rolig' ? 'I rolig start er styrken som vanlig, og tøyingen er lengre.' : ''} Teller som én vanlig økt.</p>
               <ul class="list">
                 {[...v.long].sort((a, b) => Number(b.workout.id === next.workout.id) - Number(a.workout.id === next.workout.id)).map((w) => {
-                  const extras = w.rows.filter((r) => r.template.id.includes('-lang-')).map((r) => r.exercise.name);
+                  const extras = w.rows.filter((r) => r.template.id.includes('-lang-')).map((r) => lower(r.exercise.name));
                   return <li key={w.workout.id}><button class="item" onClick={() => start(w.workout.id, 'lang')}><span>{w.workout.name}{w.workout.id === next.workout.id ? ', neste i rekken' : ''}<small>{extras.length ? `Ekstra: ${extras.join(' og ')}. ` : 'Samme øvelser som vanlig. '}Lengre tøying</small><small>Anslått tid: {w.minutes.total} min</small></span><Icon name="hoyre" small /></button></li>;
                 })}
               </ul>

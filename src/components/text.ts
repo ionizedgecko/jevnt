@@ -8,6 +8,9 @@ import { type Gear, plateChange, type Setup } from '../logic/weights';
 export { kgUnit };
 export const JOINTS: Joint[] = ['kne', 'fot', 'ankel', 'hofte', 'rygg', 'skulder', 'albue', 'håndledd', 'fingre', 'nakke'];
 
+/** Navn med liten forbokstav, til bruk inne i en setning. */
+export const lower = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
+
 export function goalText(g: { sets: number; min: number; max: number }, type: ExerciseType, perSide?: boolean): string {
   const range = g.min === g.max ? `${g.min}` : `${g.min}–${g.max}`;
   const unit = type === 'distanse' ? ' m' : type === 'tid' ? ' sek' : '';

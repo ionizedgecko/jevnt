@@ -315,7 +315,8 @@ main.exercise h1.long { font-size: min(1.3rem, 5.8vw); }
 .cue { font-size: .9375rem; line-height: 1.35; color: var(--soft); }
 .cue .text-link { min-height: 0; padding: .9rem .4rem; margin: -.9rem -.4rem; display: inline; }
 .gear { display: grid; gap: .4rem; }
-.guide .gear .chips { justify-content: center; }
+.guide .gear .chips { justify-content: center; flex-wrap: nowrap; }
+.guide .gear button { padding: .5rem .6rem; font-size: min(1rem, 4.6vw); line-height: 1.2; }
 
 /* Rapporten: lesbar på telefonen, og svart på hvitt når den skrives ut */
 .report section { display: grid; gap: .5rem; }

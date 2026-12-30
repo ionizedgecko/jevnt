@@ -5,7 +5,7 @@ import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { signal, unlockAudio } from '../../components/signal';
 import { GearChoice } from '../../components/GearChoice';
-import { gearAnswer } from '../../data/gear';
+import { GEAR, gearAnswer } from '../../data/gear';
 import { MOVES } from '../../data/moves';
 import { bareAt } from '../../logic/place';
 import { changeMove, type NamedChanges, resetMoves, restartPart, type RoutineView as View, saveRun, setSpeed, setStretch, type Undo, undoChange } from '../../db/routine';
@@ -102,6 +102,8 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
   const leave = (status: 'fullført' | 'hoppet over') => save(advance(steps, run, Date.now(), switchSec), { done: step, status });
   const customize = async () => { if (running) await save(pause(run, Date.now())); setPanel('tilpass'); };
   const answer = gearAnswer(move.id, loc.gear);
+  /** Spørsmålet om småutstyr vises til jeg svarer eller starter. Svaret kan endres under «Les mer». */
+  const asking = !!GEAR[move.id] && !answer && untouched;
   const text = view.note ?? answer?.cue ?? move.cue;
   const others = MOVES.filter((m) => m.kind === move.kind && !moves.includes(m.id) && !(m.gear && bareAt(session.locationId)));
   const nextText = !after ? next.action === 'Avslutt og lagre' ? 'Ferdig' : next.action.replace(/^(Start|Til) /, '') : after.move.id !== move.id ? after.move.name : detail(after);
@@ -110,19 +112,19 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
     <>
       <main class="resting">
         {header(single ? view.title : `${view.title}, ${moves.indexOf(move.id) + 1} av ${moves.length}`, moves.length, moves.indexOf(move.id), moveDone)}
-        <div class="guide">
+        <div class={`guide${asking ? ' asking' : ''}`}>
           <h1>{move.name}{changes?.ids.includes(move.id) && <> <span class="tag">Endret</span></>}</h1>
           {move.en && move.en !== move.name && <p class="en">{move.en}</p>}
           {ready ? <p class="side now" role="status">{switchText(steps, i)}</p> : detail(step) && <p class="side">{cap(detail(step))}</p>}
           <p class="cue">{text} <button class="text-link" onClick={() => setPanel('mer')}>Les mer</button></p>
-          <p class="soft body">{ready ? `${step.rounds > 1 ? `Runde ${step.round} av ${step.rounds}. ` : ''}${running ? 'Starter om' : 'Pause'}` : !timed ? 'I ditt eget tempo' : running ? 'I gang' : untouched ? 'Klar når du er' : 'Pause'}</p>
+          {asking ? <GearChoice id={move.id} loc={loc} /> : <p class="soft body">{ready ? `${step.rounds > 1 ? `Runde ${step.round} av ${step.rounds}. ` : ''}${running ? 'Starter om' : 'Pause'}` : !timed ? 'I ditt eget tempo' : running ? 'I gang' : untouched ? 'Klar når du er' : 'Pause'}</p>}
           {timed ? (
             <>
               <div class={`time${ready ? ' count' : ''}`} role="timer" aria-label={`${Math.ceil(ms / 1000)} sekunder igjen`}>{ready ? Math.ceil(ms / 1000) : clock(Math.ceil(ms / 1000))}</div>
               <div class="meter"><i style={`width:${Math.min(100, (ms / total) * 100)}%`} /></div>
             </>
           ) : <div class="time">{move.reps}<small>{move.unit ?? 'reps'}</small></div>}
-          <div class="controls">
+          {!asking && <div class="controls">
             <button class="adjust" disabled={i === 0} onClick={() => { const r = goBack(steps, run, Date.now(), switchSec); void save(r, { reopen: r.key }); }}>Tilbake</button>
             {timed && (
               <>
@@ -131,7 +133,7 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
                 <button class="adjust" disabled={!running} onClick={() => save(pause(run, Date.now()))}>Pause</button>
               </>
             )}
-          </div>
+          </div>}
           {speed !== undefined && (
             <div class="speed" role="group" aria-label="Fart på tredemøllen">
               <button class="step" aria-label="Lavere fart" onClick={() => setSpeed(session.locationId, move.id, stepSpeed(speed, -1))}>−</button>
@@ -139,7 +141,6 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
               <button class="step" aria-label="Høyere fart" onClick={() => setSpeed(session.locationId, move.id, stepSpeed(speed, 1))}>+</button>
             </div>
           )}
-          <GearChoice id={move.id} loc={loc} />
           <ExerciseArt id={move.id} name={move.name} hidden={settings.hideArt} onOpen={() => setPanel('guide')} />
           {move.kind === 'tøy' && <p class="small muted">Det skal stramme, men ikke gjøre vondt. Hopp over et ledd som er hovent, varmt eller verre enn vanlig.</p>}
         </div>

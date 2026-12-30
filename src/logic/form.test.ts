@@ -29,7 +29,7 @@ test('alternativet finnes på stedet, er ikke i økten og belaster ikke det vond
   expect(ids('beinpress', { joints: ['kne'] })).toEqual(['glute-bridge']);
   expect(ids('beinpress', { inSession: ['goblet-squat'], hurting: ['glute-bridge'] })).toEqual([]);
   expect(ids('enarms-roing', { available: equipmentAt('hjemme') })).toEqual([]);
-  expect(ids('pushup-knestaende', { available: equipmentAt('hjemme') })).toEqual(['floor-press']);
+  expect(ids('pushup-knestaende', { available: equipmentAt('hjemme') })).toEqual(['floor-press', 'puteklem']);
   expect(ids('floor-press', { available: equipmentAt('et nytt sted') })).toEqual(['pushup-knestaende']);
 });
 test('hver øvelse har ledd', () => expect(Object.keys(LOADS).sort()).toEqual(EXERCISES.map((e) => e.id).sort()));

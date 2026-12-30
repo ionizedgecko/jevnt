@@ -14,6 +14,7 @@ import { describeBackup, parseBackup, type Backup } from '../../logic/backup';
 import { estimateBackup, sizeText } from '../../logic/image';
 import { num } from '../../logic/format';
 import { dateText } from '../../logic/move';
+import { byPlace } from '../../logic/place';
 import { loadsFor } from '../../logic/weights';
 import type { Location, Settings } from '../../types';
 
@@ -30,7 +31,7 @@ const dateTime = (t: number | string) => new Date(t).toLocaleString('nb-NO', { d
 
 export function Mer() {
   const v = useLive(async () => ({
-    settings: (await db.settings.get('app'))!, home: await db.locations.get('hjemme'), places: await db.locations.orderBy('id').reverse().toArray(), snapshot: await db.snapshots.orderBy('createdAt').last(),
+    settings: (await db.settings.get('app'))!, home: await db.locations.get('hjemme'), places: (await db.locations.toArray()).sort(byPlace), snapshot: await db.snapshots.orderBy('createdAt').last(),
     active: await db.sessions.where('status').equals('aktiv').count(),
   }), []);
   const size = useLive(async () => {

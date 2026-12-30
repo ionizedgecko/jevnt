@@ -4,6 +4,8 @@ import { useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { Switch } from '../../components/Switch';
 import { atPlace, goalText } from '../../components/text';
+import { BandSwitch } from '../../components/BandSwitch';
+import { bareAt } from '../../logic/place';
 import { PULL_AFTER } from '../../data/ladders';
 import { db } from '../../db/db';
 import { removePull, setStepTo } from '../../db/periods';
@@ -29,7 +31,7 @@ export function Klargjor({ id }: { id: string }) {
     <>
       <main>
         <button class="plain back" onClick={() => history.back()}><Icon name="venstre" />Tilbake</button>
-        <div><h1>Gjør klart {atPlace(loc)}</h1><p class="soft body">Se gjennom program og utstyr. Ingenting byttes før du velger det selv.</p></div>
+        <div><h1>{bareAt(loc.id) ? 'Gjør klar trening uten utstyr' : <>Gjør klart {atPlace(loc)}</>}</h1><p class="soft body">Se gjennom program og utstyr. Ingenting byttes før du velger det selv.</p></div>
         <section class="group">
           <h2>Programmet</h2>
           <div class="tabline" role="tablist" aria-label="Økter">{v.workouts.map((x, i) => <button key={x.workout.id} role="tab" aria-selected={x === w} onClick={() => setTab(i)}>{x.workout.name}</button>)}</div>
@@ -39,7 +41,12 @@ export function Klargjor({ id }: { id: string }) {
         </section>
         <section class="group">
           <h2>Kontroller utstyret</h2>
-          {loc.barbell || loc.dumbbells ? (
+          {bareAt(loc.id) ? (
+            <>
+              <p class="soft">Du trenger gulv, en vegg og en stødig stol. Sett stolen mot veggen, så den ikke kan gli.</p>
+              <BandSwitch loc={loc} />
+            </>
+          ) : loc.barbell || loc.dumbbells ? (
             <>
               <ul class="list end">
                 {loc.barbell && <li><span>Vektstang, opp til {top('stang')} kg</span><div class="muted small">Stang {num(loc.barbell.bar)} kg og låser {num(loc.barbell.collars)} kg. Skiver: {plates(loc.barbell.plates)}</div></li>}
@@ -49,7 +56,7 @@ export function Klargjor({ id }: { id: string }) {
               <p class="small muted">Stemmer ikke tallene? Si fra, så lages en ny startfil. Den leses inn under Mer.</p>
             </>
           ) : <p class="soft">Utstyret er ikke lagt inn. Les inn startfilen under Mer, så foreslår appen bare vekter du kan bygge.</p>}
-          <p class="small muted">Vekter fra maskinene brukes ikke her. Tidligere vekter starter minst 20 % lavere, og appen spør ekstra tydelig hvordan settene kjennes de første gangene.</p>
+          {!bareAt(loc.id) && <p class="small muted">Vekter fra maskinene brukes ikke her. Tidligere vekter starter minst 20 % lavere, og appen spør ekstra tydelig hvordan settene kjennes de første gangene.</p>}
         </section>
         {from?.endDate && <section class="group"><h2>Siste dag {atPlace(from)}</h2><button class="item notice" onClick={() => setEdit(true)}><span>{dateText(from.endDate, Date.now())}</span><span class="soft">Endre dato</span><Icon name="hoyre" small /></button></section>}
       </main>

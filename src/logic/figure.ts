@@ -33,6 +33,8 @@ export interface Pose {
   /** Hvor langt skuldrene er ført frem (negativt) eller bak, mens kroppen står stille. */
   slide?: number;
   nose?: boolean;
+  /** Lengre eller kortere hals, for å vise senkede eller hevede skuldre. */
+  neck?: number;
   mark?: Mark[];
   props?: Prop[];
   /** Tegnes foran kroppen. */
@@ -74,7 +76,7 @@ export function joints(p: Pose): Joints {
   const arm = bend(shoulder, p.hand, L.upper, L.fore, e), arm2 = bend(shoulder2, p.hand2 ?? p.hand, L.upper, L.fore, p.elbow2 ?? (front ? -e : e));
   const leg = bend(hip, p.foot, th, sh, k), leg2 = bend(hip2, p.foot2 ?? p.foot, th, sh, p.knee2 ?? (front ? -k : k));
   return {
-    shoulder, shoulder2, hip, hip2, head: [top[0] + L.head * Math.sin(up), top[1] - L.head * Math.cos(up)],
+    shoulder, shoulder2, hip, hip2, head: [top[0] + (L.head + (p.neck ?? 0)) * Math.sin(up), top[1] - (L.head + (p.neck ?? 0)) * Math.cos(up)],
     elbow: arm.joint, elbow2: arm2.joint, hand: arm.end, hand2: arm2.end, knee: leg.joint, knee2: leg2.joint, foot: leg.end, foot2: leg2.end,
   };
 }

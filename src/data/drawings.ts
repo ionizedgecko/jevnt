@@ -38,7 +38,9 @@ const elliptical: Drawing = {
 const seatBox = [r(30, 85, 22, 16)];
 
 /** Øvelser der en tegning ble utydelig. De har bare tekst. */
-export const TEXT_ONLY = ['firetall', 'pushup-vegg', 'pushup-hoy-benk', 'pushup-lav-benk', 'pushup', 'heng', 'skulderblad-heng', 'senkefase', 'pullup'];
+export const TEXT_ONLY = ['firetall', 'pushup-vegg', 'pushup-hoy-benk', 'pushup-lav-benk', 'pushup', 'heng', 'skulderblad-heng', 'senkefase', 'pullup',
+  // Tegningene er laget, men venter på godkjenning.
+  'kneboy-stol', 'glute-bridge-gulv', 'skulderbladtrekk', 'tahev', 'tahev-sittende', 'utfall-stotte', 'glute-bridge-ett-bein', 'handkle-roing', 'strikk-roing', 'sideplanke-kne', 'hoftehinge-ett-bein', 'puteklem', 'beinloft-side', 'marsj', 'marsj-sittende'];
 
 /** Egne tegninger, laget for appen. Nøkkelen er øvelsens id. */
 export const DRAWINGS: Record<string, Drawing> = {

@@ -4,7 +4,7 @@ import { readinessOf, setsToday } from '../logic/form';
 import { adjustRest } from '../logic/rest';
 import { dateKey } from '../logic/week';
 import { goalFor, isBonus, isStrength, nextIndex, phaseFor, undoLeft, workDone } from '../logic/plan';
-import { SHORT, SHORT_REST_MAX, SHORT_REST_SEC, SHORT_SETS } from '../data/programs';
+import { SHORT, SHORT_REST_MAX, SHORT_REST_SEC, SHORT_SAME, SHORT_SETS } from '../data/programs';
 import { closeCardio, hasCardio } from '../logic/cardio';
 import { easySets, easyWeekLeft } from '../logic/periods';
 import { currentPeriod, withFocus } from './periods';
@@ -23,7 +23,10 @@ export async function sessionExercises(sessionId: string): Promise<SessionExerci
 export async function shortItems(w: Pick<WorkoutTemplate, 'id' | 'programId'>): Promise<TemplateExercise[]> {
   const workouts = await db.workoutTemplates.where('programId').equals(w.programId).primaryKeys();
   const all = (await db.templateExercises.where('workoutId').anyOf(workouts).sortBy('order')).sort((a, b) => Number(b.workoutId === w.id) - Number(a.workoutId === w.id));
-  const found = (SHORT[w.id]?.exercises ?? []).map((id) => all.find((t) => t.exerciseId === id));
+  const found = (SHORT[w.id]?.exercises ?? []).map((id) => {
+    const same = SHORT_SAME.find((s) => s.includes(id));
+    return all.find((t) => t.exerciseId === id && t.workoutId === w.id) ?? (same && all.find((t) => same.includes(t.exerciseId) && t.workoutId === w.id)) ?? all.find((t) => t.exerciseId === id);
+  });
   const items = found.length && found.every((t) => t !== undefined) ? found as TemplateExercise[] : all.filter((t) => t.workoutId === w.id).slice(0, 3);
   return items.map((t) => ({ ...t, sets: Math.min(SHORT_SETS, t.sets), easySets: Math.min(SHORT_SETS, t.easySets), restSec: SHORT_REST_SEC }));
 }
@@ -79,7 +82,7 @@ async function withPrior(session: Session, e: SessionExercise): Promise<SessionE
 
 export function newExercise(session: Session, exerciseId: string, order: number, t: Targets = DEFAULT_TARGETS): SessionExercise {
   const targets: Targets = {
-    sets: t.sets, min: t.min, max: t.max, easySets: t.easySets, easyMin: t.easyMin, easyMax: t.easyMax, restSec: session.short ? Math.min(SHORT_REST_MAX, t.restSec) : t.restSec,
+    sets: t.sets, min: t.min, max: t.max, easySets: t.easySets, easyMin: t.easyMin, easyMax: t.easyMax, restSec: session.short ? Math.min(SHORT_REST_MAX, t.restSec) : t.restSec, ...(t.slow ? { slow: true } : {}),
   };
   const sets = goalFor(targets, session.phase).sets;
   return { ...row(), sessionId: session.id, exerciseId, order, note: '', pain: null, targets, plannedSets: setsToday(session.short ? Math.min(SHORT_SETS, sets) : session.easyWeek ? easySets(sets) : sets, readinessOf(session.form)) };

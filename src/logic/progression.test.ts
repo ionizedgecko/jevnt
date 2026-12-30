@@ -317,3 +317,32 @@ test('lettere uke gir 10 % lavere vekt, og etterpå fortsetter jeg fra siste van
   expect(ask([light!, before], { easyWeek: true, goal: { ...G, sets: 2 } })[0]).toBe(52.5);
   expect(ask([light2!, light!, before])).toEqual([60, [9, 9, 9], 'én til']);
 });
+
+describe('uten utstyr', () => {
+  const goal = { sets: 3, min: 8, max: 12 };
+  const body = (history: Past[], o: Partial<Input> = {}) => propose({ type: 'kroppsvekt', scale: { step: 1 }, phase: 'styrke', goal, now: NOW, history, ...o });
+  const p = (n: number, extra: Partial<Past> = {}, days = 7): Past => ({ ...past(null, [n, n, n], 'passe', { goal, days }), ...extra });
+
+  it('gir flere reps, så rolig tempo, så en tyngre variant', () => {
+    expect(body([p(12)])).toMatchObject({ kg: null, amounts: [13, 13, 13], rule: 'tyngst' });
+    expect(body([p(20)])).toMatchObject({ amounts: [10, 10, 10], rule: 'tempo', tempo: true });
+    expect(body([p(15, { tempo: true })])).toMatchObject({ rule: 'variant', variant: true, tempo: true });
+  });
+  it('holder rolige sett atskilt fra vanlige, og sier fra ved øvre grense', () => {
+    expect(body([p(20)], { slow: true })).toMatchObject({ rule: 'første', tempo: true });
+    expect(body([p(12)], {}).tempo).toBeUndefined();
+    const slow = { slow: true, tempo: true };
+    expect(body([p(9, slow), p(20, {}, 9)], { slow: true })).toMatchObject({ amounts: [10, 10, 10], tempo: true });
+    expect(body([p(12, slow)], { slow: true })).toMatchObject({ rule: 'variant', variant: true, reason: '12 rolige reps i alle settene. Nå er det på tide med en tyngre variant.' });
+    expect(body([p(9, slow), p(12, {}, 9)])).toMatchObject({ amounts: [13, 13, 13] });
+    // Vondt i rolige sett stopper også økning i vanlig tempo.
+    expect(body([p(9, { ...slow, pain: true }), p(12, {}, 9)], { pain: true }).rule).toBe('vondt');
+  });
+  it('øvelser på tid går opp 5 sekunder til 45, og så til en tyngre variant', () => {
+    const hold = (n: number): Past => ({ ...past(null, [n, n, n], null, { goal: { sets: 3, min: 20, max: 30 } }), sets: [n, n, n].map((seconds) => ({ type: 'arbeid', kg: null, reps: null, meters: null, seconds, rir: null, feel: null })) });
+    const ask = (n: number) => propose({ type: 'tid', scale: { step: 5 }, phase: 'styrke', goal: { sets: 3, min: 20, max: 30 }, now: NOW, history: [hold(n)] });
+    expect(ask(20).amounts).toEqual([25, 25, 25]);
+    expect(ask(30).amounts).toEqual([35, 35, 35]);
+    expect(ask(45)).toMatchObject({ variant: true, amounts: [45, 45, 45] });
+  });
+});

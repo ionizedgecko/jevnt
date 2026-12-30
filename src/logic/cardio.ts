@@ -6,6 +6,7 @@ export const CARDIO_TYPES: CardioType[] = ['rolig', 'kort', 'intervaller', '4x4'
 export const ACTIVITIES = ['sykkel', 'ellipsemaskin', 'romaskin', 'gange', 'løping', 'svømming'];
 /** Det som vanligvis finnes hjemme. Alt kan velges likevel. */
 const AT_HOME = ['sykkel', 'gange'];
+const BARE = ['gange', 'løping'];
 
 const EASY_START = 20, EASY_STEP = 5, EASY_MAX = 45;
 const INTERVALS = { intervaller: { rounds: 6, work: 60, rest: 120 }, '4x4': { rounds: 4, work: 240, rest: 180 } };
@@ -120,7 +121,7 @@ export function goodIntervals(past: CardioPast[]): number {
   return past.filter((p) => p.type === 'intervaller' && (p.rounds === null || p.rounds >= INTERVALS.intervaller.rounds) && p.effort !== null && p.effort <= 7 && p.worse?.length === 0).length;
 }
 
-export interface CardioInput { past: CardioPast[]; phase: Phase; readiness: Readiness | null; strengthToday: boolean; home: boolean }
+export interface CardioInput { past: CardioPast[]; phase: Phase; readiness: Readiness | null; strengthToday: boolean; home: boolean; /** Ingen apparater. */ bare?: boolean }
 export interface CardioAdvice {
   suggested: CardioType;
   /** Hvorfor økten ikke kan velges nå. */
@@ -131,18 +132,18 @@ export interface CardioAdvice {
   avoid: { activity: string; joints: Joint[] } | null;
 }
 
-export function cardioAdvice({ past, phase, readiness, strengthToday, home }: CardioInput): CardioAdvice {
+export function cardioAdvice({ past, phase, readiness, strengthToday, home, bare }: CardioInput): CardioAdvice {
   const good = goodIntervals(past);
   const both = phase === 'rolig' ? 'Åpnes når rolig start er ferdig' : readiness === 'dårlig' || readiness === 'middels' ? 'Bare rolig når dagsformen ikke er god' : strengthToday ? 'Ikke samme dag som styrke' : null;
   const four = both ?? (good < NEEDED ? `Åpnes etter ${NEEDED} lette intervalløkter uten verre ledd. Du har ${good}.` : null);
   const last = past.at(-1);
   const avoid = last?.worse?.length ? { activity: last.activity, joints: last.worse } : null;
-  const choices = home ? AT_HOME : ACTIVITIES;
+  const choices = bare ? BARE : home ? AT_HOME : ACTIVITIES;
   return {
     suggested: strengthToday && readiness !== 'dårlig' ? 'kort' : 'rolig',
     locked: { ...(both ? { intervaller: both } : {}), ...(four ? { '4x4': four } : {}) },
     minutes: readiness === 'dårlig' ? { rolig: 10, kort: 10 } : { rolig: easyLevel(past).minutes, kort: 10 },
-    activity: avoid ? choices.find((a) => a !== avoid.activity)! : last?.activity ?? choices[0]!,
+    activity: avoid ? choices.find((a) => a !== avoid.activity)! : last && !(bare && ACTIVITIES.includes(last.activity) && !BARE.includes(last.activity)) ? last.activity : choices[0]!,
     avoid,
   };
 }

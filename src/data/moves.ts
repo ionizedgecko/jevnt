@@ -9,17 +9,21 @@ export interface Move {
   sides?: boolean;
   /** Gjøres på tredemølle, så farten kan velges. */
   speed?: boolean;
+  /** Trenger et apparat, og foreslås ikke på steder uten utstyr. */
+  gear?: boolean;
 }
 
 export const MOVES: Move[] = [
-  { id: 'bli-varm', name: 'Sykkel, ellipsemaskin eller romaskin', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke. Velg den leddene liker best.' },
-  { id: 'sykkel', name: 'Rolig sykkel', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke.' },
-  { id: 'ellipsemaskin', name: 'Rolig ellipsemaskin', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke.' },
-  { id: 'romaskin', name: 'Rolig romaskin', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke. Hold løst i håndtaket.' },
-  { id: 'tredemolle', name: 'Tredemølle', kind: 'varme', sec: 360, speed: true, cue: 'Gå i en fart der du kan snakke.' },
+  { id: 'bli-varm', gear: true, name: 'Sykkel, ellipsemaskin eller romaskin', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke. Velg den leddene liker best.' },
+  { id: 'sykkel', gear: true, name: 'Rolig sykkel', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke.' },
+  { id: 'ellipsemaskin', gear: true, name: 'Rolig ellipsemaskin', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke.' },
+  { id: 'romaskin', gear: true, name: 'Rolig romaskin', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke. Hold løst i håndtaket.' },
+  { id: 'tredemolle', gear: true, name: 'Tredemølle', kind: 'varme', sec: 360, speed: true, cue: 'Gå i en fart der du kan snakke.' },
+  { id: 'marsj', name: 'Marsj på stedet', kind: 'varme', sec: 120, cue: 'Rolig tempo der du kan snakke. La armene svinge.' },
+  { id: 'marsj-sittende', name: 'Marsj på stol', kind: 'varme', sec: 120, cue: 'Sitt på en stødig stol, og løft knærne vekselvis.' },
 
-  { id: 'spinning', name: 'Spinning', kind: 'kondisjon', sec: 900, cue: 'Moderat tempo. Du skal bli varm, men ikke helt tom.' },
-  { id: 'rask-gange', name: 'Rask gange på tredemølle', kind: 'kondisjon', sec: 900, speed: true, cue: 'Moderat tempo. Du skal bli varm, men ikke helt tom.' },
+  { id: 'spinning', gear: true, name: 'Spinning', kind: 'kondisjon', sec: 900, cue: 'Moderat tempo. Du skal bli varm, men ikke helt tom.' },
+  { id: 'rask-gange', gear: true, name: 'Rask gange på tredemølle', kind: 'kondisjon', sec: 900, speed: true, cue: 'Moderat tempo. Du skal bli varm, men ikke helt tom.' },
 
   { id: 'kneboy-fri', name: 'Knebøy uten vekt', kind: 'bevegelse', reps: '8', cue: 'Gå bare så dypt som det er behagelig.' },
   { id: 'kneboy-boks', name: 'Knebøy til boks', kind: 'bevegelse', reps: '8', cue: 'Sett deg rolig ned på boksen, og reis deg igjen.' },
@@ -61,6 +65,8 @@ export const DEFAULT_MOVES: Record<string, Lists> = {
     toying: ['firetall', 'forside-lar', 'legg-vegg', 'bryst-dorkarm', 'skulder-tvers', 'rolig-pust'],
   },
   'hjemme-a': home, 'hjemme-b': home,
+  'uten-a': { oppvarming: ['marsj', 'kneboy-fri', 'hoftehinge', 'armsirkler'], toying: ['hofteboyer', 'legg-vegg', 'bryst-en-side'] },
+  'uten-b': { oppvarming: ['marsj', 'hoftehinge', 'skulderblad'], toying: ['forside-lar', 'bryst-en-side'] },
 };
 /** Så mange ganger hver tøyning gjøres som standard. */
 export const DEFAULT_ROUNDS: Record<string, number> = { senter: 2 };

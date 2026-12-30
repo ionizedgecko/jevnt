@@ -91,7 +91,7 @@ function FocusSheet({ now, home, onClose }: { now: Focus; home: boolean; onClose
   return (
     <Sheet title="Fokus i perioden" onClose={onClose}>
       <ul class="list">{FOCUS.map((f) => <li key={f.id}><button class="item" aria-current={f.id === now} onClick={async () => { if (f.id !== now) await chooseFocus(f.id); onClose(); }}><span>{f.name}<small>{f.more}</small></span>{f.id === now && <Icon name="hake" />}</button></li>)}</ul>
-      <p class="small muted">Gjelder øvelsene med 6–10 reps. Tyngre styrke brukes ikke på øvelser som er markert med «Gjør vondt».{home ? ' Hjemme er repsmålene tilpasset skivene dine, så de endres ikke.' : ' Hjemmeprogrammet beholder målene sine.'}</p>
+      <p class="small muted">Gjelder øvelsene med 6–10 reps. Tyngre styrke brukes ikke på øvelser som er markert med «Gjør vondt».{home ? ' Her er repsmålene tilpasset utstyret ditt, så de endres ikke.' : ' Hjemmeprogrammet beholder målene sine.'}</p>
     </Sheet>
   );
 }

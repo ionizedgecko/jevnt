@@ -17,7 +17,7 @@ import { exerciseHistory } from '../../db/history';
 import { clearPain, completeSet, patchExercise, patchSession, patchSet, setStep, swapExercise, undoSet, undoSkip, type SetValues } from '../../db/sessions';
 import { alternativesFor, readinessOf, soreJoints } from '../../logic/form';
 import { kg, num } from '../../logic/format';
-import { equipmentAt } from '../../logic/place';
+import { equipmentAt, hasGear } from '../../logic/place';
 import { goalFor } from '../../logic/plan';
 import { feelOf } from '../../logic/feel';
 import { painNote, propose } from '../../logic/progression';
@@ -75,12 +75,12 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   const marked = ready ? markOf(ex) : ex.clearedAt ? null : history.pain;
   const readiness = readinessOf(session.form);
   const proposal = propose({
-    type: exercise.type, scale, phase: session.phase, goal, now: session.startedAt, history: history.past ?? [], strength: history.strength ?? [], readiness,
+    type: exercise.type, scale, phase: session.phase, goal, now: session.startedAt, history: history.past ?? [], slow: ex.targets.slow, strength: history.strength ?? [], readiness,
     pain: !!marked, cleared: !!ex.clearedAt, chose: ex.chose, reference: loc.references[exercise.id], easyWeek: session.easyWeek, arrivedAt: history.arrivedAt,
   });
   const sore = soreJoints(session.form, LOADS[exercise.id] ?? []);
   const hurting = ex.pain ?? marked;
-  const choices = alternativesFor(exercise, others.all, {
+  const choices = alternativesFor(exercise, others.all.filter((e) => hasGear(e.id, loc)), {
     available: equipmentAt(loc.id), inSession: others.inSession, hurting: others.hurting, loads: LOADS,
     joints: [...(session.form && session.form.body !== 'god' ? session.form.joints : []), ...(hurting?.joint ? [hurting.joint] : [])],
   });

@@ -5,6 +5,7 @@ import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { signal, unlockAudio } from '../../components/signal';
 import { MOVES } from '../../data/moves';
+import { bareAt } from '../../logic/place';
 import { changeMove, type NamedChanges, resetMoves, restartPart, type RoutineView as View, saveRun, setSpeed, setStretch, type Undo, undoChange } from '../../db/routine';
 import { patchSession } from '../../db/sessions';
 import { clock, num } from '../../logic/format';
@@ -99,7 +100,7 @@ export function RoutineView({ session, view, done, ended, settings, changes, fix
   const leave = (status: 'fullført' | 'hoppet over') => save(advance(steps, run, Date.now(), switchSec), { done: step, status });
   const customize = async () => { if (running) await save(pause(run, Date.now())); setPanel('tilpass'); };
   const text = view.note ?? move.cue;
-  const others = MOVES.filter((m) => m.kind === move.kind && !moves.includes(m.id));
+  const others = MOVES.filter((m) => m.kind === move.kind && !moves.includes(m.id) && !(m.gear && bareAt(session.locationId)));
   const nextText = !after ? next.action === 'Avslutt og lagre' ? 'Ferdig' : next.action.replace(/^(Start|Til) /, '') : after.move.id !== move.id ? after.move.name : detail(after);
 
   return (

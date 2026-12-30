@@ -33,7 +33,7 @@ export async function exerciseHistory(session: Pick<Session, 'id' | 'locationId'
     const s = sessions.get(e.sessionId)!;
     return {
       at: s.startedAt, phase: s.phase, goal: goalFor(e.targets, s.phase), reduced: s.short || s.light || !!s.easyWeek, readiness: readinessOf(s.form), pain: !!e.pain,
-      marked: !!e.marked && !(e.clearedAt && sets.every((x) => x.completedAt >= e.clearedAt!)), chose: !!e.chose, tempo: !!e.tempo,
+      marked: !!e.marked && !(e.clearedAt && sets.every((x) => x.completedAt >= e.clearedAt!)), chose: !!e.chose, tempo: !!e.tempo, slow: !!e.targets.slow,
       sets: sets.map(({ type, kg, reps, meters, seconds, feel, rir }) => ({ type, kg, reps, meters, seconds, rir, ...(feel === undefined ? {} : { feel }) })),
     };
   });

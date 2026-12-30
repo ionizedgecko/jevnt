@@ -5,6 +5,7 @@ import { lightMode } from '../logic/suggest';
 import { PULL_AFTER } from '../data/ladders';
 import { endState, moveTo } from '../logic/move';
 import { easySets, easyWeekLeft, type Focus } from '../logic/periods';
+import { byPlace } from '../logic/place';
 import { dateKey } from '../logic/week';
 import type { Exercise, Location, Phase, Readiness, Settings, WorkoutTemplate } from '../types';
 import { db } from './db';
@@ -53,7 +54,7 @@ export async function todayView() {
   const finished = sessions.filter((s) => s.status === 'fullført' && isStrength(s)).length;
   return {
     progress: active && await sessionProgress(active),
-    settings, locations: locations.sort((a, b) => b.id.localeCompare(a.id)), loc, active, workouts, phase,
+    settings, locations: locations.sort(byPlace), loc, active, workouts, phase,
     form,
     next: await workoutView(next, phase, loc, settings.switchSec, readinessOf(form), false, plan),
     short: await Promise.all(workouts.map((w) => workoutView(w, phase, loc, settings.switchSec, readinessOf(form), true, plan))),

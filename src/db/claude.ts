@@ -36,11 +36,11 @@ export async function claudeView(weeks: Weeks, exerciseId: string | null) {
 /** Det samme forslaget som økten ville vist nå. Dagsformen i dag regnes bare med når den er valgt. */
 async function proposalFor(exercise: Exercise | undefined, place: Location, templates: TemplateExercise[], sessions: Session[], settings: Settings, withForm: boolean) {
   if (!exercise) return null;
-  const targets = templates.find((t) => t.exerciseId === exercise.id) ?? (await db.sessionExercises.where('exerciseId').equals(exercise.id).toArray()).sort((a, b) => a.createdAt - b.createdAt).at(-1)?.targets;
+  const targets = templates.filter((t) => t.exerciseId === exercise.id).sort((a, b) => Number(!!a.slow) - Number(!!b.slow))[0] ?? (await db.sessionExercises.where('exerciseId').equals(exercise.id).toArray()).sort((a, b) => a.createdAt - b.createdAt).at(-1)?.targets;
   if (!targets) return null;
   const phase = phaseFor(sessions, settings.easySessions), history = await exerciseHistory({ id: '', locationId: place.id }, exercise);
   return propose({
-    type: exercise.type, scale: scaleFor(place, exercise), phase, goal: goalFor(targets, phase), now: Date.now(), history: history.past, strength: history.strength,
+    type: exercise.type, scale: scaleFor(place, exercise), phase, slow: targets.slow, goal: goalFor(targets, phase), now: Date.now(), history: history.past, strength: history.strength,
     readiness: withForm ? readinessOf(formToday(settings)) : null, pain: !!history.pain, reference: place.references[exercise.id],
     easyWeek: easyWeekLeft(settings.easyWeek, sessions) > 0, arrivedAt: history.arrivedAt,
   });

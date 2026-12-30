@@ -3,18 +3,20 @@ import { useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { stepsFor } from '../../components/Keypad';
 import { BarChoice } from '../../components/Plates';
+import { BandSwitch } from '../../components/BandSwitch';
 import { LadderSheet } from '../../components/LadderSheet';
 import { PlaceButton, PlaceList } from '../../components/PlaceSheet';
 import { GuidePicture, GuideText } from '../../components/ExerciseArt';
 import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
-import { goalText, muscleText } from '../../components/text';
+import { atPlace, goalText, muscleText } from '../../components/text';
 import { db } from '../../db/db';
 import { currentPeriod } from '../../db/periods';
 import { currentLocationId, workoutView } from '../../db/queries';
 import { RestTime } from '../../components/RestTime';
 import { setRest, setStep } from '../../db/sessions';
 import { num } from '../../logic/format';
+import { bareAt, byPlace } from '../../logic/place';
 import { phaseFor } from '../../logic/plan';
 import { scaleFor } from '../../logic/weights';
 
@@ -27,7 +29,7 @@ export function Program() {
   const [images, setImages] = useState<{ id: string; name: string } | null>(null);
   const v = useLive(async () => {
     const settings = (await db.settings.get('app'))!;
-    const locations = await db.locations.orderBy('id').reverse().toArray();
+    const locations = await (await db.locations.toArray()).sort(byPlace);
     const loc = locations.find((l) => l.id === (place ?? currentLocationId(settings))) ?? locations[0]!;
     const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
     const sessions = await db.sessions.toArray(), { focus } = await currentPeriod(sessions);
@@ -54,13 +56,14 @@ export function Program() {
           {w.rows.map((r, i) => (
             <li key={r.template.id}>
               <button class="item" onClick={() => setOpen(i)}>
-                <span>{r.exercise.name}<small>{muscleText(r.exercise)}</small></span>
+                <span>{r.exercise.name}<small>{muscleText(r.exercise)}{r.template.slow ? ', rolig tempo' : ''}</small></span>
                 <span class="soft nowrap">{goalText(r.goal, r.exercise.type)}</span><Icon name="hoyre" small />
               </button>
             </li>
           ))}
         </ul>
-        <button class="item notice" onClick={() => setLadder(true)}><span>Trinn mot push-ups og pull-ups<span class="sub">Se hvor du er, og bytt trinn</span></span><Icon name="hoyre" small /></button>
+        <button class="item notice" onClick={() => setLadder(true)}><span>{bareAt(loc.id) ? 'Trinn mot push-ups' : 'Trinn mot push-ups og pull-ups'}<span class="sub">Se hvor du er, og bytt trinn</span></span><Icon name="hoyre" small /></button>
+        {bareAt(loc.id) && <BandSwitch loc={loc} />}
       </main>
       {ladder && <LadderSheet loc={loc} onClose={() => setLadder(false)} />}
       {places && (
@@ -74,15 +77,16 @@ export function Program() {
           <GuidePicture exercise={row.exercise} />
           <ul class="list">
             <li class="row between"><span>Mål</span><span class="soft">{goalText(row.goal, row.exercise.type, row.exercise.perSide)}</span></li>
+            {row.template.slow && <li class="row between"><span>Tempo</span><span class="soft">3 sekunder ned, hold i 1</span></li>}
             {row.exercise.equipment !== 'kropp' && <li class="row between"><span>Vektsteg</span><span class="soft">{'step' in scale ? `${num(scale.step)} kg` : 'Regnes ut fra skivene dine'}</span></li>}
           </ul>
           <h3>Hvile mellom settene</h3>
           <RestTime value={row.template.restSec} standard={row.standardRest} onChange={(sec, standard) => setRest(loc.id, row.exercise.id, standard ? null : sec)} />
-          <p class="muted small">Gjelder denne øvelsen på {loc.name.toLowerCase()}, fra neste økt.</p>
+          <p class="muted small">Gjelder denne øvelsen {atPlace(loc)}, fra neste økt.</p>
           {row.exercise.equipment !== 'kropp' && 'step' in scale && (
             <>
               <h3>Vektsteg</h3>
-              <p class="muted small">Velg steget som passer utstyret på {loc.name.toLowerCase()}.</p>
+              <p class="muted small">Velg steget som passer utstyret {atPlace(loc)}.</p>
               <div class="chips" role="group" aria-label="Vektsteg">
                 {stepsFor(scale).map((s) => <button key={s} aria-pressed={s === scale.step} onClick={() => setStep(loc.id, row.exercise.id, s)}>{num(s)} kg</button>)}
               </div>

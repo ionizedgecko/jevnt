@@ -1,9 +1,10 @@
 import { LADDERS, type LadderId, PULL_AFTER } from '../data/ladders';
+import { BAND, TOWEL } from '../data/programs';
 import { LOADS } from '../data/joints';
 import { alternativesFor } from '../logic/form';
 import { ladderPlan, type LadderPlan, ladderReady, stepsAt } from '../logic/ladder';
 import { type Focus, FOCUS, focusOf, focusTargets, periodNumber, periodsOf } from '../logic/periods';
-import { equipmentAt } from '../logic/place';
+import { byPlace, equipmentAt, hasGear } from '../logic/place';
 import { FIELD, standsStill } from '../logic/progression';
 import { changeOf, metricsFor, pointsFor, valueOf } from '../logic/progress';
 import type { Exercise, Joint, Location, PeriodChoice, Session, TemplateExercise, TrainingBlock } from '../types';
@@ -82,7 +83,7 @@ export async function swapOptions(r: Review) {
     const exercise = known.get(id), mine = r.rows.find((x) => x.exercise.id === id && (x.locationId === r.place.id || x.exercise.equipment === 'kropp'));
     if (!exercise) return [];
     const joints: Joint[] = mine?.joints ?? [];
-    const options = alternativesFor(exercise, all, { available: equipmentAt(r.place.id), inSession: ids, hurting, joints, loads: LOADS });
+    const options = alternativesFor(exercise, all.filter((e) => hasGear(e.id, r.place)), { available: equipmentAt(r.place.id), inSession: ids, hurting, joints, loads: LOADS });
     return options.length ? [{ exercise, stuck: !!mine?.stuck, pain: mine?.pain ?? 0, options }] : [];
   }).sort((a, b) => Number(!!b.pain) - Number(!!a.pain) || Number(b.stuck) - Number(a.stuck));
 }
@@ -125,24 +126,25 @@ export const undoChoice = () => inOne(async () => {
   const { block, choices } = await currentPeriod(await db.sessions.toArray());
   const last = choices.at(-1);
   if (!block || !last) return;
-  const { focus, rows, easyWeek } = last.before;
-  if (rows) await restoreRows(rows.programId, rows.list);
+  const { focus, rows, more, easyWeek } = last.before;
+  for (const r of [...(rows ? [rows] : []), ...(more ?? [])]) await restoreRows(r.programId, r.list);
   if (easyWeek !== undefined) await db.settings.update('app', { easyWeek, updatedAt: Date.now() });
   await db.trainingBlocks.update(block.id, { choices: choices.slice(0, -1), ...(focus === undefined ? {} : { focus }), updatedAt: Date.now() });
 });
 
 /** Trinnene for ett sted: hvor jeg er, og om jeg er klar for neste. */
 export async function ladderView(loc: Location) {
-  const [rows, exercises, workouts] = await Promise.all([programRows(loc.programId), db.exercises.toArray(), db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order')]);
+  const [rows, exercises, workouts, places] = await Promise.all([programRows(loc.programId), db.exercises.toArray(), db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order'), db.locations.toArray()]);
+  const others = await Promise.all(places.filter((p) => p.id !== loc.id).sort(byPlace).map(async (p) => ({ loc: p, rows: await programRows(p.programId) })));
   const known = new Map(exercises.map((e) => [e.id, e])), available = equipmentAt(loc.id);
   const list = await Promise.all((Object.keys(LADDERS) as LadderId[]).map(async (id) => {
-    const steps = stepsAt(LADDERS[id].steps, known, available);
+    const steps = stepsAt(LADDERS[id].steps, known, available).filter((s) => hasGear(s.id, loc));
     // Er flere trinn med, gjelder det øverste.
-    const at = steps.findLastIndex((s) => rows.some((r) => r.exerciseId === s.id)), step = steps[at], exercise = step && known.get(step.id);
-    const past = exercise ? (await exerciseHistory({ id: '', locationId: loc.id }, exercise)).past : [];
+    const at = steps.findLastIndex((s) => rows.some((r) => r.exerciseId === s.id && !r.slow)), step = steps[at], exercise = step && known.get(step.id);
+    const past = exercise ? (await exerciseHistory({ id: '', locationId: loc.id }, exercise)).past.filter((p) => !p.slow) : [];
     return { id, name: LADDERS[id].name, steps: steps.map((s) => ({ ...s, name: known.get(s.id)!.name })), at, ready: !!step && at < steps.length - 1 && ladderReady(past, step, exercise?.type === 'tid') };
   }));
-  return { rows, workouts, names: new Map(exercises.map((e) => [e.id, e.name])), ladders: list.filter((l) => l.steps.length) };
+  return { rows, workouts, others, names: new Map(exercises.map((e) => [e.id, e.name])), ladders: list.filter((l) => l.steps.length) };
 }
 export type LadderView = Awaited<ReturnType<typeof ladderView>>;
 
@@ -150,10 +152,17 @@ const PRESS = 'brystpress';
 export const planStep = (v: LadderView, ladder: LadderId, to: string): LadderPlan =>
   ladderPlan(v.rows, v.ladders.find((l) => l.id === ladder)!.steps, to, ladder === 'pull' ? { after: PULL_AFTER } : { after: {}, instead: PRESS });
 
+/** Push-up-trinnet er felles: programmene på de andre stedene følger etter når de har et trinn. */
+const planOthers = (v: LadderView, ladder: LadderId, to: string) => (ladder === 'pull' ? [] : v.others.flatMap((o) => {
+  const plan = ladderPlan(o.rows, LADDERS.push.steps, to, { after: {} });
+  return plan.swaps.length ? [{ loc: o.loc, rows: o.rows, plan }] : [];
+}));
+export const otherPlaces = (v: LadderView, ladder: LadderId, to: string): Location[] => planOthers(v, ladder, to).map((o) => o.loc);
+
 /** Hva trinnet endrer, med vanlige ord. */
 export function planLines(v: LadderView, p: LadderPlan): string[] {
   const workout = (id: string) => (v.workouts.find((w) => w.id === id)?.name ?? '').replace(/^Ø/, 'ø'), name = (id: string) => v.names.get(id) ?? '';
-  return [...p.swaps.map((s) => `${name(s.row.exerciseId)} byttes med ${name(s.to)} i ${workout(s.row.workoutId)}`), ...(p.add ? [`${name(p.add.to)} legges til i ${workout(p.add.workoutId)}`] : [])];
+  return [...p.swaps.map((s) => `${name(s.row.exerciseId)} byttes med ${name(s.to)}${s.row.slow ? ' i rolig tempo' : ''} i ${workout(s.row.workoutId)}`), ...(p.add ? [`${name(p.add.to)} legges til i ${workout(p.add.workoutId)}`] : [])];
 }
 
 async function applyPlan(p: LadderPlan): Promise<void> {
@@ -166,10 +175,11 @@ async function applyPlan(p: LadderPlan): Promise<void> {
 }
 /** Bytter trinn. Fra gjennomgangen lagres det som et valg som kan angres. */
 export const setStepTo = (loc: Location, ladder: LadderId, to: string, asChoice: boolean) => inOne(async () => {
-  const v = await ladderView(loc), plan = planStep(v, ladder, to);
-  if (!plan.swaps.length && !plan.add) return;
-  if (asChoice) await choose(planLines(v, plan).join('. '), async () => { await applyPlan(plan); return { before: { rows: { programId: loc.programId, list: v.rows } } }; });
-  else await applyPlan(plan);
+  const v = await ladderView(loc), plan = planStep(v, ladder, to), others = planOthers(v, ladder, to);
+  if (!plan.swaps.length && !plan.add && !others.length) return;
+  const apply = async () => { for (const p of [plan, ...others.map((o) => o.plan)]) await applyPlan(p); };
+  if (asChoice) await choose(planLines(v, plan).join('. '), async () => { await apply(); return { before: { rows: { programId: loc.programId, list: v.rows }, more: others.map((o) => ({ programId: o.loc.programId, list: o.rows })) } }; });
+  else await apply();
   if (ladder === 'pull') await db.locations.update(loc.id, { pullAsked: true, updatedAt: Date.now() });
 });
 
@@ -181,5 +191,11 @@ export const removePull = (loc: Location) => inOne(async () => {
     await db.templateExercises.where('workoutId').equals(r.workoutId).modify((t) => { if (t.order > r.order) t.order--; });
   }
   await db.locations.update(loc.id, { pullAsked: true, updatedAt: Date.now() });
+});
+/** Med strikk byttes håndkleroingen med roing med strikk, og tilbake når valget slås av. Gjelder fra neste økt. */
+export const setBand = (loc: Location, on: boolean) => inOne(async () => {
+  const [from, to] = on ? [TOWEL, BAND] : [BAND, TOWEL];
+  for (const r of await programRows(loc.programId)) if (r.exerciseId === from.exerciseId) await db.templateExercises.update(r.id, { ...to, updatedAt: Date.now() });
+  await db.locations.update(loc.id, { band: on, updatedAt: Date.now() });
 });
 export const declinePull = (id: string) => db.locations.update(id, { pullAsked: true, updatedAt: Date.now() });

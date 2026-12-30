@@ -44,6 +44,8 @@ export interface Targets {
   sets: number; min: number; max: number;
   easySets: number; easyMin: number; easyMax: number;
   restSec: number;
+  /** Gjøres alltid i rolig tempo. Har egen fremgang, atskilt fra samme øvelse i vanlig tempo. */
+  slow?: boolean;
 }
 export interface TemplateExercise extends Row, Targets { workoutId: string; exerciseId: string; order: number }
 
@@ -178,13 +180,17 @@ export interface Location extends Row {
   endAsked?: string;
   /** Jeg har selv endret sluttdatoen, så startfilen skal ikke overskrive den. */
   endEdited?: boolean;
+  /** Jeg har treningsstrikk. Brukes bare på steder uten annet utstyr. */
+  band?: boolean;
   /** Tilbudet om pull-up-trinn er besvart. */
   pullAsked?: boolean;
 }
 
 /** Et valg jeg tok etter gjennomgangen, med det som gjaldt før, så det kan angres. */
 export interface PeriodChoice { at: number; text: string;
-  before: { focus?: string; easyWeek?: Settings['easyWeek']; rows?: { programId: string; list: TemplateExercise[] } } }
+  before: { focus?: string; easyWeek?: Settings['easyWeek']; rows?: { programId: string; list: TemplateExercise[] };
+    /** Programmene på andre steder som fulgte etter. */
+    more?: { programId: string; list: TemplateExercise[] }[] } }
 export interface TrainingBlock extends Row { start: number; end: number | null; focus: string; length: number;
   /** Perioden raden gjelder fra. Mangler på den første. */
   number?: number;

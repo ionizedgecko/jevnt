@@ -27,6 +27,14 @@ test('et trinn i programmet byttes, og samme øvelse kommer aldri to ganger i en
   const push = ladderPlan(rows('senter'), steps('push', 'senter'), 'pushup-knestaende', { after: {}, instead: 'brystpress' });
   expect(push.swaps.map((s) => [s.row.workoutId, s.row.exerciseId])).toEqual([['senter-a', 'brystpress']]);
 });
+test('uten utstyr: økt B følger ett trinn under i rolig tempo, med sine egne mål', () => {
+  const all = steps('push', 'uten');
+  const up = ladderPlan(rows('uten'), all, 'pushup', { after: {} });
+  expect(up.swaps.map((s) => [s.row.workoutId, s.to, s.targets.sets, s.targets.min, s.targets.max, !!s.targets.slow])).toEqual([['uten-a', 'pushup', 3, 5, 12, false], ['uten-b', 'pushup-lav-benk', 3, 8, 12, true]]);
+  expect(ladderPlan(rows('uten'), all, 'pushup-knestaende', { after: {} }).swaps).toEqual([]);
+  // Laveste trinn har ingenting under seg.
+  expect(ladderPlan(rows('uten'), all, 'pushup-vegg', { after: {} }).swaps.map((s) => s.to)).toEqual(['pushup-vegg', 'pushup-vegg']);
+});
 test('klar for neste trinn etter to gode økter på rad', () => {
   const p = (reps: number[], feel: Feel | null, extra: Partial<Past> = {}): Past => ({ at: 1, phase: 'styrke', goal: { sets: 2, min: 5, max: 12 }, sets: reps.map((n, i) => ({ type: 'arbeid', kg: null, reps: n, meters: null, seconds: null, rir: null, feel: i === reps.length - 1 ? feel : null })), ...extra });
   const step = LADDERS.push.steps[2]!, ok = (list: Past[]) => ladderReady(list, step, false);

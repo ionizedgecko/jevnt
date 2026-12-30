@@ -8,7 +8,7 @@ import { Icon } from '../../components/Icon';
 import { PlaceButton, PlaceSheet } from '../../components/PlaceSheet';
 import { Sheet } from '../../components/Sheet';
 import { progressText } from '../../components/cardio';
-import { goalText, startedText } from '../../components/text';
+import { atPlace, goalText, startedText } from '../../components/text';
 import { todayView } from '../../db/queries';
 import { readinessOf } from '../../logic/form';
 import { declinePull, setStepTo } from '../../db/periods';
@@ -69,7 +69,7 @@ export function Idag() {
         {!active && (
           <ul class="list">
             {next.rows.map((r) => (
-              <li key={r.template.id} class="row between"><span>{r.exercise.name}</span><span class="muted nowrap">{goalText(r.goal, r.exercise.type)}</span></li>
+              <li key={r.template.id} class="row between"><span>{r.exercise.name}{r.template.slow && <span class="sub">Rolig tempo</span>}</span><span class="muted nowrap">{goalText(r.goal, r.exercise.type)}</span></li>
             ))}
           </ul>
         )}
@@ -98,7 +98,7 @@ export function Idag() {
       {panel === 'form' && <FormSheet form={v.form} onClose={() => setPanel(null)} />}
       {panel === 'tøying' && (
         <Sheet title="Bare tøying" onClose={() => setPanel(null)}>
-          <p class="soft small">Teller ikke som styrkeøkt. Alle øvelsene kan gjøres {loc.id === 'hjemme' ? 'hjemme' : 'på treningssenteret'}.</p>
+          <p class="soft small">Teller ikke som styrkeøkt. Alle øvelsene kan gjøres {atPlace(loc)}.</p>
           <ul class="list">
             {v.stretch.map((s) => (
               <li key={s.minutes}><button class="item" onClick={async () => { await startStretch(loc.id, s.minutes); go('okt'); }}>

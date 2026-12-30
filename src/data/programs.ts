@@ -38,13 +38,25 @@ const home = {
   squat: t('goblet-squat', 3, 8, 15, 90, [2, 8, 15]),
 };
 
+const bareRoutines: Routine[] = [
+  { part: 'oppvarming', title: 'Oppvarming', minutes: 4, items: ['Marsj på stedet, 2 min', 'Rolige bevegelser for hofter, knær og skuldre'] },
+  { part: 'toying', title: 'Tøying', minutes: 4, items: ['Hofte eller lår, 30 sek per side', 'Legg mot vegg, 30 sek per side', 'Bryst og fremside skulder, 30 sek per side'] },
+];
+/** Roing uten utstyr, og øvelsen som erstatter den når jeg har strikk. */
+export const TOWEL: Item = t('handkle-roing', 3, 20, 30, 30, [2, 20, 30]);
+export const BAND: Item = t('strikk-roing', 3, 10, 15, 45, [2, 10, 15]);
+
 /** «Bare 20 min»: øvelsene, 3 minutter på å bli varm og to tøyninger på 30 sekunder. */
 export const SHORT: Record<string, { exercises: string[]; warm: string; stretch: string[] }> = {
   'senter-a': { exercises: ['beinpress', 'brystpress', 'kabelroing'], warm: 'bli-varm', stretch: ['bakside-lar', 'bryst-dorkarm'] },
   'senter-b': { exercises: ['goblet-squat', 'assistert-pullup', 'manualpress'], warm: 'bli-varm', stretch: ['firetall', 'bryst-dorkarm'] },
   'hjemme-a': { exercises: ['rdl-stang', 'floor-press', 'enarms-roing'], warm: 'tredemolle', stretch: ['bakside-lar', 'bryst-en-side'] },
   'hjemme-b': { exercises: ['goblet-squat', 'enarms-roing', 'floor-press'], warm: 'tredemolle', stretch: ['firetall', 'bryst-en-side'] },
+  'uten-a': { exercises: ['kneboy-stol', 'pushup-knestaende', 'skulderbladtrekk'], warm: 'marsj', stretch: ['hofteboyer', 'bryst-en-side'] },
+  'uten-b': { exercises: ['utfall-stotte', 'pushup-knestaende', 'handkle-roing'], warm: 'marsj', stretch: ['forside-lar', 'bryst-en-side'] },
 };
+/** Øvelser som kan stå for hverandre i «Bare 20 min». */
+export const SHORT_SAME: string[][] = [['pushup-vegg', 'pushup-hoy-benk', 'pushup-knestaende', 'pushup-lav-benk', 'pushup'], ['handkle-roing', 'strikk-roing']];
 export const SHORT_WARM_SEC = 180, SHORT_STRETCH_SEC = 30, SHORT_REST_SEC = 60, SHORT_REST_MAX = 90, SHORT_SETS = 2;
 
 export const PROGRAMS: ProgramDef[] = [
@@ -80,6 +92,18 @@ export const PROGRAMS: ProgramDef[] = [
     id: 'hjemme', name: 'Hjemmetrening', locationId: 'hjemme', workouts: [
       { id: 'hjemme-a', name: 'Økt A', short: 'Markløft først', routines: homeRoutines, items: [home.rdl, home.bridge, home.floor, home.row, home.press, home.bug, home.pushup] },
       { id: 'hjemme-b', name: 'Økt B', short: 'Knebøy først', routines: homeRoutines, items: [home.squat, home.bridge, home.press, home.row, home.floor, home.bug, home.pushup] },
+    ],
+  },
+  {
+    id: 'uten', name: 'Uten utstyr', locationId: 'uten', workouts: [
+      { id: 'uten-a', name: 'Økt A', short: 'Knebøy først', routines: bareRoutines, items: [
+        t('kneboy-stol', 3, 8, 15, 45, [2, 8, 15]), t('pushup-knestaende', 3, 5, 12, 60, [2, 5, 12]), t('glute-bridge-gulv', 3, 10, 20, 30, [2, 10, 20]),
+        t('skulderbladtrekk', 3, 8, 12, 30, [2, 8, 12]), t('dead-bug', 2, 8, 12, 30, [2, 8, 12]), t('tahev', 2, 10, 20, 30, [2, 10, 20]),
+      ] },
+      { id: 'uten-b', name: 'Økt B', short: 'Ett bein om gangen', routines: bareRoutines, items: [
+        t('utfall-stotte', 3, 6, 12, 30, [2, 6, 12]), { ...t('pushup-hoy-benk', 3, 8, 12, 45, [2, 8, 12]), slow: true }, t('glute-bridge-ett-bein', 3, 6, 12, 30, [2, 6, 12]),
+        TOWEL, t('sideplanke-kne', 2, 15, 30, 30, [2, 15, 30]), t('hoftehinge-ett-bein', 2, 6, 10, 30, [2, 6, 10]),
+      ] },
     ],
   },
 ];

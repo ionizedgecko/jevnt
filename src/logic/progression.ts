@@ -22,6 +22,8 @@ export interface Past {
   chose?: boolean;
   /** Settene ble gjort med rolig tempo på den tyngste vekten. */
   tempo?: boolean;
+  /** Programmet sier alltid rolig tempo. */
+  slow?: boolean;
 }
 export interface Input {
   type: ExerciseType; scale: Scale; phase: Phase; goal: Goal; now: number;
@@ -30,6 +32,8 @@ export interface Input {
   /** Når jeg har hatt styrkeøkter, uansett øvelse og sted. Mangler listen, brukes øktene med øvelsen. */
   strength?: number[];
   readiness?: Readiness | null;
+  /** Programmet sier alltid rolig tempo. */
+  slow?: boolean;
   /** «Gjør vondt» er markert fra før, og markeringen er ikke fjernet. */
   pain?: boolean;
   /** Jeg fjernet markeringen i dag. */
@@ -98,8 +102,17 @@ export function easier(type: ExerciseType, scale: Scale, kg: number | null): num
   return low > 0 && low < kg ? low : null;
 }
 
-/** Forslaget for i dag. Senker flere regler vekten, gjelder den laveste. «Gjør vondt» stopper alltid økning. */
+/** Så lenge holdes øvelser på tid uten vekt, før en tyngre variant foreslås. */
+const MOST_SECONDS = 45;
+
+/** Forslaget for i dag. Rolige sett og sett i vanlig tempo har hver sin fremgang, men «Gjør vondt» gjelder begge. */
 export function propose(i: Input): Proposal {
+  const p = decide({ ...i, history: i.history.filter((h) => !!h.slow === !!i.slow || h.pain || h.marked) });
+  return i.slow ? { ...p, tempo: true } : p;
+}
+
+/** Senker flere regler vekten, gjelder den laveste. «Gjør vondt» stopper alltid økning. */
+function decide(i: Input): Proposal {
   const { type, scale, goal } = i;
   const help = type === 'assistert', field = FIELD[type];
   const poor = i.readiness === 'dårlig';
@@ -146,7 +159,7 @@ export function propose(i: Input): Proposal {
     : help ? `mer hjelp, ${part === 10 ? 'to' : 'fire'} steg` : `lavere vekt, minst ${part} %`);
 
   /** Jeg er alt i gang med rolig tempo på den tyngste vekten. */
-  const slow = !!done.tempo && field === 'reps' && i.phase === 'styrke' && (kg === null || stepWeight(scale, kg, help ? -1 : 1) === kg);
+  const slow = !!i.slow || !!done.tempo && field === 'reps' && i.phase === 'styrke' && (kg === null || stepWeight(scale, kg, help ? -1 : 1) === kg);
   // 1. Regler som senker. Den laveste vinner, og står de likt, den første.
   const lower: { kg: number | null; rule: Rule; reason: string }[] = [];
   const lowering = (rule: Rule, why: string, part: 10 | 20, next = down(kg, part)) => lower.push({ kg: next, rule, reason: `${why}: ${less(next, part)}.` });
@@ -219,7 +232,8 @@ export function propose(i: Input): Proposal {
   }
 
   // 5. Dobbel progresjon: først flere reps, så mer vekt.
-  const top = slow ? SLOW.max : goal.max;
+  const slowMax = i.slow ? goal.max : SLOW.max;
+  const top = slow ? slowMax : goal.max;
   const full = got.length >= done.goal.sets && got.every((n) => n >= top);
   const heaviest = harder === kg;
   // De to første øktene etter et bytte av sted: Lett gir ett steg opp, også før øvre grense er nådd.
@@ -231,14 +245,15 @@ export function propose(i: Input): Proposal {
     if (full) {
       if (!mayIncrease(got, done.goal.sets, top, feel)) return { kg, amounts: held, rule: 'behold', reason: `Alle settene nådde målet, men det var tungt: ${hold}.`, alternative };
       if (middling) return { kg, amounts: held, rule: 'middels', reason: `Middels dagsform: ${hold}.`, alternative };
-      if (slow) return { kg, amounts: held, rule: 'variant', variant: !i.chose, alternative, reason: `${SLOW.max} rolige reps i alle settene${i.chose ? `: ${hold}` : '. Nå er det på tide med en tyngre variant'}.` };
+      if (slow) return { kg, amounts: held, rule: 'variant', variant: !i.chose, alternative, reason: `${slowMax} rolige reps i alle settene${i.chose ? `: ${hold}` : '. Nå er det på tide med en tyngre variant'}.` };
       if (!heaviest) {
         return { kg: harder, amounts: fill(goal.min), rule: 'øk', orMore: field === 'reps', alternative, reason: `Alle settene nådde ${goal.max} ${unit}: ${help ? 'mindre hjelp' : 'mer vekt'}.${field === 'reps' ? ' Ta gjerne flere, så lenge du har omtrent 2 igjen.' : ''}` };
       }
       // Tyngste vekt jeg har, eller ingen vekt: flere reps, opp til 20.
-      const step = field === 'reps' ? 1 : 5, most = field === 'reps' ? Math.max(MOST_REPS, goal.max) : Infinity;
+      const step = field === 'reps' ? 1 : 5, most = field === 'reps' ? Math.max(MOST_REPS, goal.max) : kg === null ? Math.max(MOST_SECONDS, goal.max) : Infinity;
       const low = Math.min(...real);
       const why = help ? 'Du klarer deg uten hjelp' : kg === null ? 'Alle settene nådde målet' : 'Dette er den tyngste vekten du har';
+      if (low >= most && field !== 'reps') return { kg, amounts: held, rule: 'variant', variant: !i.chose, alternative, reason: `Alle settene nådde ${most} ${unit}${i.chose ? `: ${hold}` : '. Nå er det på tide med en tyngre variant'}.` };
       return low >= most ? { kg, amounts: fill(SLOW.min), rule: 'tempo', tempo: true, orMore: true, alternative, reason: `Alle settene nådde ${most} reps: nå roligere tempo.` }
         : { kg, amounts: fill(Math.min(most, low + step)), rule: 'tyngst', alternative, reason: `${why}: ${field === 'reps' ? 'én rep mer' : 'litt lenger'}.` };
     }
@@ -246,7 +261,7 @@ export function propose(i: Input): Proposal {
     if (middling) return { kg, amounts: held, rule: 'middels', reason: `Middels dagsform: ${hold}.`, alternative };
     if (feel === 'tungt') return { kg, amounts: held, rule: 'tungt sist', reason: `Tungt sist: ${hold}.`, alternative };
     // På den tyngste vekten kan jeg alt ha gjort flere reps enn øvre grense. Da går målet ikke ned igjen.
-    const limit = slow ? Math.max(SLOW.max, ...held) : heaviest && field === 'reps' ? Math.min(MOST_REPS, Math.max(goal.max, ...held)) : goal.max;
+    const limit = slow ? Math.max(slowMax, ...held) : heaviest && field === 'reps' ? Math.min(MOST_REPS, Math.max(goal.max, ...held)) : goal.max;
     const more = (n: number) => Math.min(limit, n + (field === 'reps' ? 1 : 5));
     if (field !== 'reps') return { kg, amounts: held.map(more), rule: 'én til', reason: `${keep}, 5 ${unit} lenger.`, alternative };
     if (feel !== null) {

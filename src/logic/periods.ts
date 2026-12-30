@@ -43,7 +43,7 @@ const BIG = new Set(['beinpress', 'rdl-manualer', 'brystpress', 'kabelroing', 'n
 
 /** Repsmålet med valgt fokus. Gjelder øvelser med 6–10 reps. Øvelser som er markert med «Gjør vondt», får aldri tyngre styrke. */
 export function focusTargets<T extends Targets>(t: T, exerciseId: string, focus: Focus, hurts: boolean): T {
-  if (t.min !== 6 || t.max !== 10) return t;
+  if (t.min !== 6 || t.max !== 10 || exerciseId === 'hoftehinge-ett-bein') return t;
   if (focus === 'større muskler') return { ...t, min: 8, max: 12 };
   return focus === 'tyngre styrke' && BIG.has(exerciseId) && !hurts ? { ...t, min: 5, max: 8 } : t;
 }

@@ -2,7 +2,7 @@ import type { Cardio, CardioType, Equipment, Exercise, Form, Location, Session, 
 import { exerciseFeel } from './feel';
 import { num } from './format';
 import { goalFor, periodPosition, phaseFor, sessionsThisWeek } from './plan';
-import { equipmentAt } from './place';
+import { bareAt, equipmentAt } from './place';
 import { pointsFor } from './progress';
 import { goalText, type Proposal } from './progression';
 import { bestsOf } from './records';
@@ -189,7 +189,7 @@ export function buildPrompt(i: PromptInput): Prompt {
   const equipment = () => {
     const { barbell, dumbbells } = i.place;
     const max = (q: Equipment) => num(loadsFor(i.place, q)?.at(-1)?.kg ?? 0), plates = (p: { kg: number; count: number }[]) => p.map((x) => `${x.count} × ${num(x.kg)} kg`).join(', ');
-    return ['## Utstyr', `${i.place.name}: ${[...new Set(equipmentAt(i.place.id).map((q) => EQUIPMENT[q]))].join(', ')}.`,
+    return ['## Utstyr', bareAt(i.place.id) ? `${i.place.name}: gulv, vegg og stødig stol${i.place.band ? ', og treningsstrikk' : ''}.` : `${i.place.name}: ${[...new Set(equipmentAt(i.place.id).map((q) => EQUIPMENT[q]))].join(', ')}.`,
       ...(barbell ? [`Stang ${num(barbell.bar)} kg og låser ${num(barbell.collars)} kg. Skiver: ${plates(barbell.plates)}. Høyest ${max('stang')} kg.`] : []),
       ...(dumbbells ? [`Manualhåndtak ${num(dumbbells.handle)} kg. Skiver: ${plates(dumbbells.plates)}. Høyest ${max('to manualer')} kg per manual med to, ${max('en manual')} kg med én.`] : [])].join('\n');
   };

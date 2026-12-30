@@ -12,7 +12,7 @@ import { dayText, goalText, kgUnit, plateText, setsText, setText } from '../../c
 import { LOADS } from '../../data/joints';
 import { db } from '../../db/db';
 import { exerciseHistory } from '../../db/history';
-import { clearPain, completeSet, patchExercise, patchSession, patchSet, setStep, swapExercise, undoSet, type SetValues } from '../../db/sessions';
+import { clearPain, completeSet, patchExercise, patchSession, patchSet, setStep, swapExercise, undoSet, undoSkip, type SetValues } from '../../db/sessions';
 import { alternativesFor, readinessOf, soreJoints } from '../../logic/form';
 import { kg, num } from '../../logic/format';
 import { equipmentAt } from '../../logic/place';
@@ -82,13 +82,15 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
     available: equipmentAt(loc.id), inSession: others.inSession, hurting: others.hurting, loads: LOADS,
     joints: [...(session.form && session.form.body !== 'god' ? session.form.joints : []), ...(hurting?.joint ? [hurting.joint] : [])],
   });
-  const showOther = work.length === 0 && (!!hurting || !!sore);
+  /** Jeg hoppet over resten i dag, og har ikke lagt til sett igjen. */
+  const skipped = ex.skipped != null && slots === sets.length;
+  const showOther = !skipped && work.length === 0 && (!!hurting || !!sore);
   /** Alternativet er hovedforslaget. Jeg kan gjøre øvelsen likevel. */
   const resting = showOther && !anyway && (!!proposal.rest || !!sore?.rest);
   const otherText = proposal.rest ? proposal.reason : sore?.rest ? `Ikke belast ${sore.joints.join(' eller ')} i dag, og ta kontakt med behandleren din.`
     : ex.pain ? `Markert i dag: gjør vondt${inJoint(ex.pain.joint)}.` : marked ? `Markert med «Gjør vondt»${inJoint(marked.joint)}.` : `Vondt i ${sore?.joints.join(' og ')} i dag, og øvelsen belaster det.`;
   const swapTo = async (id: string) => { await patchSession(session.id, { currentIndex: await swapExercise(session, ex, id) }); };
-  const showStuck = !!proposal.stuck && work.length === 0 && !resting && !ex.pain;
+  const showStuck = !!proposal.stuck && work.length === 0 && !resting && !ex.pain && !skipped;
   const oneDown = proposal.kg === null ? null : stepWeight(scale, proposal.kg, exercise.type === 'assistert' ? 1 : -1);
 
   let workIndex = 0;
@@ -154,7 +156,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
         {header}
         <div>
           <h1>{exercise.name}</h1>
-          <p class="soft body">Mål: {goalText({ ...goal, sets: ex.plannedSets || goal.sets }, exercise.type, exercise.perSide)}, skal kjennes {session.phase === 'rolig' ? 'lett' : 'passe'}</p>
+          <p class="soft body">Mål: {goalText({ ...goal, sets: ex.skipped ?? (ex.plannedSets || goal.sets) }, exercise.type, exercise.perSide)}, skal kjennes {session.phase === 'rolig' ? 'lett' : 'passe'}</p>
         </div>
         {showOther && (
           <section class="panel" aria-label="Alternativ øvelse">
@@ -166,13 +168,20 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
         )}
         <ExerciseArt id={exercise.id} name={exercise.name} hidden={hideArt || showOther || showStuck} onOpen={() => setPanel('guide')} />
         <div class="facts small muted">
-          {work.length > 0 && ex.pain && <p class="warn">Markert i dag: gjør vondt{inJoint(ex.pain.joint)}. {hasKg ? 'Resten av settene er lettere.' : 'Ta det roligere, eller stopp.'}</p>}
+          {!skipped && work.length > 0 && ex.pain && <p class="warn">Markert i dag: gjør vondt{inJoint(ex.pain.joint)}. {hasKg ? 'Resten av settene er lettere.' : 'Ta det roligere, eller stopp.'}</p>}
           {history.last.length > 0 && <p class="soft">Sist, {dayText(history.lastAt!)}: {setsText(history.last)}</p>}
-          {work.length === 0 && !resting && <p class="why">{ex.pain ? (active?.values.kg === null && hasKg ? 'Det finnes ingen lettere vekt. Bytt gjerne øvelse.' : `Gjør vondt i dag: ${exercise.type === 'assistert' ? 'mer hjelp' : hasKg ? 'lavere vekt' : 'ta det roligere'}.`) : proposal.rest ? 'Gjør du den likevel, er vekten lavere.' : proposal.reason.replaceAll(' %', '\u00a0%')}</p>}
+          {!skipped && work.length === 0 && !resting && <p class="why">{ex.pain ? (active?.values.kg === null && hasKg ? 'Det finnes ingen lettere vekt. Bytt gjerne øvelse.' : `Gjør vondt i dag: ${exercise.type === 'assistert' ? 'mer hjelp' : hasKg ? 'lavere vekt' : 'ta det roligere'}.`) : proposal.rest ? 'Gjør du den likevel, er vekten lavere.' : proposal.reason.replaceAll(' %', '\u00a0%')}</p>}
           {work.length === 0 && !resting && light.length > 0 && <p class="soft">Lette sett først: {light.map((l) => `${kg(l.kg)}${exercise.type === 'assistert' ? ' hjelp' : ''} × ${l.reps}`).join(', ')}</p>}
           {history.note && <p class="soft">Notat fra sist: {history.note}</p>}
         </div>
 
+        {skipped && (
+          <section class="panel" aria-label="Hoppet over">
+            <p class="warn">{sets.length ? 'Resten av settene er hoppet over' : 'Øvelsen er hoppet over'}. Gjør vondt{inJoint(ex.pain?.joint)}.</p>
+            <p class="soft small">Settene du ikke gjorde, teller ikke mot deg i neste forslag.</p>
+            <button class="plain" onClick={() => undoSkip(ex)}>Angre, og vis settene igjen</button>
+          </section>
+        )}
         {showStuck && (
           <section class="panel" aria-label="Øvelsen står stille">
             <p>Tre økter på rad uten flere reps. Hva vil du gjøre?</p>
@@ -256,7 +265,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
           value={edited.values[editing.field]} scale={editScale} onSave={save} onClose={() => setEditing(null)}
           onStep={editing.field === 'kg' && 'step' in scale ? (s) => void setStep(loc.id, exercise.id, s) : undefined} />
       )}
-      {panel === 'smerte' && <PainSheet ex={ex} marked={marked} onClose={() => setPanel(null)} onSwap={() => setPanel('bytt')} />}
+      {panel === 'smerte' && <PainSheet ex={ex} marked={marked} left={!!active} begun={sets.length > 0} onClose={() => setPanel(null)} onSwap={() => setPanel('bytt')} />}
       {panel === 'bytt' && (
         <ExercisePicker title="Bytt øvelse i dag" current={exercise} onClose={() => setPanel(null)}
           onPick={async (id) => { setPanel(null); await swapTo(id); }} />

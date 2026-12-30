@@ -14,6 +14,25 @@ const ask = (history: Past[], o: Partial<Input> = {}) => {
   return [p.kg, p.amounts, p.rule];
 };
 
+test('sett jeg hopper over fordi det gjør vondt, teller ikke som få reps', () => {
+  const cut = (n: number[], feel: Feel | null, days = 7, kg = 60): Past => ({ ...past(kg, n, feel, { days, goal: G }), pain: true });
+  // Neste mål bygger på det jeg klarte, ikke på det siste settet.
+  expect(ask([cut([10, 6], 'tungt')], { pain: true })).toEqual([52.5, [10, 6, 10], 'vondt']);
+  expect(ask([cut([10], null)], { cleared: true })).toEqual([52.5, [10, 10, 10], 'etter vondt']);
+  // Ett svakt sett av tre planlagte er ikke halvparten.
+  const row = (sets: Past, o = {}) => propose({ type: 'vekt', scale: { step: 2.5 }, phase: 'styrke', goal: G, now: NOW, history: [sets], pain: true, ...o }).reason;
+  expect(row(cut([10, 4], 'tungt'))).toContain('Gjorde vondt sist');
+  expect(ask([past(60, [5, 5, 5], null), cut([8, 5], null, 14)], { strength: [] })[2]).not.toBe('nedsatt');
+  // Hele øvelsen hoppet over: vekten går ned fra den jeg sist brukte.
+  expect(ask([cut([], null), past(60, [8, 8, 8], 'passe', { days: 10 })], { pain: true })).toEqual([52.5, [8, 8, 8], 'vondt']);
+});
+test('en økt der jeg hoppet over resten, teller ikke som at øvelsen står stille', () => {
+  const same = (days: number) => past(60, [8, 8, 8], 'tungt', { days });
+  const run = (h: Past[]) => propose({ type: 'vekt', scale: { step: 2.5 }, phase: 'styrke', goal: G, now: NOW, history: h }).stuck;
+  expect(run([same(3), same(6), same(9)])).toBe(true);
+  expect(run([same(3), { ...past(60, [8], 'tungt', { days: 6, goal: G }), pain: true }, same(9), same(12)])).toBeFalsy();
+});
+
 describe('eksemplene i spesifikasjonen', () => {
   it('øker når alle settene nådde målet, og ikke når det var tungt', () => {
     expect(ask([past(60, [10, 10, 10], 'passe')])).toEqual([62.5, [6, 6, 6], 'øk']);

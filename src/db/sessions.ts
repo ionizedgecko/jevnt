@@ -167,7 +167,7 @@ export async function swapExercise(session: Session, old: SessionExercise, exerc
       await patchExercise(ex.id, { plannedSets: 0 });
     } else {
       const work = done.filter((s) => s.type === 'arbeid').length;
-      fresh.plannedSets = Math.max(1, ex.plannedSets - work);
+      fresh.plannedSets = Math.max(1, (ex.skipped ?? ex.plannedSets) - work);
       await patchExercise(ex.id, { plannedSets: Math.max(...done.map((s) => s.order)) + 1 });
     }
     const order = [...list.slice(0, at + 1), fresh, ...list.slice(at + 1)];
@@ -201,9 +201,22 @@ export async function removeExercise(ex: SessionExercise): Promise<boolean> {
 export async function setPain(ex: SessionExercise, joint: Joint | null): Promise<void> {
   await patchExercise(ex.id, { pain: { joint, at: ex.pain?.at ?? Date.now() }, clearedAt: null });
 }
+/** Markerer og hopper over settene som er igjen. De regnes ikke som planlagt lenger. */
+export async function skipRest(ex: SessionExercise, joint: Joint | null): Promise<void> {
+  await db.transaction('rw', db.sessionExercises, db.sets, async () => {
+    const done = await db.sets.where('sessionExerciseId').equals(ex.id).toArray();
+    await setPain(ex, joint);
+    await patchExercise(ex.id, { skipped: ex.skipped ?? ex.plannedSets, plannedSets: Math.max(0, ...done.map((s) => s.order + 1)) });
+  });
+}
+/** Henter tilbake settene jeg hoppet over. */
+const unskip = (ex: SessionExercise): Partial<SessionExercise> => (ex.skipped == null ? {} : { skipped: null, plannedSets: Math.max(ex.skipped, ex.plannedSets) });
+export async function undoSkip(ex: SessionExercise): Promise<void> {
+  await patchExercise(ex.id, unskip(ex));
+}
 /** Fjerner markeringen, både den fra i dag og den fra en tidligere økt. */
 export async function clearPain(ex: SessionExercise, marked: boolean): Promise<void> {
-  await patchExercise(ex.id, { pain: null, clearedAt: marked ? Date.now() : null });
+  await patchExercise(ex.id, { pain: null, clearedAt: marked ? Date.now() : null, ...unskip(ex) });
 }
 
 export async function markRoutine(sessionId: string, part: RoutinePart, name: string, status: 'fullført' | 'hoppet over' | null): Promise<void> {

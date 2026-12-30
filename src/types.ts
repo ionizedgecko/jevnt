@@ -96,6 +96,8 @@ export interface SessionExercise extends Row {
   marked?: { joint: Joint | null } | null;
   /** Når jeg fjernet markeringen. */
   clearedAt?: number | null;
+  /** Finnes når jeg hoppet over resten fordi det gjorde vondt: antall sett som var planlagt før det. */
+  skipped?: number | null;
   /** Valget mitt da øvelsen sto stille. */
   chose?: 'fortsett' | 'ned' | null;
   /** Kopi av målene som gjaldt da. */

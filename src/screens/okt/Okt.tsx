@@ -80,7 +80,7 @@ export function Okt() {
   const index = Math.min(session.currentIndex, Math.max(0, exs.length - 1));
   const ex = exs[index];
   const doneIn = (id: string) => sets.filter((s) => s.sessionExerciseId === id).length;
-  const isDone = (i: number) => doneIn(exs[i]!.id) >= Math.max(1, exs[i]!.plannedSets);
+  const isDone = (i: number) => doneIn(exs[i]!.id) >= Math.max(exs[i]!.skipped == null ? 1 : 0, exs[i]!.plannedSets);
   const nextPart = (p: Part) => parts[parts.indexOf(p) + 1];
   const move = (to: number) => { if (to >= 0 && to < exs.length) void patchSession(session.id, { currentIndex: to }); };
   const show = (p: Part) => { void showPart(session, p); };
@@ -173,7 +173,7 @@ export function Okt() {
             {exs.map((e, i) => (
               <li key={e.id} class="row" style="gap:0">
                 <button class="item" aria-current={part === 'styrke' && i === index} onClick={() => { if (latest) setLeftRestOf(latest.id); show('styrke'); move(i); setPanel(null); }}>
-                  <span>{exercises[i]?.name}<small>{doneIn(e.id)} av {Math.max(e.plannedSets, doneIn(e.id))} sett{e.pain || markOf(e) ? ', gjør vondt' : ''}</small></span>
+                  <span>{exercises[i]?.name}<small>{e.skipped != null && !e.plannedSets ? 'Hoppet over' : `${doneIn(e.id)} av ${Math.max(e.plannedSets, doneIn(e.id))} sett${e.skipped != null && isDone(i) ? ', resten hoppet over' : ''}`}{e.pain || markOf(e) ? ', gjør vondt' : ''}</small></span>
                 </button>
                 <button class="icon" aria-label={`Flytt ${exercises[i]?.name} opp`} disabled={i === 0} onClick={() => moveExercise(session.id, i, i - 1)}>↑</button>
                 <button class="icon" aria-label={`Flytt ${exercises[i]?.name} ned`} disabled={i === exs.length - 1} onClick={() => moveExercise(session.id, i, i + 1)}>↓</button>

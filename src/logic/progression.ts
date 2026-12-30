@@ -126,8 +126,8 @@ export function propose(i: Input): Proposal {
   const onMain = Math.min(...done.sets.filter((s) => s.kg === kg).map((s) => s[field] ?? 0));
   const real = done.sets.map((s, n) => (got[n] === 0 ? Math.min(onMain, s[field] ?? 0) : s[field] ?? 0));
   const feel = exerciseFeel(done.sets);
-  /** Det jeg faktisk gjorde sist. */
-  const held = Array.from({ length: sets }, (_, n) => real[n] ?? real.at(-1)!);
+  /** Det jeg faktisk gjorde sist. Sett jeg lot være fordi det gjorde vondt, regnes ikke som svake. */
+  const held = Array.from({ length: sets }, (_, n) => real[n] ?? (done.pain ? Math.max(...real) : real.at(-1)!));
   const same = held.map((n) => Math.min(goal.max, Math.max(goal.min, n)));
   // Vekten rundes ned til en jeg kan bruke, så nedgangen kan bli større enn prosenten.
   const less = (next: number | null, part: 10 | 20) => (kg === null ? 'ta det roligere' : !lighter(next!, kg) ? 'det finnes ingen lettere vekt, så ta det roligere'
@@ -167,7 +167,8 @@ export function propose(i: Input): Proposal {
   const pause = pauseBetween(past[0]!.at, i.now, strength);
   if (pause.part) lowering(pause.part === 20 ? 'pause28' : 'pause14', pause.own ? `${pause.days} dager siden du gjorde øvelsen` : `${pause.days} dager uten styrkeøkt`, pause.part);
   if (done.phase === 'rolig' && feel === 'tungt') lowering('tungt', 'Tungt i rolig start', 10, kg === null ? null : easyStartKg(kg, feel, type, scale));
-  const failed = (p: Past) => p.sets.filter((s) => (s[field] ?? 0) < p.goal.min).length * 2 >= p.sets.length;
+  // Sett jeg lot være fordi det gjorde vondt, er ikke under målet.
+  const failed = (p: Past) => p.sets.filter((s) => (s[field] ?? 0) < p.goal.min).length * 2 >= (p.pain ? Math.max(p.goal.sets, p.sets.length) : p.sets.length);
   const unit = field === 'meters' ? 'meter' : field === 'seconds' ? 'sekunder' : 'reps';
   const normal = past.filter((p) => !p.reduced && p.phase === 'styrke').slice(0, 2);
   if (normal[0] === done && failed(done)) {

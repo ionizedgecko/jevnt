@@ -38,6 +38,15 @@ const home = {
   squat: t('goblet-squat', 3, 8, 15, 90, [2, 8, 15]),
 };
 
+/** «Bare 20 min»: øvelsene, 3 minutter på å bli varm og to tøyninger på 30 sekunder. */
+export const SHORT: Record<string, { exercises: string[]; warm: string; stretch: string[] }> = {
+  'senter-a': { exercises: ['beinpress', 'brystpress', 'kabelroing'], warm: 'bli-varm', stretch: ['bakside-lar', 'bryst-dorkarm'] },
+  'senter-b': { exercises: ['goblet-squat', 'assistert-pullup', 'manualpress'], warm: 'bli-varm', stretch: ['firetall', 'bryst-dorkarm'] },
+  'hjemme-a': { exercises: ['rdl-stang', 'floor-press', 'enarms-roing'], warm: 'tredemolle', stretch: ['bakside-lar', 'bryst-en-side'] },
+  'hjemme-b': { exercises: ['goblet-squat', 'enarms-roing', 'floor-press'], warm: 'tredemolle', stretch: ['firetall', 'bryst-en-side'] },
+};
+export const SHORT_WARM_SEC = 180, SHORT_STRETCH_SEC = 30, SHORT_REST_SEC = 60, SHORT_REST_MAX = 90, SHORT_SETS = 2;
+
 export const PROGRAMS: ProgramDef[] = [
   {
     id: 'senter', name: 'Styrke på senter', locationId: 'senter', workouts: [

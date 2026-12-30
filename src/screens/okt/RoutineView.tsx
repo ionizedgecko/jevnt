@@ -13,6 +13,8 @@ import type { RoutineRun, RoutineStep, Session, Settings } from '../../types';
 
 interface Props {
   session: Session; view: View; done: RoutineStep[]; ended: boolean; settings: Pick<Settings, 'sound' | 'vibration' | 'switchSec' | 'hideArt'>; changes: NamedChanges | null;
+  /** Fast liste, som i «Bare 20 min». Da kan ingenting byttes for godt. */
+  fixed?: boolean;
   header: (title: string, count: number, index: number, done: boolean[]) => ComponentChildren; mini: ComponentChildren;
   /** Det som kommer etter hele delen. */
   next: { action: string; onClick: () => void }; onSkipAll: () => void;
@@ -21,7 +23,7 @@ interface Props {
 const detail = (s: Step) => [s.side && `${s.side} side`, s.rounds > 1 && `runde ${s.round} av ${s.rounds}`].filter(Boolean).join(', ');
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export function RoutineView({ session, view, done, ended, settings, changes, header, mini, next, onSkipAll }: Props) {
+export function RoutineView({ session, view, done, ended, settings, changes, fixed, header, mini, next, onSkipAll }: Props) {
   const [panel, setPanel] = useState<'tilpass' | 'bytt' | 'standard' | 'bilder' | 'guide' | null>(null);
   const [undo, setUndo] = useState<(Undo & { text: string }) | null>(null);
   const switchSec = settings.switchSec ?? SWITCH_SEC;
@@ -156,12 +158,12 @@ export function RoutineView({ session, view, done, ended, settings, changes, hea
         <Sheet title={move.name} onClose={() => setPanel(null)}>
           <ul class="list">
             <li><button class="item" onClick={() => setPanel('guide')}><span>Slik gjør du<small>Tegning, forklaring og egne bilder</small></span></button></li>
-            {others.length > 0 && <li><button class="item" onClick={() => setPanel('bytt')}><span>Bytt for godt<small>Velg en annen øvelse i stedet</small></span></button></li>}
-            <li><button class="item" disabled={single} onClick={() => change(move.id, null, `${move.name} er fjernet`)}>
-              <span>Fjern for godt<small>{single ? 'Den eneste øvelsen her. Du kan hoppe over i stedet.' : 'Den kommer ikke tilbake i senere økter'}</small></span></button></li>
+            {!fixed && others.length > 0 && <li><button class="item" onClick={() => setPanel('bytt')}><span>Bytt for godt<small>Velg en annen øvelse i stedet</small></span></button></li>}
+            {!fixed && <li><button class="item" disabled={single} onClick={() => change(move.id, null, `${move.name} er fjernet`)}>
+              <span>Fjern for godt<small>{single ? 'Den eneste øvelsen her. Du kan hoppe over i stedet.' : 'Den kommer ikke tilbake i senere økter'}</small></span></button></li>}
             {!running && <li><button class="item" onClick={async () => { setPanel(null); await leave('hoppet over'); }}><span>Hopp over bare nå</span></button></li>}
           </ul>
-          {view.part === 'toying' && !session.stretch && (
+          {view.part === 'toying' && !session.stretch && !fixed && (
             <>
               <h3>Tid per tøyning</h3>
               <div class="chips" role="group" aria-label="Tid per tøyning">
@@ -173,14 +175,14 @@ export function RoutineView({ session, view, done, ended, settings, changes, hea
               </div>
             </>
           )}
-          <h3>Endringer i {lower}en</h3>
-          {changes ? (
+          {!fixed && <h3>Endringer i {lower}en</h3>}
+          {fixed ? <p class="soft small">Dette er den korte listen for «Bare 20 min».</p> : changes ? (
             <>
               <ChangeList changes={changes} />
               <div class="stick"><button class="wide" onClick={() => setPanel('standard')}>Tilbake til standardlisten</button></div>
             </>
           ) : <p class="soft">Du bruker standardlisten.</p>}
-          <p class="small muted">Endringer gjelder alle øktene på dette stedet.</p>
+          {!fixed && <p class="small muted">Endringer gjelder alle øktene på dette stedet.</p>}
         </Sheet>
       )}
       {panel === 'guide' && <GuideSheet exercise={move} onImages={() => setPanel('bilder')} onClose={() => setPanel(null)} />}

@@ -3,20 +3,25 @@ import { Bars } from '../../components/Bars';
 import { Sparkline } from '../../components/Charts';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
+import { cardioFacts } from '../../components/cardio';
 import { dayText } from '../../components/text';
 import { db } from '../../db/db';
+import { pastCardio, weekMinutes } from '../../logic/cardio';
 import { num } from '../../logic/format';
 import { isStrength, periodPosition } from '../../logic/plan';
 import { changeOf, inRange, metricsFor, muscleSets, periodStart, pointsFor, type Range, rangesFor, valueOf, weekStreak } from '../../logic/progress';
 import { minutesBetween } from '../../logic/summary';
 import type { Exercise, SetRow } from '../../types';
 import { LateSheet } from '../rediger/LateSheet';
+import { KondisjonGraf } from './KondisjonGraf';
 import { RangeChips } from './RangeChips';
 
 const PAGE = 5;
 const CARDS = 6;
 /** Rettesnor for arbeidssett per muskelgruppe i uka. */
 const WEEKLY_SETS = 6;
+/** Så mange uker vises i grafen for kondisjon. */
+const WEEKS = 8;
 
 async function load() {
   const [all, sets, exercises, locations, block, settings] = await Promise.all([
@@ -36,8 +41,14 @@ async function load() {
     return exercise && points.length ? [{ exercise, points }] : [];
   }).sort((a, b) => b.points.at(-1)!.at - a.points.at(-1)!.at);
   const goal = settings?.weeklyGoal ?? 2;
+  // Bare ukene i grafen hentes, så siden åpner like raskt med mange økter.
+  const from = weekMinutes([], now, WEEKS)[0]!.week, shown = strength.filter((s) => s.startedAt >= from);
+  const spinning = await db.routineSteps.where('sessionId').anyOf(shown.map((s) => s.id)).filter((r) => r.part === 'kondisjon' && !!r.key && r.status === 'fullført').toArray();
+  const cardio = weekMinutes([
+    ...pastCardio(sessions).map((c) => ({ at: c.at, minutes: c.minutes ?? 0 })), ...spinning.map((r) => ({ at: byId.get(r.sessionId)!.startedAt, minutes: Math.round((r.sec ?? 0) / 60) })),
+  ], now, WEEKS);
   return {
-    drafts: all.filter((s) => s.status === 'utkast'), now, length, lines, done: periodPosition(sessions, length) - 1, count: strength.length, start: periodStart(sessions, length),
+    cardio: cardio.some((w) => w.minutes > 0) ? cardio : null, drafts: all.filter((s) => s.status === 'utkast'), now, length, lines, done: periodPosition(sessions, length) - 1, count: strength.length, start: periodStart(sessions, length),
     easy: strength.length < length ? settings?.easySessions ?? 4 : 0, streak: weekStreak(sessions, goal, now),
     muscles: muscleSets(sets.filter((s) => byId.has(s.sessionId)), known, now), recent: sessions.reverse(), places: new Map(locations.map((l) => [l.id, l.name])),
   };
@@ -87,6 +98,7 @@ export function Fremgang() {
           </section>
         </>
       )}
+      {v.cardio && <KondisjonGraf weeks={v.cardio} />}
       <section class="group">
         <h2>Økter</h2>
         {(v.recent.length > 0 || v.drafts.length > 0) && (
@@ -97,8 +109,8 @@ export function Fremgang() {
               {v.recent.slice(0, limit).map((s) => (
                 <li key={s.id}>
                   <button class="item" onClick={() => go(`historikk/${s.id}`)}>
-                    <span>{s.name}{s.uncounted ? ' (teller ikke)' : s.bonus ? ' (bonus)' : ''}{s.editedAt && <> <span class="tag">Endret</span></>}<small>{v.places.get(s.locationId)}</small></span>
-                    <span class="muted small right">{dayText(s.startedAt)}<br />{s.endedAt ? `${minutesBetween(s.startedAt, s.endedAt)} min` : ''}</span><Icon name="hoyre" small />
+                    <span>{s.name}{s.uncounted ? ' (teller ikke)' : s.bonus ? ' (bonus)' : ''}{s.editedAt && <> <span class="tag">Endret</span></>}<small>{s.kind === 'kondisjon' && s.cardio ? cardioFacts(s.cardio) : `${v.places.get(s.locationId)}${s.cardio ? `, ${s.cardio.minutes} min kondisjon` : ''}`}</small></span>
+                    <span class="muted small right">{dayText(s.startedAt)}<br />{s.endedAt ? `${s.kind === 'kondisjon' ? s.cardio?.minutes ?? 0 : minutesBetween(s.startedAt, s.endedAt)} min` : ''}</span><Icon name="hoyre" small />
                   </button>
                 </li>
               ))}

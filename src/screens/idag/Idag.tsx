@@ -6,6 +6,7 @@ import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { PlaceButton, PlaceSheet } from '../../components/PlaceSheet';
 import { Sheet } from '../../components/Sheet';
+import { progressText } from '../../components/cardio';
 import { goalText, startedText } from '../../components/text';
 import { todayView } from '../../db/queries';
 import { readinessOf } from '../../logic/form';
@@ -14,11 +15,11 @@ import { startSession } from '../../db/sessions';
 
 export function Idag() {
   const v = useLive(todayView, []);
-  const [panel, setPanel] = useState<'sted' | 'økt' | 'tøying' | 'form' | null>(null);
+  const [panel, setPanel] = useState<'sted' | 'økt' | 'tøying' | 'kort' | 'form' | null>(null);
   const end = useEndSession(v?.progress);
   if (!v) return <main />;
   const { loc, next, settings, active, period, progress } = v;
-  const start = async (workoutId: string | null) => { await startSession(loc.id, workoutId); go('okt'); };
+  const start = async (workoutId: string | null, short = false) => { await startSession(loc.id, workoutId, short); go('okt'); };
   const date = new Date().toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'short' });
   const extra = v.week - settings.weeklyGoal;
   const n = next.rows.length;
@@ -34,7 +35,7 @@ export function Idag() {
           <h1 class="huge">{active ? `${active.name} pågår` : next.workout.name}</h1>
           {active && progress ? (
             <>
-              <p class="body"><strong>{progress.strength ? `${progress.done} av ${progress.total} sett` : progress.moves === 1 ? '1 øvelse gjort' : `${progress.moves} øvelser gjort`}</strong></p>
+              <p class="body"><strong>{active.kind === 'kondisjon' && active.cardio ? progressText(active.cardio, Date.now()) : progress.strength ? `${progress.done} av ${progress.total} sett` : progress.moves === 1 ? '1 øvelse gjort' : `${progress.moves} øvelser gjort`}</strong></p>
               <p class="soft body">Startet {startedText(active.startedAt)}. Alt du har fullført, er lagret.</p>
             </>
           ) : <p class="soft body">{`${next.workout.short}, ${n} øvelser, ca. ${next.minutes.total} min${v.bonus ? ', bonusøkt' : ''}`}</p>}
@@ -47,6 +48,7 @@ export function Idag() {
           </div>
         </div>
         {active?.kind === 'tøying' && <p class="soft">Tøyingen teller ikke som styrkeøkt. Neste styrkeøkt er {next.workout.name}.</p>}
+        {active?.kind === 'kondisjon' && <p class="soft">Kondisjon teller ikke som styrkeøkt. Neste styrkeøkt er {next.workout.name}.</p>}
         {!active && (
           <div class="stack">
             <button class="item notice" onClick={() => setPanel('form')}><span>Dagsform</span><span class="soft right">{formText(v.form)}</span><Icon name="hoyre" small /></button>
@@ -75,7 +77,8 @@ export function Idag() {
             <button class="plain warn wide apart" onClick={end.discard}>Forkast</button>
           </>
         ) : <button class="primary" onClick={() => start(next.workout.id)}>Start økt</button>}
-        {!active && <div class="actions"><button class="plain" onClick={() => setPanel('økt')}>Bytt økt</button><button class="plain" onClick={() => setPanel('tøying')}>Bare tøying</button></div>}
+        {!active && <button class="wide" onClick={() => go('kondisjon')}>Kondisjon</button>}
+        {!active && <div class="actions tight"><button class="plain" onClick={() => setPanel('økt')}>Bytt økt</button><button class="plain" onClick={() => setPanel('kort')}>Bare 20 min</button><button class="plain" onClick={() => setPanel('tøying')}>Bare tøying</button></div>}
       </div>
 
       {end.sheet}
@@ -89,6 +92,17 @@ export function Idag() {
               <li key={s.minutes}><button class="item" onClick={async () => { await startStretch(loc.id, s.minutes); go('okt'); }}>
                 <span>{s.minutes} minutter<small>Anslått tid: {s.about} min</small></span><Icon name="hoyre" small /></button></li>
             ))}
+          </ul>
+        </Sheet>
+      )}
+      {panel === 'kort' && (
+        <Sheet title="Bare 20 min" onClose={() => setPanel(null)}>
+          <p class="soft small">To arbeidssett av hver, korte pauser, litt oppvarming og to tøyninger. Teller i ukemålet og flytter A/B-rekken, men ikke i perioden.</p>
+          <ul class="list">
+            {[...v.short].sort((a, b) => Number(b.workout.id === next.workout.id) - Number(a.workout.id === next.workout.id)).map((w) => (
+              <li key={w.workout.id}><button class="item" onClick={() => start(w.workout.id, true)}><span>{w.workout.name}{w.workout.id === next.workout.id ? ', neste i rekken' : ''}<small>{w.rows.map((r) => r.exercise.name).join(', ')}</small><small>Anslått tid: {w.minutes.total} min</small></span><Icon name="hoyre" small /></button></li>
+            ))}
+            <li><button class="item" onClick={() => start(null, true)}><span>Egen økt<small>Velg tre øvelser selv</small></span><Icon name="hoyre" small /></button></li>
           </ul>
         </Sheet>
       )}

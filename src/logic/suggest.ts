@@ -47,8 +47,9 @@ export function lightSets(kg: number | null, type: ExerciseType, scale: Scale, m
 }
 
 /** Hvor mange lette sett som passer for øvelsens plass i økten. */
-export function lightMode(position: number, equipment: string, home: boolean): 'full' | 'ett' | 'ingen' {
+export function lightMode(position: number, equipment: string, home: boolean, short = false): 'full' | 'ett' | 'ingen' {
   if (equipment === 'bære' || equipment === 'kropp') return 'ingen';
+  if (short) return 'ett';
   if (home) return position < 2 ? 'ett' : 'ingen';
   return position < 2 ? 'full' : 'ett';
 }

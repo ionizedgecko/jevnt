@@ -20,6 +20,7 @@ import { FIELD } from '../okt/ExerciseView';
 import { SetSheet } from '../okt/SetSheet';
 import { ChainChoice } from './ChainChoice';
 import { DeleteSheet } from './DeleteSheet';
+import { RettKondisjon } from './RettKondisjon';
 import { readWhen, TimeFields, whenOf } from './TimeFields';
 
 const NAME = { arbeid: 'Sett', oppvarming: 'Oppvarming', dropp: 'Dropsett' };
@@ -46,6 +47,7 @@ export function Rediger({ id }: { id: string }) {
   if (v === undefined) return <main />;
   if (v === null) return <main><h1>Fant ikke økten</h1><button onClick={() => go('fremgang', true)}>Til Fremgang</button></main>;
   const { session, loc, rows, progress } = v;
+  if (session.kind === 'kondisjon' && session.cardio) return <RettKondisjon session={session} cardio={session.cardio} place={loc.name} />;
   const draft = session.status === 'utkast';
   const close = () => setPanel(null);
   const fieldOf = (e: Exercise) => (e.type === 'distanse' ? 'meters' as const : e.type === 'tid' ? 'seconds' as const : 'reps' as const);

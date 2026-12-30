@@ -41,7 +41,7 @@ export const markOf = (ex: SessionExercise): { joint: Joint | null } | null => (
 const inJoint = (j: Joint | null | undefined) => (j ? ` (${j})` : '');
 
 interface Props { hideArt: boolean; session: Session; ex: SessionExercise; exercise: Exercise; loc: Location; sets: SetRow[];
-  header: ComponentChildren; mini: ComponentChildren; next: { action: string; onClick: () => void; skip?: { action: string; onClick: () => void } };
+  header: ComponentChildren; mini: ComponentChildren; next: { action: string; onClick: () => void; skip?: { action: string; onClick: () => void }; extra?: { action: string; onClick: () => void } };
   swipe: { onTouchStart: (e: TouchEvent) => void; onTouchEnd: (e: TouchEvent) => void };
 }
 
@@ -117,7 +117,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
     return { slot, done, type, values, number: workIndex };
   });
   const firstKg = rows.find((r) => r.type === 'arbeid')?.values.kg ?? null;
-  const light = lightSets(firstKg, exercise.type, scale, lightMode(ex.order, exercise.equipment, session.locationId !== 'senter'));
+  const light = lightSets(firstKg, exercise.type, scale, lightMode(ex.order, exercise.equipment, session.locationId !== 'senter', session.short));
   const active = rows.find((r) => !r.done);
   const loose = hasKg && !!setupFor(loc, exercise, firstKg ?? 0);
   /** Vekten som ligger på stangen nå, fra settet før. */
@@ -265,7 +265,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
         ) : active
           ? <button class="primary" onClick={() => complete(active)}>Fullfør {active.type === 'arbeid' ? `sett ${active.number}` : TYPE_NAME[active.type].toLowerCase()}</button>
           : <button class="primary" onClick={next.onClick}>{next.action}</button>}
-        {!active && !resting && next.skip && <div class="actions"><button class="plain" onClick={next.skip.onClick}>{next.skip.action}</button></div>}
+        {!active && !resting && (next.skip || next.extra) && <div class="actions">{next.extra && <button class="plain" onClick={next.extra.onClick}>{next.extra.action}</button>}{next.skip && <button class="plain" onClick={next.skip.onClick}>{next.skip.action}</button>}</div>}
       </div>
 
       {openedRow?.done && (

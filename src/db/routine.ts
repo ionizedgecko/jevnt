@@ -1,4 +1,5 @@
 import { DEFAULT_MOVES, DEFAULT_ROUNDS, type Move, MOVES } from '../data/moves';
+import { SHORT, SHORT_STRETCH_SEC, SHORT_WARM_SEC } from '../data/programs';
 import { phaseFor } from '../logic/plan';
 import { type Change, changesIn, editMoves, editSwaps, fitStretch, type ListChanges, type Plan, planFor, secondsOf, speedIn, type Step, stepsOf, SWITCH_SEC, waiting } from '../logic/routine';
 import type { Location, Routine, RoutinePart, RoutineRun, Session, WorkoutTemplate } from '../types';
@@ -29,6 +30,18 @@ export function routinesOf(w: Workout | undefined, loc: Location, switchSec = SW
     const note = !r.moves && r.items.length === 1 && !steps[0]!.move.speed ? r.items[0]! : null;
     return [{ part: r.part, title: r.title, steps, note, sec: loc.stretch?.sec ?? 30, rounds: roundsFor(loc), minutes: Math.round(secondsOf(steps, switchSec) / 60), speeds }];
   });
+}
+
+/** Delene i «Bare 20 min». Listen er fast, så endringer her påvirker aldri de vanlige øktene. */
+export function shortRoutines(w: Workout | undefined, loc: Location, switchSec = SWITCH_SEC): RoutineView[] {
+  const text = w?.routines.find((r) => r.part === 'oppvarming')?.items.join(' ');
+  const s = SHORT[w?.id ?? `${loc.id}-a`] ?? SHORT['senter-a']!;
+  const view = (part: RoutinePart, title: string, moves: Move[], sec: number): RoutineView => {
+    const steps = stepsOf(moves.map((move) => ({ move, rounds: 1, sec })));
+    return { part, title, steps, note: null, sec, rounds: 1, minutes: Math.round(secondsOf(steps, switchSec) / 60),
+      speeds: Object.fromEntries(moves.filter((m) => m.speed).map((m) => [m.id, loc.speeds?.[m.id] ?? speedIn(text)])) };
+  };
+  return [view('oppvarming', 'Oppvarming', known([s.warm]), SHORT_WARM_SEC), view('toying', 'Tøying', known(s.stretch), SHORT_STRETCH_SEC)];
 }
 
 export function stretchView(s: Session, switchSec = SWITCH_SEC): RoutineView[] {

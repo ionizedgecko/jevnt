@@ -57,6 +57,20 @@ export interface Form {
   /** Hovent, varmt eller tydelig verre enn vanlig. */
   swollen?: boolean;
 }
+export type CardioType = 'rolig' | 'kort' | 'intervaller' | '4x4' | 'fri';
+export interface CardioStep { kind: 'varm' | 'jobb' | 'pause' | 'rolig' | 'ned'; sec: number }
+/** `elapsed` er millisekunder før siste start. `since` er når klokken sist ble startet, eller null når den står. */
+export interface CardioClock { elapsed: number; since: number | null }
+export interface Cardio {
+  type: CardioType; activity: string; steps: CardioStep[]; clock: CardioClock;
+  /** Tiden og rundene som ble gjort. Settes når økten avsluttes. */
+  minutes: number | null; rounds: number | null;
+  km: number | null; resistance: number | null; pulse: number | null;
+  /** 1–10. */
+  effort: number | null;
+  /** Ledd som ble verre. Tom liste betyr ingen, null betyr ikke besvart. */
+  worse: Joint[] | null;
+}
 export interface Session extends Row {
   locationId: string; workoutId: string | null; name: string;
   startedAt: number; endedAt: number | null;
@@ -67,7 +81,9 @@ export interface Session extends Row {
   /** Når pausen er ferdig. Lagres, så klokken er riktig også etter at appen har vært lukket. */
   restEndsAt: number | null;
   /** Mangler på økter fra før tøying kunne gjøres alene. De er alle styrkeøkter. */
-  kind?: 'styrke' | 'tøying';
+  kind?: 'styrke' | 'tøying' | 'kondisjon';
+  /** Kondisjon: hele økten, eller et tillegg etter styrken. */
+  cardio?: Cardio | null;
   /** Delen av økten som vises. */
   part?: RoutinePart | 'styrke';
   run?: RoutineRun | null;

@@ -1,8 +1,12 @@
 import { useState } from 'preact/hooks';
+import { cap, cardioFacts, nextEasyText } from '../../components/cardio';
+import { CardioFields } from '../../components/CardioFields';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { dayText, recordText, setText } from '../../components/text';
+import { patchCardio } from '../../db/cardio';
 import { db } from '../../db/db';
+import { pastCardio } from '../../logic/cardio';
 import { patchSession, sessionExercises } from '../../db/sessions';
 import { isStrength } from '../../logic/plan';
 import { feelOf } from '../../logic/feel';
@@ -26,11 +30,13 @@ async function load(id: string) {
   // Rekordene regnes ut på nytt hver gang, så de alltid stemmer med settene som finnes.
   const unique = [...new Map(exercises.map((e) => [e.id, e])).values()];
   const [history, all] = await Promise.all([
-    Promise.all(unique.map((e) => db.sets.where('[exerciseId+completedAt]').between([e.id, 0], [e.id, Infinity]).toArray())), unique.length ? db.sessions.toArray() : [],
+    Promise.all(unique.map((e) => db.sets.where('[exerciseId+completedAt]').between([e.id, 0], [e.id, Infinity]).toArray())), unique.length || s.cardio ? db.sessions.toArray() : [],
   ]);
   const byId = new Map(all.map((x) => [x.id, x]));
   const results = unique.map((exercise, i) => ({ exercise, ...recordsIn(exercise, pointsFor(exercise, history[i]!, byId), id) }));
-  return { results, s, exs, exercises, sets, steps, loc, next: workouts[loc?.nextIndex ?? 0] };
+  // Bare økter til og med denne, så forslaget passer til da økten ble gjort.
+  const easy = s.cardio && s.status === 'fullført' ? nextEasyText(pastCardio(all.filter((x) => x.startedAt <= s.startedAt))) : null;
+  return { easy, results, s, exs, exercises, sets, steps, loc, next: workouts[loc?.nextIndex ?? 0] };
 }
 
 /** Vises rett etter økten, og når en økt åpnes fra historikken. */
@@ -43,7 +49,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
   const records = v.results.filter((r) => r.records.length);
   const firsts = v.results.filter((r) => r.first).map((r) => r.exercise.name);
   const total = sets.reduce((sum, x) => sum + liftedKg(x, exercises[exs.findIndex((e) => e.id === x.sessionExerciseId)]!), 0);
-  const strength = isStrength(s);
+  const strength = isStrength(s), { cardio } = s, only = s.kind === 'kondisjon';
   const moves = [...new Map(steps.filter((x) => x.key && x.status === 'fullført').map((x) => [x.name, x])).values()];
   const count = (name: string) => steps.filter((x) => x.key && x.name === name && x.status === 'fullført').length;
   // Deler jeg begynte på uten å fullføre, vises også.
@@ -58,18 +64,30 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
       <main>
         {fromHistory && <button class="plain back" onClick={() => history.back()}><Icon name="venstre" />Tilbake</button>}
         <div>
-          <h1>{fromHistory ? s.name : strength ? 'Økten er lagret' : 'Tøyingen er lagret'}{s.editedAt && <> <span class="tag">Endret</span></>}</h1>
-          <p class="soft body">{fromHistory || !strength ? '' : `${s.name}, `}{dayText(s.startedAt)}, {v.loc?.name}{s.uncounted ? ', teller ikke' : s.bonus ? ', bonusøkt' : ''}{strength && s.phase === 'rolig' ? ', rolig start' : ''}{s.late ? ', lagt inn i etterkant' : ''}</p>
+          <h1>{fromHistory ? s.name : strength || only ? 'Økten er lagret' : 'Tøyingen er lagret'}{s.editedAt && <> <span class="tag">Endret</span></>}</h1>
+          <p class="soft body">{fromHistory || (!strength && !only) ? '' : `${s.name}, `}{dayText(s.startedAt)}, {v.loc?.name}{s.uncounted ? ', teller ikke' : s.bonus ? ', bonusøkt' : ''}{strength && s.phase === 'rolig' ? ', rolig start' : ''}{s.late ? ', lagt inn i etterkant' : ''}</p>
         </div>
         <section class="stats">
-          <div><b>{s.endedAt ? minutesBetween(s.startedAt, s.endedAt) : '–'}</b><span class="muted small">minutter</span></div>
+          <div><b>{only ? cardio?.minutes ?? '–' : s.endedAt ? minutesBetween(s.startedAt, s.endedAt) : '–'}</b><span class="muted small">minutter</span></div>
           {strength ? (
             <>
               <div><b>{work}</b><span class="muted small">arbeidssett</span></div>
               <div><b class="nowrap">{Math.round(total).toLocaleString('nb-NO')}</b><span class="muted small">kg løftet</span></div>
             </>
+          ) : only ? cardio && (
+            <>
+              {cardio.rounds !== null && <div><b>{cardio.rounds}</b><span class="muted small">runder</span></div>}
+              <div><b class="word">{cap(cardio.activity)}</b><span class="muted small">aktivitet</span></div>
+            </>
           ) : <div><b>{moves.length}</b><span class="muted small">øvelser</span></div>}
         </section>
+        {cardio && (
+          <>
+            {!only && <div><h2>Kondisjon</h2><p class="soft body">{cardioFacts(cardio)}, {cardio.minutes} min</p></div>}
+            <CardioFields cardio={cardio} minutes={!only} onChange={(p) => patchCardio(id, p, fromHistory)} />
+            {v.easy && !fromHistory && <p class="notice" role="status">{v.easy}</p>}
+          </>
+        )}
         {(records.length > 0 || firsts.length > 0) && (
           <section class="stack records">
             <h2>{records.length ? 'Rekorder' : 'Utgangspunkt'}</h2>
@@ -89,7 +107,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
             {firsts.length > 0 && <p class="small muted">{records.length ? 'Utgangspunkt' : 'Første gang'}: {firsts.join(', ')}. Neste gang ser du om du har slått dagens tall.</p>}
           </section>
         )}
-        <ul class="list end">
+        {!only && <ul class="list end">
           {!strength && moves.map((m) => <li key={m.id} class="row between"><span>{m.name}</span><span class="muted nowrap">{m.sec ? `${count(m.name)} × ${m.sec} sek` : `${m.reps} reps`}</span></li>)}
           {exs.map((e, i) => {
             const mine = sets.filter((x) => x.sessionExerciseId === e.id);
@@ -102,14 +120,14 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
               </li>
             );
           })}
-        </ul>
+        </ul>}
         {strength && parts.length > 0 && <p class="small muted">{parts.join(', ')}</p>}
         <section class="stack">
-          <h2>Hvordan var {strength ? 'økten' : 'tøyingen'}?</h2>
-          <div class="row" role="group" aria-label="Vurdering fra 1, dårlig, til 5, veldig bra">
+          {!only && <h2>Hvordan var {strength ? 'økten' : 'tøyingen'}?</h2>}
+          {!only && <div class="row" role="group" aria-label="Vurdering fra 1, dårlig, til 5, veldig bra">
             {[1, 2, 3, 4, 5].map((n) => <button key={n} class="grow" aria-pressed={s.rating === n} onClick={() => patchSession(id, { rating: s.rating === n ? null : n })}>{n}</button>)}
-          </div>
-          <p class="small muted">1 er dårlig, 5 er veldig bra. Valgfritt.</p>
+          </div>}
+          {!only && <p class="small muted">1 er dårlig, 5 er veldig bra. Valgfritt.</p>}
           <label class="note">Notat<textarea rows={2} defaultValue={s.note} onInput={(e) => patchSession(id, { note: e.currentTarget.value })} /></label>
         </section>
         {fromHistory && (

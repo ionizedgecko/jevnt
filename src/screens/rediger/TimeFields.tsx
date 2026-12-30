@@ -15,13 +15,13 @@ export function readWhen(w: When, now: number): { start: number; end: number | n
   return { start, end: minutes === null ? null : start + minutes * 60_000 };
 }
 
-export function TimeFields({ value, onChange }: { value: When; onChange: (w: When) => void }) {
+export function TimeFields({ value, onChange, required }: { value: When; onChange: (w: When) => void; required?: boolean }) {
   const set = (key: keyof When) => (e: { currentTarget: HTMLInputElement }) => onChange({ ...value, [key]: e.currentTarget.value });
   return (
     <div class="fields">
       <label class="note">Dato<input type="date" value={value.date} max={dateKey(Date.now())} onInput={set('date')} /></label>
       <label class="note">Startet kl.<input type="time" value={value.time} onInput={set('time')} /></label>
-      <label class="note">Minutter, valgfritt<input type="number" inputMode="numeric" min="1" max="600" value={value.minutes} onInput={set('minutes')} /></label>
+      <label class="note">{required ? 'Minutter' : 'Minutter, valgfritt'}<input type="number" inputMode="numeric" min="1" max="600" value={value.minutes} onInput={set('minutes')} /></label>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { useLive } from '../../components/hooks';
 import { RestTime } from '../../components/RestTime';
+import { SHORT_REST_SEC } from '../../data/programs';
 import { Plates } from '../../components/Plates';
 import { Sheet } from '../../components/Sheet';
 import { patchSession, patchSet, programRest, setRestNow } from '../../db/sessions';
@@ -17,7 +18,7 @@ import { FeelQuestion } from './FeelQuestion';
 
 interface Props {
   session: Session; loc: Location; set: SetRow; work: SetRow[]; ex: SessionExercise; exercise: Exercise; exerciseDone: boolean; left: number;
-  header: ComponentChildren; next: { label: string; detail: string; action: string; skip?: { action: string; onClick: () => void } }; onProceed: () => void;
+  header: ComponentChildren; next: { label: string; detail: string; action: string; skip?: { action: string; onClick: () => void }; extra?: { action: string; onClick: () => void } }; onProceed: () => void;
 }
 
 export function RestView({ session, loc, set, work, ex, exercise, exerciseDone, left, header, next, onProceed }: Props) {
@@ -55,14 +56,14 @@ export function RestView({ session, loc, set, work, ex, exercise, exerciseDone, 
       </main>
       {panel && standard !== undefined && (
         <Sheet title={`Hviletid for ${exercise.name}`} onClose={() => setPanel(false)}>
-          <RestTime value={ex.targets.restSec} standard={standard ?? 120} onChange={(sec, isStandard) => setRestNow(session, ex, sec, isStandard)} />
-          <p class="small muted">Gjelder også pausen du er i nå, og huskes til neste gang.</p>
+          <RestTime value={ex.targets.restSec} standard={session.short ? SHORT_REST_SEC : standard ?? 120} onChange={(sec, isStandard) => setRestNow(session, ex, sec, isStandard)} />
+          <p class="small muted">Gjelder også pausen du er i nå{session.short ? ', men bare i denne korte økten.' : ', og huskes til neste gang.'}</p>
         </Sheet>
       )}
       <div class="foot last">
         <div class="row between body"><span><span class="muted">Neste: </span>{next.label}</span><span class="muted nowrap">{next.detail}</span></div>
         <button class={over ? 'primary' : 'main-button'} onClick={onProceed}>{over ? next.action : next.skip ? next.action : 'Hopp over hvilen'}</button>
-        {next.skip && <div class="actions"><button class="plain" onClick={next.skip.onClick}>{next.skip.action}</button></div>}
+        {(next.skip || next.extra) && <div class="actions">{next.extra && <button class="plain" onClick={next.extra.onClick}>{next.extra.action}</button>}{next.skip && <button class="plain" onClick={next.skip.onClick}>{next.skip.action}</button>}</div>}
       </div>
     </>
   );

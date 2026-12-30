@@ -281,3 +281,13 @@ h1 .tag { vertical-align: middle; margin-left: .5rem; }
 .plate-change { border-top: 1px solid var(--raised); padding-top: .4rem; margin-top: .2rem; width: 100%; color: var(--text); }
 .center-row { justify-content: center; flex-wrap: wrap; }
 .text-link { background: none; padding: 0; min-height: 44px; min-width: 0; display: inline-flex; font-size: inherit; text-decoration: underline; color: var(--text); }
+
+/* Kondisjon */
+.choices .item[aria-pressed="true"] { background: none; color: var(--accent); }
+.choices .item.off { color: var(--muted); }
+.effort { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: 8px; }
+.effort button { justify-content: flex-start; gap: .6rem; text-align: left; padding: .5rem .8rem; font-size: 1rem; font-weight: 500; }
+.effort b { font-size: 1.1875rem; min-width: 1.4rem; }
+.field { width: 100%; min-height: 48px; padding: .7rem .9rem; border: 1px solid var(--edge); border-radius: 14px; background: var(--bg); font-size: 1.0625rem; }
+.week-labels { display: flex; justify-content: space-between; }
+.stats b.word { font-size: 1.5rem; line-height: 1.63; overflow-wrap: anywhere; }

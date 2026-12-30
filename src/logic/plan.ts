@@ -3,8 +3,8 @@ import { weekStart } from './week';
 
 type Done = Pick<Session, 'startedAt' | 'status' | 'bonus' | 'short' | 'kind' | 'uncounted'>;
 
-/** Økter med bare tøying teller aldri i ukemål, periode eller rekke. */
-export const isStrength = (s: Pick<Session, 'kind'>): boolean => s.kind !== 'tøying';
+/** Økter med bare tøying eller kondisjon teller aldri i ukemål, periode eller rekke. */
+export const isStrength = (s: Pick<Session, 'kind'>): boolean => s.kind === undefined || s.kind === 'styrke';
 
 export function sessionsThisWeek(sessions: Done[], now: number): number {
   const from = weekStart(now);
@@ -55,6 +55,7 @@ export function workDone(exs: Pick<SessionExercise, 'id' | 'plannedSets'>[], set
 /**
  * Hva «Avslutt og lagre» gjør. «ingenting»: tilby å forkaste. «teller»: minst halvparten er gjort.
  * «velg»: jeg bestemmer selv om økten teller. «uten»: ingen arbeidssett, så økten kan bare lagres uten å telle.
+ * «tøying»: tøying eller kondisjon, som aldri teller som styrkeøkt.
  */
 export type EndChoice = 'ingenting' | 'teller' | 'velg' | 'uten' | 'tøying';
 export function endChoice(s: { strength: boolean; done: number; total: number; anything: boolean }): EndChoice {

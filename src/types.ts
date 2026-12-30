@@ -202,6 +202,10 @@ export interface Settings extends Row {
   /** Sted som bare gjelder én dag, som «ÅÅÅÅ-MM-DD». */
   today: { locationId: string; date: string } | null;
   weeklyGoal: number; easySessions: number;
+  /** Rolig start på nytt fra dette tidspunktet. `before` er valget som gjaldt før, så det kan angres. */
+  easyRestart?: { at: number; before: { at: number } | null } | null;
+  /** Starten på siste styrkeøkt da jeg takket nei til rolig start på nytt. */
+  easyDeclined?: number;
   /** Målene mine med egne ord. Brukes bare i «Spør Claude». */
   goals?: string;
   /** Lettere uke: så mange styrkeøkter fra dette tidspunktet. */

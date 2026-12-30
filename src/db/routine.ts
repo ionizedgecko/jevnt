@@ -67,7 +67,7 @@ export async function startStretch(locationId: string, minutes: number): Promise
     const { plan } = stretchPlan(loc, workouts, minutes, settings.switchSec);
     await db.sessions.add({
       ...row(), kind: 'tøying', locationId, workoutId: null, name: 'Tøying', startedAt: Date.now(), endedAt: null, status: 'aktiv',
-      phase: phaseFor(await db.sessions.toArray(), settings.easySessions), bonus: false, short: false, light: false, blockId: null, rating: null, note: '',
+      phase: phaseFor(await db.sessions.toArray(), settings.easySessions, settings.easyRestart?.at), bonus: false, short: false, light: false, blockId: null, rating: null, note: '',
       currentIndex: 0, restEndsAt: null, part: 'toying', run: null,
       stretch: { minutes, moves: savedPlan(plan) },
     });

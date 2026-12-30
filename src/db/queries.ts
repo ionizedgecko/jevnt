@@ -1,4 +1,4 @@
-import { goalFor, isBonus, isStrength, periodPosition, phaseFor, sessionsThisWeek } from '../logic/plan';
+import { goalFor, isBonus, isStrength, periodPosition, restartState, sessionsThisWeek } from '../logic/plan';
 import { readinessOf, setsToday } from '../logic/form';
 import { estimateMinutes } from '../logic/estimate';
 import { lightMode } from '../logic/suggest';
@@ -43,7 +43,7 @@ export async function todayView() {
   // Med en uferdig økt vises stedet og innholdet for den.
   const loc = locations.find((l) => l.id === (active?.locationId ?? currentLocationId(settings))) ?? locations[0]!;
   const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
-  const phase = phaseFor(sessions, settings.easySessions);
+  const easy = restartState(sessions, settings, now), phase: Phase = easy.left > 0 ? 'rolig' : 'styrke';
   const { length, focus, number, choices } = await currentPeriod(sessions);
   const easyLeft = easyWeekLeft(settings.easyWeek, sessions), plan = { focus, easyWeek: active ? !!active.easyWeek : easyLeft > 0 };
   const next = workouts.find((w) => w.id === active?.workoutId) ?? workouts[loc.nextIndex % workouts.length]!;
@@ -55,7 +55,7 @@ export async function todayView() {
   return {
     progress: active && await sessionProgress(active),
     settings, locations: locations.sort(byPlace), loc, active, workouts, phase,
-    form,
+    form, easy,
     next: await workoutView(next, phase, loc, settings.switchSec, readinessOf(form), false, plan),
     short: await Promise.all(workouts.map((w) => workoutView(w, phase, loc, settings.switchSec, readinessOf(form), true, plan))),
     end: end && { ...end, from: usual, to: moveTo(locations, usual.id) }, pull,

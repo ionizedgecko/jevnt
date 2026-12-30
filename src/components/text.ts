@@ -1,5 +1,6 @@
 import type { Exercise, ExerciseType, Joint, SetRow } from '../types';
 import { num } from '../logic/format';
+import type { Proposal } from '../logic/progression';
 import type { Best } from '../logic/records';
 import { type Gear, plateChange, type Setup } from '../logic/weights';
 
@@ -70,6 +71,15 @@ export function hurtText(type: ExerciseType, h: { kg: number; at: number; heavie
   const day = new Date(h.at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'long' }), help = type === 'assistert';
   if (h.heavier) return `${help ? `Med ${num(h.kg)} kg hjelp gjorde det` : `${num(h.kg)} kg gjorde`} vondt ${day}, og dette er tyngre. Kjenn etter.`;
   return `${help ? 'Med denne hjelpen gjorde det' : 'Denne vekten gjorde'} vondt ${day}. Kjenn etter.`;
+}
+
+/** Forslaget til neste gang på én linje: «62,5 kg, 3 × 6 eller flere reps». */
+export function proposalText(e: Pick<Exercise, 'type' | 'equipment' | 'perSide'>, p: Pick<Proposal, 'kg' | 'amounts' | 'orMore' | 'tempo'>, sets: number): string {
+  const list = p.amounts.slice(0, sets), same = list.every((n) => n === list[0]);
+  const unit = e.type === 'distanse' ? 'm' : e.type === 'tid' ? 'sek' : 'reps';
+  const amount = same ? `${list.length} × ${num(list[0] ?? 0)}${p.orMore ? ' eller flere' : ''}` : list.map(num).join('/');
+  const weight = e.equipment === 'kropp' ? '' : p.kg === null ? 'Finn vekten selv, ' : `${num(p.kg)} ${kgUnit(e)}, `;
+  return `${weight}${amount} ${unit}${e.perSide ? ' per side' : ''}${p.tempo ? ', rolig tempo' : ''}`;
 }
 
 /** Enheten for vekt, med hva tallet gjelder. */

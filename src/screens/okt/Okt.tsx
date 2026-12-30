@@ -8,11 +8,12 @@ import { progressText } from '../../components/cardio';
 import { goalText } from '../../components/text';
 import { db } from '../../db/db';
 import {
-  activeSession, addExercise, moveExercise, patchSession, removeExercise, sessionExercises, sessionProgress,
+  activeSession, addExercise, doExerciseNow, moveExercise, patchSession, removeExercise, sessionExercises, sessionProgress, takeExerciseLater,
 } from '../../db/sessions';
 import { leaveCardio } from '../../db/cardio';
 import { changesAt, endPart, routinesOf, shortRoutines, stretchView } from '../../db/routine';
 import { clock } from '../../logic/format';
+import { exerciseDone, takeLater } from '../../logic/order';
 import { goalFor, isStrength } from '../../logic/plan';
 import type { Exercise, RoutinePart } from '../../types';
 import { AddCardio } from './AddCardio';
@@ -89,7 +90,7 @@ export function Okt() {
   const index = Math.min(session.currentIndex, Math.max(0, exs.length - 1));
   const ex = exs[index];
   const doneIn = (id: string) => sets.filter((s) => s.sessionExerciseId === id).length;
-  const isDone = (i: number) => doneIn(exs[i]!.id) >= Math.max(exs[i]!.skipped == null ? 1 : 0, exs[i]!.plannedSets);
+  const isDone = (i: number) => exerciseDone(exs[i]!, doneIn(exs[i]!.id));
   const nextPart = (p: Part) => parts[parts.indexOf(p) + 1];
   const move = (to: number) => { if (to >= 0 && to < exs.length) void patchSession(session.id, { currentIndex: to }); };
   const show = async (p: Part) => { if (added && part === 'kondisjon' && p !== part) await leaveCardio(session.id); await showPart(session, p); };
@@ -152,10 +153,10 @@ export function Okt() {
         onProceed={async () => { await patchSession(session.id, { restEndsAt: null }); next.onClick(); }} />
     );
   } else if (ex && exercises[index]) {
-    const next = nextAfter(index);
+    const next = nextAfter(index), canWait = takeLater(exs.map((e, i) => ({ id: e.id, done: isDone(i) })), ex.id) !== null;
     view = (
       <ExerciseView hideArt={!!settings.hideArt} key={ex.id + ex.exerciseId} session={session} ex={ex} exercise={exercises[index]} loc={loc} sets={sets.filter((s) => s.sessionExerciseId === ex.id)}
-        header={header(`Øvelse ${index + 1} av ${exs.length}`, index)} mini={mini} next={next}
+        header={header(`Øvelse ${index + 1} av ${exs.length}`, index)} mini={mini} next={next} onLater={canWait ? () => { if (latest) setLeftRestOf(latest.id); void takeExerciseLater(session.id, ex.id); } : undefined}
         swipe={{
           onTouchStart: (e) => { const t = e.touches[0]!; touch.current = { x: t.clientX, y: t.clientY }; },
           onTouchEnd: (e) => {
@@ -187,13 +188,16 @@ export function Okt() {
           {!only && <ul class="list">
             {strength && before.map((r) => partRow(r.part))}
             {exs.map((e, i) => (
-              <li key={e.id} class="row" style="gap:0">
+              <li key={e.id} class="order-row">
                 <button class="item" aria-current={part === 'styrke' && i === index} onClick={() => { if (latest) setLeftRestOf(latest.id); show('styrke'); move(i); setPanel(null); }}>
                   <span>{exercises[i]?.name}<small>{e.skipped != null && !e.plannedSets ? 'Hoppet over' : `${doneIn(e.id)} av ${Math.max(e.plannedSets, doneIn(e.id))} sett${e.skipped != null && isDone(i) ? ', resten hoppet over' : ''}`}{e.pain || markOf(e) ? ', gjør vondt' : ''}</small></span>
                 </button>
-                <button class="icon" aria-label={`Flytt ${exercises[i]?.name} opp`} disabled={i === 0} onClick={() => moveExercise(session.id, i, i - 1)}>↑</button>
-                <button class="icon" aria-label={`Flytt ${exercises[i]?.name} ned`} disabled={i === exs.length - 1} onClick={() => moveExercise(session.id, i, i + 1)}>↓</button>
+                {!isDone(i) && !(part === 'styrke' && i === index) && <button aria-label={`Gjør ${exercises[i]?.name} nå`} onClick={async () => { if (latest) setLeftRestOf(latest.id); await doExerciseNow(session.id, e.id); await show('styrke'); setPanel(null); }}>Gjør nå</button>}
+                <span class="order-buttons">
+                <button class="icon" aria-label={`Flytt ${exercises[i]?.name} opp`} disabled={i === 0} onClick={() => moveExercise(session.id, e.id, -1)}>↑</button>
+                <button class="icon" aria-label={`Flytt ${exercises[i]?.name} ned`} disabled={i === exs.length - 1} onClick={() => moveExercise(session.id, e.id, 1)}>↓</button>
                 <button class="icon" aria-label={`Fjern ${exercises[i]?.name} fra økten`} disabled={doneIn(e.id) > 0} onClick={() => removeExercise(e)}><Icon name="lukk" small /></button>
+                </span>
               </li>
             ))}
             {added && partRow('kondisjon')}

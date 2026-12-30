@@ -3,6 +3,7 @@ import { useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { stepsFor } from '../../components/Keypad';
 import { BarChoice } from '../../components/Plates';
+import { RestartChoice } from '../../components/EasyRestart';
 import { BandSwitch } from '../../components/BandSwitch';
 import { LadderSheet } from '../../components/LadderSheet';
 import { PlaceButton, PlaceList } from '../../components/PlaceSheet';
@@ -17,7 +18,7 @@ import { RestTime } from '../../components/RestTime';
 import { setRest, setStep } from '../../db/sessions';
 import { num } from '../../logic/format';
 import { bareAt, byPlace } from '../../logic/place';
-import { phaseFor } from '../../logic/plan';
+import { restartState } from '../../logic/plan';
 import { scaleFor } from '../../logic/weights';
 
 export function Program() {
@@ -34,7 +35,7 @@ export function Program() {
     const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
     const sessions = await db.sessions.toArray(), { focus } = await currentPeriod(sessions);
     return {
-      locations, loc, easy: phaseFor(sessions, settings.easySessions) === 'rolig', focus,
+      locations, loc, easy: restartState(sessions, settings, Date.now()), active: sessions.some((s) => s.status === 'aktiv'), focus,
       workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc, settings.switchSec, null, false, { focus }))),
     };
   }, [place]);
@@ -51,7 +52,7 @@ export function Program() {
         <div class="tabline" role="tablist" aria-label="Økter">
           {v.workouts.map((x, i) => <button key={x.workout.id} role="tab" aria-selected={x === w} onClick={() => setTab(i)}>{x.workout.name}</button>)}
         </div>
-        <p class="muted small">{v.easy ? 'Slik blir øktene etter rolig start' : w.workout.short}, ca. {w.minutes.total} min{v.focus === 'grunnstyrke' ? '' : `. Fokus: ${v.focus}`}</p>
+        <p class="muted small">{v.easy.left > 0 ? 'Slik blir øktene etter rolig start' : w.workout.short}, ca. {w.minutes.total} min{v.focus === 'grunnstyrke' ? '' : `. Fokus: ${v.focus}`}</p>
         <ul class="list end flush">
           {w.rows.map((r, i) => (
             <li key={r.template.id}>
@@ -63,6 +64,7 @@ export function Program() {
           ))}
         </ul>
         <button class="item notice" onClick={() => setLadder(true)}><span>{bareAt(loc.id) ? 'Trinn mot push-ups' : 'Trinn mot push-ups og pull-ups'}<span class="sub">Se hvor du er, og bytt trinn</span></span><Icon name="hoyre" small /></button>
+        <RestartChoice easy={v.easy} active={v.active} />
         {bareAt(loc.id) && <BandSwitch loc={loc} />}
       </main>
       {ladder && <LadderSheet loc={loc} onClose={() => setLadder(false)} />}

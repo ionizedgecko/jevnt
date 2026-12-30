@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { bonusChanges, chainIndex, endChoice, isBonus, nextIndex, periodPosition, phaseFor, sessionsThisWeek, undoLeft, workDone } from './plan';
+import { bonusChanges, chainIndex, easyLeft, endChoice, isBonus, nextIndex, periodPosition, phaseFor, restartState, sessionsThisWeek, undoLeft, workDone } from './plan';
 import { dateKey, weekStart } from './week';
 
 const at = (d: string) => new Date(`${d}T18:00:00`).getTime();
@@ -103,4 +103,32 @@ test('neste plass i A/B-rekken følger den siste økten som teller', () => {
   expect(chainIndex(all.slice(0, 2), w)).toBe(0);
   expect(chainIndex([...all, s('4', '2027-01-13', 'B', { uncounted: true }), s('5', '2027-01-14', null)], w)).toBe(1);
   expect(chainIndex([], w)).toBe(0);
+});
+
+const start = { easySessions: 4 };
+const five = ['2027-03-29', '2027-03-31', '2027-04-05', '2027-04-07', '2027-04-12'].map((d) => done(d));
+
+test('rolig start på nytt gir fire rolige økter, og perioden fortsetter', () => {
+  const restart = at('2027-05-24');
+  expect(phaseFor(five, 4, restart)).toBe('rolig');
+  const three = [...five, done('2027-05-25'), done('2027-05-27'), done('2027-06-01')];
+  expect(easyLeft(three, 4, restart)).toBe(1);
+  expect(easyLeft([...three, done('2027-06-02', { bonus: true })], 4, restart)).toBe(1);
+  expect(phaseFor([...three, done('2027-06-03')], 4, restart)).toBe('styrke');
+  expect(periodPosition(three, 16)).toBe(9);
+});
+
+test('rolig start foreslås etter 28 dager, og bare til jeg har svart', () => {
+  expect(restartState(five, start, at('2027-05-09')).suggest).toBeNull();
+  expect(restartState(five, start, at('2027-05-10')).suggest).toBe(28);
+  expect(restartState([...five, done('2027-05-05', { kind: 'kondisjon' as const })], start, at('2027-05-10')).suggest).toBe(28);
+  expect(restartState(five, { ...start, easyDeclined: at('2027-04-12') }, at('2027-05-15')).suggest).toBeNull();
+  expect(restartState(five, { ...start, easyRestart: { at: at('2027-05-10'), before: null } }, at('2027-05-11'))).toMatchObject({ suggest: null, can: false, again: true, undo: true, left: 4 });
+  expect(restartState([], start, at('2027-05-10'))).toMatchObject({ suggest: null, can: false, again: false, undo: false });
+});
+
+test('valget kan ikke angres etter at en styrkeøkt er startet', () => {
+  const s = { ...start, easyRestart: { at: at('2027-05-10'), before: null } };
+  expect(restartState([...five, done('2027-05-11', { kind: 'tøying' as const })], s, at('2027-05-12')).undo).toBe(true);
+  expect(restartState([...five, { ...done('2027-05-11'), status: 'aktiv' as const }], s, at('2027-05-12')).undo).toBe(false);
 });

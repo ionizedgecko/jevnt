@@ -1,7 +1,7 @@
-import type { Phase, Session, SessionExercise, SetRow, Targets } from '../types';
-import { weekStart } from './week';
+import type { Phase, Session, SessionExercise, SetRow, Settings, Targets } from '../types';
+import { daysBetween, weekStart } from './week';
 
-type Done = Pick<Session, 'startedAt' | 'status' | 'bonus' | 'short' | 'kind' | 'uncounted' | 'easyWeek'>;
+export type Done = Pick<Session, 'startedAt' | 'status' | 'bonus' | 'short' | 'kind' | 'uncounted' | 'easyWeek'>;
 
 /** Økter med bare tøying eller kondisjon teller aldri i ukemål, periode eller rekke. */
 export const isStrength = (s: Pick<Session, 'kind'>): boolean => s.kind === undefined || s.kind === 'styrke';
@@ -21,9 +21,29 @@ export function isBonus(sessions: Done[], now: number, weeklyGoal: number): bool
   return sessionsThisWeek(sessions, now) >= weeklyGoal;
 }
 
-/** Rolig start varer de første tellende øktene, uansett sted. */
-export function phaseFor(sessions: Done[], easySessions: number): Phase {
-  return sessions.filter(countsInPeriod).length < easySessions ? 'rolig' : 'styrke';
+/** Rolige økter igjen. Rolig start varer de første tellende øktene, uansett sted, og like mange fra `restart` når jeg har valgt den på nytt. */
+export function easyLeft(sessions: Done[], easySessions: number, restart?: number | null): number {
+  const done = sessions.filter(countsInPeriod);
+  const left = (list: Done[]) => Math.max(0, easySessions - list.length);
+  return restart == null ? left(done) : Math.max(left(done), left(done.filter((s) => s.startedAt >= restart)));
+}
+export function phaseFor(sessions: Done[], easySessions: number, restart?: number | null): Phase {
+  return easyLeft(sessions, easySessions, restart) > 0 ? 'rolig' : 'styrke';
+}
+
+/** Så lenge uten styrkeøkt før appen foreslår rolig start på nytt. */
+export const LONG_BREAK = 28;
+/** Alt om rolig start på nytt: om jeg kan velge den, om valget kan angres, og dagene når appen bør foreslå den. */
+export function restartState(sessions: Done[], s: Pick<Settings, 'easySessions' | 'easyRestart' | 'easyDeclined'>, now: number) {
+  const at = s.easyRestart?.at, left = easyLeft(sessions, s.easySessions, at), again = left > easyLeft(sessions, s.easySessions);
+  const last = Math.max(0, ...sessions.filter((x) => isStrength(x) && x.status === 'fullført' && x.startedAt <= now).map((x) => x.startedAt));
+  const can = left < s.easySessions, days = last ? daysBetween(last, now) : 0;
+  return {
+    left, again, can, last,
+    /** Før den første styrkeøkten etter valget. */
+    undo: again && !sessions.some((x) => isStrength(x) && x.startedAt >= at!),
+    suggest: can && days >= LONG_BREAK && s.easyDeclined !== last ? days : null,
+  };
 }
 
 /** Økt nummer i perioden, fra 1. En ny periode starter av seg selv når den forrige er full. */

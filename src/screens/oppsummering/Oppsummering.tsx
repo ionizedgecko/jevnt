@@ -3,9 +3,10 @@ import { cap, cardioFacts, nextEasyText } from '../../components/cardio';
 import { CardioFields } from '../../components/CardioFields';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
-import { dayText, recordText, setText } from '../../components/text';
+import { dayText, proposalText, recordText, setText } from '../../components/text';
 import { patchCardio } from '../../db/cardio';
 import { db } from '../../db/db';
+import { nextTime } from '../../db/next';
 import { pastCardio } from '../../logic/cardio';
 import { patchSession, sessionExercises } from '../../db/sessions';
 import { isStrength } from '../../logic/plan';
@@ -20,7 +21,7 @@ import { DeleteSheet } from '../rediger/DeleteSheet';
 
 const PART = { oppvarming: 'Oppvarming', kondisjon: 'Kondisjon', toying: 'Tøying' };
 
-async function load(id: string) {
+async function load(id: string, fromHistory: boolean) {
   const s = await db.sessions.get(id);
   if (!s) return null;
   const [exs, sets, steps, loc] = await Promise.all([
@@ -40,12 +41,15 @@ async function load(id: string) {
   // Var dette den siste økten i perioden, kan jeg se gjennomgangen med en gang.
   const length = (await db.trainingBlocks.orderBy('start').last())?.length ?? 16;
   const ended = s.status === 'fullført' ? periodsOf(all, length).find((p) => p.finished && p.sessions.some((x) => x.id === id) && p.lastAt === s.startedAt)?.number : undefined;
-  return { ended, easy, results, s, exs, exercises, sets, steps, loc, next: workouts[loc?.nextIndex ?? 0] };
+  // Bare rett etter økten. Senere kan nyere økter ha endret forslaget.
+  const did = exs.map((e, i) => ({ e, x: exercises[i]! })).filter(({ e }, i) => (e.pain || sets.some((t) => t.sessionExerciseId === e.id && t.type === 'arbeid')) && !exs.slice(i + 1).some((o) => o.exerciseId === e.exerciseId && sets.some((t) => t.sessionExerciseId === o.id)));
+  const proposals = !fromHistory && loc && isStrength(s) && s.status === 'fullført' ? await nextTime(s, did.map((d) => d.e), did.map((d) => d.x), loc, all) : null;
+  return { proposals, ended, easy, results, s, exs, exercises, sets, steps, loc, next: workouts[loc?.nextIndex ?? 0] };
 }
 
 /** Vises rett etter økten, og når en økt åpnes fra historikken. */
 export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boolean }) {
-  const v = useLive(() => load(id), [id]);
+  const v = useLive(() => load(id, fromHistory), [id, fromHistory]);
   const [remove, setRemove] = useState(false);
   if (v === undefined) return null;
   if (v === null) return <main><h1>Fant ikke økten</h1><button onClick={() => go('fremgang')}>Til Fremgang</button></main>;
@@ -115,17 +119,19 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
         {!only && <ul class="list end">
           {!strength && moves.map((m) => <li key={m.id} class="row between"><span>{m.name}</span><span class="muted nowrap">{m.sec ? `${count(m.name)} × ${m.sec} sek` : `${m.reps} reps`}</span></li>)}
           {exs.map((e, i) => {
-            const mine = sets.filter((x) => x.sessionExerciseId === e.id);
+            const mine = sets.filter((x) => x.sessionExerciseId === e.id), next = v.proposals?.get(e.id);
             return (
               <li key={e.id}>
                 <span>{exercises[i]!.name}</span>
                 <div class="muted small">{mine.length ? mine.map((x) => `${x.type === 'oppvarming' ? 'oppv. ' : x.type === 'dropp' ? 'dropp ' : ''}${setText(x)}${feelOf(x) ? ` (${feelOf(x)})` : ''}`).join(', ') : 'Ikke gjort'}</div>
                 {e.pain && <div class="warn small">Gjorde vondt{e.pain.joint ? `: ${e.pain.joint}` : ''}</div>}
                 {e.note && <div class="soft small">Notat: {e.note}</div>}
+                {next && <div class="next-time"><div><span class="good">Neste gang:</span> {next.proposal.rest ? 'la øvelsen hvile' : proposalText(exercises[i]!, next.proposal, next.sets)}</div><div class="muted small">{next.proposal.reason.replaceAll(' %', '\u00a0%')}{next.proposal.stuck ? ' Øvelsen står stille, så du får velge hva du vil gjøre.' : ''}</div></div>}
               </li>
             );
           })}
         </ul>}
+        {v.proposals && v.proposals.size > 0 && <p class="small muted">Forslagene justeres hvis dagsformen er dårlig eller det går lang tid. Du kan alltid endre dem.</p>}
         {strength && parts.length > 0 && <p class="small muted">{parts.join(', ')}</p>}
         <section class="stack">
           {!only && <h2>Hvordan var {strength ? 'økten' : 'tøyingen'}?</h2>}
@@ -145,7 +151,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
       {remove && <DeleteSheet session={s} onClose={() => setRemove(false)} />}
       {!fromHistory && (
         <div class="foot">
-          {strength && v.next && <p class="small soft">Neste gang: {v.next.name}, {v.next.short.toLowerCase()}. Vektene fra i dag er fylt ut når du gjør øvelsene igjen.</p>}
+          {strength && v.next && <p class="small soft">Neste økt: {v.next.name}, {v.next.short.toLowerCase()}.</p>}
           <button class="primary" onClick={() => go('idag', true)}>Ferdig</button>
         </div>
       )}

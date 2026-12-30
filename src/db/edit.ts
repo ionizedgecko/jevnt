@@ -111,9 +111,10 @@ export async function createDraft(locationId: string, workoutId: string | null, 
     const earlier = all.filter((s) => s.startedAt < startedAt);
     const workout = workoutId ? await db.workoutTemplates.get(workoutId) : undefined;
     const blocks = await db.trainingBlocks.orderBy('start').toArray();
+    const settings = (await db.settings.get('app'))!, restart = settings.easyRestart?.at;
     const session: Session = {
       ...row(), locationId, workoutId: workout?.id ?? null, name: workout?.name ?? 'Egen økt', startedAt, endedAt, status: 'utkast', late: true,
-      phase: phaseFor(earlier, (await db.settings.get('app'))!.easySessions), bonus: false, short: false, light: false,
+      phase: phaseFor(earlier, settings.easySessions, restart !== undefined && restart <= startedAt ? restart : null), bonus: false, short: false, light: false,
       blockId: (blocks.findLast((b) => b.start <= startedAt) ?? blocks[0])?.id ?? null, rating: null, note: '', currentIndex: 0, restEndsAt: null,
     };
     await db.sessions.add(session);

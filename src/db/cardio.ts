@@ -21,7 +21,7 @@ export async function cardioView() {
   const readiness = readinessOf(formToday(settings));
   return {
     loc, readiness, active: sessions.some((s) => s.status === 'aktiv'),
-    advice: cardioAdvice({ past: pastCardio(sessions), phase: phaseFor(sessions, settings.easySessions), readiness, strengthToday: strengthOn(sessions, Date.now()), home: loc.id !== 'senter', bare: bareAt(loc.id) }),
+    advice: cardioAdvice({ past: pastCardio(sessions), phase: phaseFor(sessions, settings.easySessions, settings.easyRestart?.at), readiness, strengthToday: strengthOn(sessions, Date.now()), home: loc.id !== 'senter', bare: bareAt(loc.id) }),
   };
 }
 

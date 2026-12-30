@@ -42,10 +42,12 @@ const inJoint = (j: Joint | null | undefined) => (j ? ` (${j})` : '');
 
 interface Props { hideArt: boolean; session: Session; ex: SessionExercise; exercise: Exercise; loc: Location; sets: SetRow[];
   header: ComponentChildren; mini: ComponentChildren; next: { action: string; onClick: () => void; skip?: { action: string; onClick: () => void }; extra?: { action: string; onClick: () => void } };
+  /** Flytter øvelsen bak den neste. Mangler når det ikke er noen å ta først. */
+  onLater?: () => void;
   swipe: { onTouchStart: (e: TouchEvent) => void; onTouchEnd: (e: TouchEvent) => void };
 }
 
-export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header, mini, next, swipe }: Props) {
+export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header, mini, next, onLater, swipe }: Props) {
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [editing, setEditing] = useState<{ slot: number; field: Field } | null>(null);
   const [panel, setPanel] = useState<'smerte' | 'bytt' | 'notat' | 'bilder' | 'guide' | 'skiver' | null>(null);
@@ -154,7 +156,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
 
   const edited = editing && rows[editing.slot];
   const editScale: Scale = editing?.field === 'kg' || !editing ? scale : { step: FIELD[editing.field].step };
-  const lastRow = rows.at(-1);
+  const lastRow = rows.at(-1), canWait = !!onLater && !!active && !skipped;
   const openedRow = opened === null ? undefined : rows[opened];
   const nameOf = (r: (typeof rows)[number]) => (r.type === 'arbeid' ? `Sett ${r.number}` : LINE_NAME[r.type]);
   const amountUnit = `${FIELD[amountField].unit}${exercise.perSide ? ' per side' : ''}`;
@@ -252,7 +254,8 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
       </main>
       <div class="foot last">
         {mini}
-        <div class="actions tight">
+        <div class={`actions tight${canWait ? ' four' : ''}`}>
+          {canWait && <button class="plain" aria-label="Opptatt, ta senere" onClick={onLater}>Opptatt,<br />ta senere</button>}
           <button class="plain" onClick={() => setPanel('bytt')}>Bytt øvelse</button>
           <button class="plain" onClick={() => setPanel('notat')}>{ex.note ? 'Notat ✓' : 'Notat'}</button>
           <button class="plain warn" onClick={() => setPanel('smerte')}>Gjør vondt</button>

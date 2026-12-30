@@ -3,6 +3,7 @@ import type { Table } from 'dexie';
 import { readinessOf, setsToday } from '../logic/form';
 import { adjustRest } from '../logic/rest';
 import { dateKey } from '../logic/week';
+import { doNow, exerciseDone, type Item, moveBy, takeLater } from '../logic/order';
 import { goalFor, isBonus, isStrength, nextIndex, phaseFor, undoLeft, workDone } from '../logic/plan';
 import { SHORT, SHORT_REST_MAX, SHORT_REST_SEC, SHORT_SAME, SHORT_SETS } from '../data/programs';
 import { closeCardio, hasCardio } from '../logic/cardio';
@@ -39,7 +40,7 @@ export async function startSession(locationId: string, workoutId: string | null,
     const settings = (await db.settings.get('app'))!;
     const all = await db.sessions.toArray();
     const now = Date.now();
-    const phase: Phase = phaseFor(all, settings.easySessions);
+    const phase: Phase = phaseFor(all, settings.easySessions, settings.easyRestart?.at);
     const workout = workoutId ? await db.workoutTemplates.get(workoutId) : undefined;
     const { block, focus } = await currentPeriod(all);
     const form = formToday(settings);
@@ -200,23 +201,34 @@ export async function swapExercise(session: Session, old: SessionExercise, exerc
   });
 }
 
-export async function moveExercise(sessionId: string, from: number, to: number): Promise<void> {
-  await db.transaction('rw', db.sessionExercises, async () => {
-    const list = await sessionExercises(sessionId);
-    const [item] = list.splice(from, 1);
-    if (!item || to < 0 || to > list.length) return;
-    list.splice(to, 0, item);
-    await db.sessionExercises.bulkPut(list.map((e, i) => ({ ...e, order: i })));
+/** Endrer rekkefølgen i dagens økt. Settene følger øvelsen, og programmet røres ikke. `show` er øvelsen som skal vises etterpå. */
+async function reorder(sessionId: string, change: (items: Item[], current: string | undefined) => { ids: string[]; show: string | undefined } | null): Promise<void> {
+  await db.transaction('rw', db.sessionExercises, db.sets, db.sessions, async () => {
+    const [session, list, sets] = await Promise.all([db.sessions.get(sessionId), sessionExercises(sessionId), db.sets.where('sessionId').equals(sessionId).toArray()]);
+    if (session?.status !== 'aktiv') return;
+    const items = list.map((e) => ({ id: e.id, done: exerciseDone(e, sets.filter((s) => s.sessionExerciseId === e.id).length) }));
+    const next = change(items, list[Math.min(session.currentIndex, list.length - 1)]?.id);
+    if (!next) return;
+    for (const e of list) { const order = next.ids.indexOf(e.id); if (order !== e.order) await patchExercise(e.id, { order }); }
+    const at = next.show === undefined ? -1 : next.ids.indexOf(next.show);
+    if (at >= 0 && at !== session.currentIndex) await patchSession(sessionId, { currentIndex: at });
   });
 }
+/** Én plass opp eller ned. Øvelsen jeg holder på med, vises fortsatt. */
+export const moveExercise = (sessionId: string, id: string, by: 1 | -1) => reorder(sessionId, (items, current) => ({ ids: moveBy(items, id, by), show: current }));
+export const doExerciseNow = (sessionId: string, id: string) => reorder(sessionId, (items, current) => ({ ids: doNow(items, current, id), show: id }));
+export const takeExerciseLater = (sessionId: string, id: string) => reorder(sessionId, (items) => { const x = takeLater(items, id); return x && { ids: x.ids, show: x.next }; });
 
 /** Fjerner en øvelse fra dagens økt. Øvelser med fullførte sett fjernes ikke. */
 export async function removeExercise(ex: SessionExercise): Promise<boolean> {
-  return db.transaction('rw', db.sessionExercises, db.sets, async () => {
+  return db.transaction('rw', db.sessionExercises, db.sets, db.sessions, async () => {
     if (await db.sets.where('sessionExerciseId').equals(ex.id).count()) return false;
+    const [session, old] = await Promise.all([db.sessions.get(ex.sessionId), sessionExercises(ex.sessionId)]);
     await db.sessionExercises.delete(ex.id);
-    const list = await sessionExercises(ex.sessionId);
+    const list = old.filter((e) => e.id !== ex.id);
     await db.sessionExercises.bulkPut(list.map((e, i) => ({ ...e, order: i })));
+    // Øvelsen jeg holder på med, vises fortsatt når en øvelse før den fjernes.
+    if (session && old.findIndex((e) => e.id === ex.id) < session.currentIndex) await patchSession(session.id, { currentIndex: session.currentIndex - 1 });
     return true;
   });
 }

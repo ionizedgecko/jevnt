@@ -1,7 +1,7 @@
 import type { Cardio, CardioType, Equipment, Exercise, Form, Location, Session, SessionExercise, SetRow, Settings, TemplateExercise, WorkoutTemplate } from '../types';
 import { exerciseFeel } from './feel';
 import { num } from './format';
-import { goalFor, periodPosition, phaseFor, sessionsThisWeek } from './plan';
+import { easyLeft, goalFor, periodPosition, sessionsThisWeek } from './plan';
 import { bareAt, equipmentAt } from './place';
 import { pointsFor } from './progress';
 import { goalText, type Proposal } from './progression';
@@ -54,7 +54,7 @@ export function missingParts(preset: Preset, question: string, on: ReadonlySet<P
 
 export interface PromptInput {
   now: number; question: string; parts: ReadonlySet<Part>; weeks: Weeks; exerciseId: string | null;
-  settings: Pick<Settings, 'weeklyGoal' | 'easySessions' | 'goals'>; period: { length: number; focus: string };
+  settings: Pick<Settings, 'weeklyGoal' | 'easySessions' | 'easyRestart' | 'goals'>; period: { length: number; focus: string };
   /** Stedet programmet og utstyret hentes fra. */
   place: Location; places: Pick<Location, 'id' | 'name'>[];
   sessions: Session[]; exs: SessionExercise[]; sets: SetRow[]; exercises: Exercise[];
@@ -148,12 +148,13 @@ export function buildPrompt(i: PromptInput): Prompt {
 
   /** Plan, periode og neste økt er alltid med. Målene mine kan slås av. */
   const plan = () => {
+    const easyNow = easyLeft(i.sessions, i.settings.easySessions, i.settings.easyRestart?.at);
     const position = periodPosition(i.sessions, i.period.length);
     const own = has('mål') ? clean(i.settings.goals ?? '', GOALS_MAX) : '';
     return ['## Mål og plan', ...(own ? [`Målene mine: ${own}`] : []),
       `Ukeplan: ${i.settings.weeklyGoal} styrkeøkter i uka. Gjort denne uka: ${sessionsThisWeek(i.sessions, i.now)}.${i.next ? ` Neste økt: ${i.next.name}, ${i.next.place}.` : ''}`,
       `Perioden har ${i.period.length} økter med fokus på ${i.period.focus}, og neste er nummer ${position}.`,
-      ...(phaseFor(i.sessions, i.settings.easySessions) === 'rolig' ? [`Jeg er i rolig start: de første ${i.settings.easySessions} øktene skal kjennes lette.`] : [])].join('\n');
+      ...(easyNow ? [easyNow > easyLeft(i.sessions, i.settings.easySessions) ? `Jeg er i rolig start på nytt: ${easyNow} økter igjen som skal kjennes lette.` : `Jeg er i rolig start: de første ${i.settings.easySessions} øktene skal kjennes lette.`] : [])].join('\n');
   };
   const program = () => ['## Program', `Sted: ${i.place.name}. Øktene går på skift.`, ...[...i.workouts].sort((a, b) => a.order - b.order).map((w) => {
     const items = i.templates.filter((t) => t.workoutId === w.id).sort((a, b) => a.order - b.order);

@@ -5,6 +5,7 @@ import { alternativesFor } from '../logic/form';
 import { ladderPlan, type LadderPlan, ladderReady, stepsAt } from '../logic/ladder';
 import { type Focus, FOCUS, focusOf, focusTargets, periodNumber, periodsOf } from '../logic/periods';
 import { byPlace, equipmentAt, hasGear } from '../logic/place';
+import { restartState } from '../logic/plan';
 import { FIELD, standsStill } from '../logic/progression';
 import { changeOf, metricsFor, pointsFor, valueOf } from '../logic/progress';
 import type { Exercise, Joint, Location, PeriodChoice, Session, TemplateExercise, TrainingBlock } from '../types';
@@ -131,6 +132,17 @@ export const undoChoice = () => inOne(async () => {
   if (easyWeek !== undefined) await db.settings.update('app', { easyWeek, updatedAt: Date.now() });
   await db.trainingBlocks.update(block.id, { choices: choices.slice(0, -1), ...(focus === undefined ? {} : { focus }), updatedAt: Date.now() });
 });
+
+/** Rolig start på nytt fra neste økt. Periode, historikk og vekter røres ikke. */
+export const restartEasy = () => db.settings.where('id').equals('app').modify((s) => { s.easyRestart = { at: Date.now(), before: s.easyRestart ? { at: s.easyRestart.at } : null }; s.updatedAt = Date.now(); });
+/** Angrer valget, så lenge ingen styrkeøkt er startet etterpå. */
+export const undoRestart = () => db.transaction('rw', db.settings, db.sessions, async () => {
+  const s = await db.settings.get('app');
+  if (!s?.easyRestart || !restartState(await db.sessions.toArray(), s, Date.now()).undo) return;
+  const { before } = s.easyRestart;
+  await db.settings.update('app', { easyRestart: before && { at: before.at, before: null }, updatedAt: Date.now() });
+});
+export const declineRestart = (last: number) => db.settings.update('app', { easyDeclined: last, updatedAt: Date.now() });
 
 /** Trinnene for ett sted: hvor jeg er, og om jeg er klar for neste. */
 export async function ladderView(loc: Location) {

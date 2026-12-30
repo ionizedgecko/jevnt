@@ -175,6 +175,8 @@ export interface Settings extends Row {
   /** Sted som bare gjelder én dag, som «ÅÅÅÅ-MM-DD». */
   today: { locationId: string; date: string } | null;
   weeklyGoal: number; easySessions: number;
+  /** Målene mine med egne ord. Brukes bare i «Spør Claude». */
+  goals?: string;
   /** Dagsformen gjelder bare datoen, som «ÅÅÅÅ-MM-DD». */
   form?: (Form & { date: string }) | null;
   sound: boolean; vibration: boolean;
@@ -197,6 +199,9 @@ export interface CustomImage extends Row { exerciseId: string; slot: 0 | 1; widt
 export interface Discarded { id: string; at: number; name: string; session: Session; exercises: SessionExercise[]; sets: SetRow[]; steps: RoutineStep[];
   /** Finnes når økten var avsluttet. Sier hva som skal settes tilbake hvis jeg angrer. */
   deleted?: { bonus: { id: string; bonus: boolean }[]; chain: { id: string; before: number; after: number } | null } }
+
+/** Et spørsmål til Claude, slik teksten var da jeg kopierte eller delte den. */
+export interface Question extends Row { question: string; prompt: string }
 
 /** Automatisk kopi som tas før en gjenoppretting. */
 export interface Snapshot extends Row { json: string }

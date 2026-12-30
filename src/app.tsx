@@ -4,6 +4,7 @@ import { Icon } from './components/Icon';
 import { UndoDiscard } from './components/UndoDiscard';
 import { UpdateBanner } from './components/UpdateBanner';
 import { db } from './db/db';
+import { Claude } from './screens/claude/Claude';
 import { Fremgang } from './screens/fremgang/Fremgang';
 import { Ovelse } from './screens/fremgang/Ovelse';
 import { Idag } from './screens/idag/Idag';
@@ -27,6 +28,7 @@ function Screen({ name, id }: { name: string; id?: string }) {
     case 'oppsummering': return <Oppsummering id={id ?? ''} fromHistory={false} />;
     case 'historikk': return <Oppsummering id={id ?? ''} fromHistory />;
     case 'rediger': return <Rediger key={id} id={id ?? ''} />;
+    case 'claude': return <Claude key={id} exerciseId={id ?? null} />;
     case 'kondisjon': return <Kondisjon />;
     case 'program': return <Program />;
     case 'fremgang': return <Fremgang />;
@@ -45,7 +47,7 @@ export function App() {
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', settings.theme === 'lys' ? '#f4f8f5' : '#0e1512');
   }, [settings?.theme]);
   const inSession = name === 'okt';
-  const tab = name === 'historikk' || name === 'ovelse' || name === 'rediger' ? 'fremgang' : name === 'oppsummering' || name === 'kondisjon' ? 'idag' : name;
+  const tab = name === 'historikk' || name === 'ovelse' || name === 'rediger' ? 'fremgang' : name === 'oppsummering' || name === 'kondisjon' || name === 'claude' ? 'idag' : name;
   return (
     <>
       <UpdateBanner hidden={inSession} />

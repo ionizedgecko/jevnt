@@ -291,3 +291,8 @@ h1 .tag { vertical-align: middle; margin-left: .5rem; }
 .field { width: 100%; min-height: 48px; padding: .7rem .9rem; border: 1px solid var(--edge); border-radius: 14px; background: var(--bg); font-size: 1.0625rem; }
 .week-labels { display: flex; justify-content: space-between; }
 .stats b.word { font-size: 1.5rem; line-height: 1.63; overflow-wrap: anywhere; }
+
+/* Spør Claude */
+.prompt-text { flex: 1 0 18rem; font-size: 1rem; line-height: 1.5; resize: none; }
+.old-text { height: 40dvh; font-size: .9375rem; }
+.item > .clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

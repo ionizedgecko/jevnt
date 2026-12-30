@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { useLive } from '../../components/hooks';
+import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
 import { Switch } from '../../components/Switch';
@@ -76,6 +76,11 @@ export function Mer() {
           <li><label class="item link"><span>Gjenopprett fra fil</span><Icon name="hoyre" small /><input type="file" accept=".json,application/json" class="hidden-file" onChange={file(async (t) => { setPending(parseBackup(t)); return ''; })} /></label></li>
           {snapshot && <li><button class="item" onClick={() => guard(async () => { setPending(parseBackup(snapshot.json)); return ''; })}><span>Angre siste gjenoppretting<small>Henter dataene fra rett før</small></span><Icon name="hoyre" small /></button></li>}
         </ul>
+      </section>
+
+      <section class="group">
+        <h2>Hjelp</h2>
+        <ul class="list end"><li><button class="item" onClick={() => go('claude')}><span>Spør Claude<small>Lag en tekst du selv limer inn. Appen sender ingenting.</small></span><Icon name="hoyre" small /></button></li></ul>
       </section>
 
       <section class="group">

@@ -104,6 +104,7 @@ export function Ovelse({ id }: { id: string }) {
             <p class="muted small">{v.all.length > 1 ? 'Beste tall fra alle øktene.' : 'Første gang er et utgangspunkt. Slår du tallene senere, blir det rekorder.'} Oppvarming og dropsett er ikke med.</p>
           </section>
           <p class="notice"><strong>Neste gang{places ? ` på ${v.places.get(latest.locationId)?.toLowerCase()}` : ''}:</strong> <span class="soft">{nextKg !== null ? `${num(nextKg)} ${kgUnit(exercise)}, ` : ''}samme som sist. Du kan endre det i økten.</span></p>
+          <button class="wide" onClick={() => go(`claude/${id}`)}>Spør Claude om øvelsen</button>
           <details>
             <summary>Vis tallene som tabell</summary>
             <table>

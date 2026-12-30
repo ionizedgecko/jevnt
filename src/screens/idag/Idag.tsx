@@ -68,6 +68,7 @@ export function Idag() {
         {v.backupDue && (
           <button class="item notice" onClick={() => go('mer')}><span>Ta en sikkerhetskopi<span class="sub">Det er gått ti økter eller mer siden sist.</span></span><Icon name="hoyre" small /></button>
         )}
+        <button class="item notice" onClick={() => go('claude')}><span>Spør Claude<span class="sub">Lag en tekst om treningen din</span></span><Icon name="hoyre" small /></button>
       </main>
       <div class="foot">
         {active ? (

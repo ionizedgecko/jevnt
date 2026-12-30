@@ -35,6 +35,8 @@ export async function restoreBackup(backup: Backup): Promise<void> {
     for (const t of dataTables()) {
       // Kopier uten bilder, også alle fra før bildene fantes, lar bildene på telefonen være i fred.
       if (t.name === 'customImages' && !checked.tables.customImages) continue;
+      // Kopier fra før «Spør Claude» sier ingenting om spørsmålene, så de blir også stående.
+      if (t.name === 'questions' && !checked.tables.questions) continue;
       await t.clear();
       await t.bulkAdd(checked.tables[t.name] ?? []);
     }

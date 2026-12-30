@@ -49,6 +49,10 @@ export function parseBackup(text: string): Backup {
       && typeof r.data === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(r.data);
     if (!Array.isArray(t.customImages) || !t.customImages.every(ok) || new Set(t.customImages.map((r) => r.id)).size !== t.customImages.length) throw new Error('Sikkerhetskopien har et ugyldig bilde.');
   }
+  if (t.questions !== undefined) {
+    const ok = (r: unknown) => obj(r) && typeof r.id === 'string' && typeof r.question === 'string' && typeof r.prompt === 'string' && typeof r.createdAt === 'number';
+    if (!Array.isArray(t.questions) || !t.questions.every(ok) || new Set(t.questions.map((r) => r.id)).size !== t.questions.length) throw new Error('Sikkerhetskopien har et ugyldig spørsmål.');
+  }
   return data as unknown as Backup;
 }
 

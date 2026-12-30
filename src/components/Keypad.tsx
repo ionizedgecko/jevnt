@@ -1,6 +1,7 @@
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { num, parseNum } from '../logic/format';
-import { type Scale, stepWeight } from '../logic/weights';
+import { BAR_STEP, type Scale, stepWeight } from '../logic/weights';
 import { Sheet } from './Sheet';
 
 interface Props {
@@ -8,11 +9,13 @@ interface Props {
   onSave: (n: number) => void; onClose: () => void;
   /** Endre vektsteget for øvelsen. Mangler når vektene regnes ut fra skivene. */
   onStep?: (step: number) => void;
-  /** Skivene for vekten som er skrevet inn. */
-  plates?: (kg: number | null) => string | null;
+  /** Skivene for vekten som er skrevet inn. `pick` skriver inn en annen vekt. */
+  plates?: (kg: number | null, pick: (kg: number) => void) => ComponentChildren;
 }
 
-export const STEPS = [0.5, 1, 1.25, 2, 2.5, 5, 10];
+const STEPS = [0.5, 1, 1.25, 2, 2.5, 5, 10];
+/** Stegene som kan velges. På en stang må steget gå opp med skiver på begge sider. */
+export const stepsFor = (scale: Scale) => ('bar' in scale ? STEPS.filter((s) => s >= BAR_STEP) : STEPS);
 
 export function Keypad({ title, unit, value, scale, decimals, onSave, onClose, onStep, plates }: Props) {
   const [text, setText] = useState(value === null ? '' : num(value));
@@ -30,7 +33,6 @@ export function Keypad({ title, unit, value, scale, decimals, onSave, onClose, o
   const erase = () => { setText(fresh ? '' : text.slice(0, -1)); setFresh(false); };
   const step = (dir: 1 | -1) => { setText(num(stepWeight(scale, current ?? 0, dir))); setFresh(true); };
 
-  const note = plates?.(current);
   return (
     <Sheet title={title} onClose={onClose}>
       <div class="row">
@@ -38,13 +40,13 @@ export function Keypad({ title, unit, value, scale, decimals, onSave, onClose, o
         <output class="keypad-value grow" aria-live="polite">{text || '–'} <small>{unit}</small></output>
         <button class="step" aria-label="Mer" onClick={() => step(1)}>+</button>
       </div>
-      {note && <p class="small muted center">{note}</p>}
+      {plates?.(current, (n) => { setText(num(n)); setFresh(true); })}
       {onStep && 'step' in scale && !steps && (
         <button class="plain small" onClick={() => setSteps(true)}>Vektsteg: {num(scale.step)} kg. Endre</button>
       )}
       {onStep && 'step' in scale && steps && (
         <div class="chips" role="group" aria-label="Vektsteg for øvelsen">
-          {STEPS.map((s) => <button key={s} aria-pressed={s === scale.step} onClick={() => { onStep(s); setSteps(false); }}>{num(s)}</button>)}
+          {stepsFor(scale).map((s) => <button key={s} aria-pressed={s === scale.step} onClick={() => { onStep(s); setSteps(false); }}>{num(s)}</button>)}
         </div>
       )}
       <div class="keys">

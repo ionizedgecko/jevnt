@@ -20,6 +20,8 @@ export interface Past {
   marked?: boolean;
   /** Jeg valgte å fortsette eller gå ned ett steg da øvelsen sto stille. */
   chose?: boolean;
+  /** Settene ble gjort med rolig tempo på den tyngste vekten. */
+  tempo?: boolean;
 }
 export interface Input {
   type: ExerciseType; scale: Scale; phase: Phase; goal: Goal; now: number;
@@ -37,7 +39,7 @@ export interface Input {
   reference?: Reference;
 }
 export type Rule = 'første' | 'tidligere' | 'vondt' | 'etter vondt' | 'dårlig' | 'pause28' | 'pause14' | 'tungt' | 'for tungt' | 'nedsatt' | 'rolig' | 'tredje sett'
-  | 'tilbake' | 'ned ett steg' | 'øk' | 'tyngst' | 'behold' | 'tungt sist' | 'middels' | 'én til';
+  | 'tilbake' | 'ned ett steg' | 'øk' | 'tyngst' | 'tempo' | 'variant' | 'behold' | 'tungt sist' | 'middels' | 'én til';
 export interface Proposal {
   /** Null når jeg må finne vekten selv, eller øvelsen er uten vekt. */
   kg: number | null;
@@ -52,9 +54,15 @@ export interface Proposal {
   rest?: boolean;
   /** Tre vanlige økter på rad uten fremgang. Jeg velger hva som skal skje. */
   stuck?: boolean;
+  /** Senk på 3 sekunder, og hold 1 sekund. */
+  tempo?: boolean;
+  /** Også rolig tempo er blitt for lett. Foreslå en tyngre variant. */
+  variant?: boolean;
 }
 
 const MOST_REPS = 20;
+/** Målene når tempoet blir roligere på den tyngste vekten. */
+const SLOW = { min: 10, max: 15 };
 /** Målet for ett sett slik det vises, for eksempel «6 eller flere». */
 export const goalText = (p: Pick<Proposal, 'orMore'>, amount: number): string => (p.orMore ? `${amount} eller flere` : `${amount}`);
 
@@ -133,6 +141,8 @@ export function propose(i: Input): Proposal {
   const less = (next: number | null, part: 10 | 20) => (kg === null ? 'ta det roligere' : !lighter(next!, kg) ? 'det finnes ingen lettere vekt, så ta det roligere'
     : help ? `mer hjelp, ${part === 10 ? 'to' : 'fire'} steg` : `lavere vekt, minst ${part} %`);
 
+  /** Jeg er alt i gang med rolig tempo på den tyngste vekten. */
+  const slow = !!done.tempo && field === 'reps' && i.phase === 'styrke' && (kg === null || stepWeight(scale, kg, help ? -1 : 1) === kg);
   // 1. Regler som senker. Den laveste vinner, og står de likt, den første.
   const lower: { kg: number | null; rule: Rule; reason: string }[] = [];
   const lowering = (rule: Rule, why: string, part: 10 | 20, next = down(kg, part)) => lower.push({ kg: next, rule, reason: `${why}: ${less(next, part)}.` });
@@ -180,7 +190,7 @@ export function propose(i: Input): Proposal {
     const best = lower.reduce((a, b) => (a.kg !== null && b.kg !== null && lighter(b.kg, a.kg) ? b : a));
     // Lavere vekt gir plass til nedre repsgrense, men «Gjør vondt» gir aldri flere reps.
     const amounts = i.pain || after ? held.map((n) => Math.min(goal.max, n)) : best.kg !== null && kg !== null && lighter(best.kg, kg) ? same : held;
-    return { kg: best.kg, amounts, rule: best.rule, reason: rest || best.rule === 'vondt' ? lower[0]!.reason : hurts + best.reason, alternative, rest };
+    return { kg: best.kg, amounts, rule: best.rule, reason: rest || best.rule === 'vondt' ? lower[0]!.reason : hurts + best.reason, alternative, rest, ...(slow && best.kg === kg ? { tempo: true } : {}) };
   }
 
   // 2. Rolig start holder igjen, og den første vanlige økten får bare flere sett.
@@ -200,16 +210,18 @@ export function propose(i: Input): Proposal {
   // 4. Etter en pause: Lett gir ett steg per økt, til jeg er tilbake på gammel vekt.
   const old = !middling && feel === 'lett' ? weightBeforePause(past, strength, lighter, i.reference) : null;
   if (old !== null && harder !== null && harder !== kg && !lighter(old, harder)) {
-    return { kg: harder, amounts: held, rule: 'tilbake', alternative, reason: `Lett etter pausen: ett steg ${help ? 'mindre hjelp' : 'opp'} mot ${num(old)} kg, samme ${unit}.` };
+    return { kg: harder, amounts: held, rule: 'tilbake', alternative, ...(past.find((p) => mainKg(p.sets) === harder)?.tempo && stepWeight(scale, harder, help ? -1 : 1) === harder ? { tempo: true } : {}), reason: `Lett etter pausen: ett steg ${help ? 'mindre hjelp' : 'opp'} mot ${num(old)} kg, samme ${unit}.` };
   }
 
   // 5. Dobbel progresjon: først flere reps, så mer vekt.
-  const full = got.length >= done.goal.sets && got.every((n) => n >= goal.max);
+  const top = slow ? SLOW.max : goal.max;
+  const full = got.length >= done.goal.sets && got.every((n) => n >= top);
   const heaviest = harder === kg;
   const next = ((): Proposal => {
     if (full) {
-      if (!mayIncrease(got, done.goal.sets, goal.max, feel)) return { kg, amounts: held, rule: 'behold', reason: `Alle settene nådde målet, men det var tungt: ${hold}.`, alternative };
+      if (!mayIncrease(got, done.goal.sets, top, feel)) return { kg, amounts: held, rule: 'behold', reason: `Alle settene nådde målet, men det var tungt: ${hold}.`, alternative };
       if (middling) return { kg, amounts: held, rule: 'middels', reason: `Middels dagsform: ${hold}.`, alternative };
+      if (slow) return { kg, amounts: held, rule: 'variant', variant: !i.chose, alternative, reason: `${SLOW.max} rolige reps i alle settene${i.chose ? `: ${hold}` : '. Nå er det på tide med en tyngre variant'}.` };
       if (!heaviest) {
         return { kg: harder, amounts: fill(goal.min), rule: 'øk', orMore: field === 'reps', alternative, reason: `Alle settene nådde ${goal.max} ${unit}: ${help ? 'mindre hjelp' : 'mer vekt'}.${field === 'reps' ? ' Ta gjerne flere, så lenge du har omtrent 2 igjen.' : ''}` };
       }
@@ -217,14 +229,14 @@ export function propose(i: Input): Proposal {
       const step = field === 'reps' ? 1 : 5, most = field === 'reps' ? Math.max(MOST_REPS, goal.max) : Infinity;
       const low = Math.min(...real);
       const why = help ? 'Du klarer deg uten hjelp' : kg === null ? 'Alle settene nådde målet' : 'Dette er den tyngste vekten du har';
-      return low >= most ? { kg, amounts: fill(most), rule: 'tyngst', alternative, reason: `${why}: senk på 3 sekunder, og hold 1 sekund.` }
+      return low >= most ? { kg, amounts: fill(SLOW.min), rule: 'tempo', tempo: true, orMore: true, alternative, reason: `Alle settene nådde ${most} reps: nå roligere tempo.` }
         : { kg, amounts: fill(Math.min(most, low + step)), rule: 'tyngst', alternative, reason: `${why}: ${field === 'reps' ? 'én rep mer' : 'litt lenger'}.` };
     }
     // Målet er ikke nådd. Dagsformen går foran svaret fra sist.
     if (middling) return { kg, amounts: held, rule: 'middels', reason: `Middels dagsform: ${hold}.`, alternative };
     if (feel === 'tungt') return { kg, amounts: held, rule: 'tungt sist', reason: `Tungt sist: ${hold}.`, alternative };
     // På den tyngste vekten kan jeg alt ha gjort flere reps enn øvre grense. Da går målet ikke ned igjen.
-    const limit = heaviest && field === 'reps' ? Math.min(MOST_REPS, Math.max(goal.max, ...held)) : goal.max;
+    const limit = slow ? Math.max(SLOW.max, ...held) : heaviest && field === 'reps' ? Math.min(MOST_REPS, Math.max(goal.max, ...held)) : goal.max;
     const more = (n: number) => Math.min(limit, n + (field === 'reps' ? 1 : 5));
     if (field !== 'reps') return { kg, amounts: held.map(more), rule: 'én til', reason: `${keep}, 5 ${unit} lenger.`, alternative };
     if (feel !== null) {
@@ -236,8 +248,9 @@ export function propose(i: Input): Proposal {
     const amounts = held.map((n, s) => (s === weakest ? more(n) : n));
     return { kg, amounts, rule: 'én til', reason: `${keep}. Prøv ${amounts[weakest]} reps i sett ${weakest + 1}.`, alternative };
   })();
-  const slow = field === 'reps' && got.every((n) => n >= MOST_REPS);
-  return !middling && !i.chose && !slow && next.rule !== 'øk' && standsStill(past, field) ? { ...next, stuck: true } : next;
+  if (slow) next.tempo = true;
+  const moving = next.rule === 'øk' || next.rule === 'tempo' || next.rule === 'variant';
+  return !middling && !i.chose && !moving && standsStill(past, field) ? { ...next, stuck: true } : next;
 }
 
 /** Vekten fra før den siste pausen, så lenge jeg ikke er tilbake på den. Gjelder ikke når noe har gjort vondt. */
@@ -265,16 +278,35 @@ function standsStill(past: Past[], field: 'reps' | 'meters' | 'seconds'): boolea
     if (run.length === 3) break;
     if (p.chose) return false;
   }
-  if (run.length < 3 || run.some((p) => mainKg(p.sets) !== mainKg(run[0]!.sets))) return false;
+  if (run.length < 3 || run.some((p) => mainKg(p.sets) !== mainKg(run[0]!.sets) || !!p.tempo !== !!run[0]!.tempo)) return false;
   const total = (p: Past) => p.sets.reduce((sum, s) => sum + (s[field] ?? 0), 0);
   return run.slice(0, 2).every((p) => total(p) <= total(run[2]!));
 }
 
-/** Skiver på hver side av en vanlig stang, tyngst først. Null når vekten ikke går opp. */
-export function barPlates(target: number, bar = 20, plates = [25, 20, 15, 10, 5, 2.5, 1.25]): number[] | null {
-  let left = Math.round((target - bar) * 500);
-  if (left < 0) return null;
-  const out: number[] = [];
-  for (const p of plates) while (left >= p * 1000) { out.push(p); left -= p * 1000; }
-  return left === 0 ? out : null;
+/** En vekt som gjorde vondt. */
+export interface Hurt { kg: number; at: number }
+
+/** Samme dato tre måneder tidligere. Finnes ikke datoen, brukes den siste i måneden. */
+export function threeMonthsBefore(now: number): number {
+  const d = new Date(now), day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 3);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return d.setHours(0, 0, 0, 0);
+}
+
+/**
+ * Vekten har gjort vondt de siste tre månedene. Er vekten i dag tyngre enn den, gjelder det bare til jeg har klart den uten vondt.
+ * Det er bare en beskjed, og sperrer ingenting.
+ */
+export function painNote(i: { type: ExerciseType; kg: number | null; hurt: Hurt[]; past: Past[]; now: number }): (Hurt & { heavier: boolean }) | null {
+  const { kg } = i;
+  if (kg === null) return null;
+  const heavier = (a: number, b: number) => (i.type === 'assistert' ? a < b : a > b);
+  const recent = i.hurt.filter((h) => h.at >= threeMonthsBefore(i.now)).sort((a, b) => b.at - a.at);
+  const same = recent.find((h) => h.kg === kg);
+  if (same) return { ...same, heavier: false };
+  const passed = (h: Hurt) => i.past.some((p) => p.at > h.at && !p.pain && p.sets.some((s) => s.kg !== null && !heavier(h.kg, s.kg)));
+  const below = recent.find((h) => heavier(kg, h.kg) && !passed(h));
+  return below ? { ...below, heavier: true } : null;
 }

@@ -131,7 +131,7 @@ export function Okt() {
     const next = exerciseDone ? nextAfter(restIndex)
       : { label: `Sett ${doneIn(latest.sessionExerciseId) + 1} av ${exs[restIndex]!.plannedSets}`, detail: '', action: 'Start neste sett', onClick: () => move(restIndex) };
     view = (
-      <RestView key={latest.id} session={session} loc={loc} set={latest} ex={exs[restIndex]!} exercise={exercises[restIndex]!} exerciseDone={exerciseDone} left={left}
+      <RestView key={latest.id} session={session} loc={loc} set={latest} work={sets.filter((s) => s.sessionExerciseId === latest.sessionExerciseId && s.type === 'arbeid')} ex={exs[restIndex]!} exercise={exercises[restIndex]!} exerciseDone={exerciseDone} left={left}
         header={header(`${exercises[restIndex]!.name}${exerciseDone ? ' ferdig' : ''}`, restIndex, () => { setLeftRestOf(latest.id); move(restIndex); })} next={next}
         onProceed={async () => { await patchSession(session.id, { restEndsAt: null }); next.onClick(); }} />
     );

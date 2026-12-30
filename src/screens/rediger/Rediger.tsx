@@ -4,7 +4,8 @@ import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { Keypad } from '../../components/Keypad';
 import { Sheet } from '../../components/Sheet';
-import { dayText, kgUnit, plateText, setText } from '../../components/text';
+import { Plates } from '../../components/Plates';
+import { dayText, kgUnit, setText } from '../../components/text';
 import { db } from '../../db/db';
 import {
   addExerciseTo, addSet, type Chain, chainFor, editExerciseNote, editSet, newSetValues, removeExerciseFrom, removeSet, saveDraft, setTime,
@@ -113,12 +114,12 @@ export function Rediger({ id }: { id: string }) {
       )}
       {panel?.kind === 'tall' && setRow && set && (
         <Keypad key={panel.field} title={panel.field === 'kg' ? `Vekt, ${kgUnit(setRow.exercise)}` : FIELD[panel.field].name} unit={panel.field === 'kg' ? 'kg' : FIELD[panel.field].unit}
-          plates={panel.field === 'kg' ? (n) => plateText(scaleFor(loc, setRow.exercise), setRow.exercise.equipment, n) : undefined}
+          plates={panel.field === 'kg' ? (n, pick) => <Plates loc={loc} exercise={setRow.exercise} kg={n} onPick={pick} /> : undefined}
           decimals={panel.field === 'kg'} value={set[panel.field]} scale={panel.field === 'kg' ? scaleFor(loc, setRow.exercise) : { step: FIELD[panel.field].step }}
           onSave={async (n) => { await editSet(set, { [panel.field]: n }); setPanel({ kind: 'sett', set: set.id }); }} onClose={close} />
       )}
       {panel?.kind === 'ny' && exRow && (
-        <Keypad title={`Vekt, ${kgUnit(exRow.exercise)}`} unit="kg" decimals value={null} scale={scaleFor(loc, exRow.exercise)} plates={(n) => plateText(scaleFor(loc, exRow.exercise), exRow.exercise.equipment, n)}
+        <Keypad title={`Vekt, ${kgUnit(exRow.exercise)}`} unit="kg" decimals value={null} scale={scaleFor(loc, exRow.exercise)} plates={(n, pick) => <Plates loc={loc} exercise={exRow.exercise} kg={n} onPick={pick} />}
           onSave={async (kg) => { close(); await addSet(exRow.ex, { ...panel.values, kg }); }} onClose={close} />
       )}
       {panel?.kind === 'notat' && exRow && (

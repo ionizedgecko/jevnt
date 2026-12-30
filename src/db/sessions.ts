@@ -128,6 +128,11 @@ export async function setStep(locationId: string, exerciseId: string, step: numb
   await db.locations.where('id').equals(locationId).modify((l) => { l.steps[exerciseId] = step; l.updatedAt = Date.now(); });
 }
 
+/** Hva stangen veier for én øvelse på ett sted. */
+export async function setBar(locationId: string, exerciseId: string, kg: number): Promise<void> {
+  await db.locations.where('id').equals(locationId).modify((l) => { l.bars = { ...l.bars, [exerciseId]: kg }; l.updatedAt = Date.now(); });
+}
+
 export async function patchSet(id: string, patch: Partial<SetRow>): Promise<void> {
   await db.sets.update(id, { ...patch, updatedAt: Date.now() });
 }

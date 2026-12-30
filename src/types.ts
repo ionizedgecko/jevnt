@@ -1,4 +1,4 @@
-import type { Past } from './logic/progression';
+import type { Hurt, Past } from './logic/progression';
 
 /** Datamodellen. Alle rader har stabil id og tidspunkt for opprettelse og endring (ms). */
 export interface Row { id: string; createdAt: number; updatedAt: number }
@@ -86,6 +86,8 @@ export interface Session extends Row {
 export interface Prior { last: SetRow[]; lastAt: number | null; note: string; pain: SessionExercise['pain'];
   /** Grunnlaget for vektforslaget. Mangler i økter som var i gang før forslagene kom. */
   past?: Past[]; strength?: number[];
+  /** Vekter som gjorde vondt de siste tre månedene, på samme sted. */
+  hurt?: Hurt[];
 }
 
 export interface SessionExercise extends Row {
@@ -100,6 +102,8 @@ export interface SessionExercise extends Row {
   skipped?: number | null;
   /** Valget mitt da øvelsen sto stille. */
   chose?: 'fortsett' | 'ned' | null;
+  /** Gjort med rolig tempo på den tyngste vekten. */
+  tempo?: boolean;
   /** Kopi av målene som gjaldt da. */
   targets: Targets;
   plannedSets: number;
@@ -140,6 +144,8 @@ export interface Location extends Row {
   references: Record<string, Reference>;
   /** Egen hviletid i sekunder for enkelte øvelser. Ellers brukes tiden i programmet. */
   rest?: Record<string, number>;
+  /** Hva stangen veier for enkelte øvelser, når stedet ikke har en egen stang registrert. Ellers 20 kg. */
+  bars?: Record<string, number>;
   /** Farten jeg sist brukte på tredemøllen, i km/t, per steg i oppvarmingen eller kondisjonen. */
   speeds?: Record<string, number>;
   /** Egen tid og antall runder for tøyningene. */

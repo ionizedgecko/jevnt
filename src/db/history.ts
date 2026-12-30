@@ -1,8 +1,9 @@
-import type { Past } from '../logic/progression';
+import { type Hurt, type Past, threeMonthsBefore } from '../logic/progression';
 import { readinessOf } from '../logic/form';
 import { goalFor, isStrength } from '../logic/plan';
 import type { Exercise, Joint, Prior, Session, SessionExercise, SetRow } from '../types';
 import { db } from './db';
+
 
 /** Så mange økter bakover trengs for vektforslaget. */
 const LOOK_BACK = 12;
@@ -32,13 +33,22 @@ export async function exerciseHistory(session: Pick<Session, 'id' | 'locationId'
     const s = sessions.get(e.sessionId)!;
     return {
       at: s.startedAt, phase: s.phase, goal: goalFor(e.targets, s.phase), reduced: s.short || s.light, readiness: readinessOf(s.form), pain: !!e.pain,
-      marked: !!e.marked && !(e.clearedAt && sets.every((x) => x.completedAt >= e.clearedAt!)), chose: !!e.chose,
+      marked: !!e.marked && !(e.clearedAt && sets.every((x) => x.completedAt >= e.clearedAt!)), chose: !!e.chose, tempo: !!e.tempo,
       sets: sets.map(({ type, kg, reps, meters, seconds, feel, rir }) => ({ type, kg, reps, meters, seconds, rir, ...(feel === undefined ? {} : { feel }) })),
     };
   });
   const oldest = past.at(-1)?.at;
   const strength = oldest === undefined ? [] : (await db.sessions.where('startedAt').aboveOrEqual(oldest).toArray())
     .filter((s) => s.id !== session.id && s.status === 'fullført' && isStrength(s) && s.startedAt < before).map((s) => s.startedAt);
+  // Alle øktene de siste tre månedene, også dem som ligger lenger tilbake enn vektforslaget trenger.
+  const limit = threeMonthsBefore(Math.min(before, Date.now()));
+  const sore = exercise.type === 'kroppsvekt' ? [] : here.filter((e) => e.pain && at(e) >= limit);
+  const soreSets = sore.length ? await db.sets.where('sessionExerciseId').anyOf(sore.map((e) => e.id)).toArray() : [];
+  const hurt = sore.flatMap((e): Hurt[] => {
+    // Settene etter markeringen var lettere, og er ikke vekten som gjorde vondt.
+    const kgs = soreSets.flatMap((s) => (s.sessionExerciseId === e.id && s.type === 'arbeid' && s.kg !== null && s.completedAt <= (e.pain!.at ?? Infinity) ? [s.kg] : []));
+    return kgs.length ? [{ kg: exercise.type === 'assistert' ? Math.min(...kgs) : Math.max(...kgs), at: at(e) }] : [];
+  });
   const last = rows.find((r) => r.sets.length)?.sets ?? [];
-  return { last, lastAt: last.at(-1)?.completedAt ?? null, note: earlier.find((e) => e.note)?.note ?? '', pain: markAfter(earlier[0]), past, strength };
+  return { last, lastAt: last.at(-1)?.completedAt ?? null, note: earlier.find((e) => e.note)?.note ?? '', pain: markAfter(earlier[0]), past, strength, hurt };
 }

@@ -29,10 +29,10 @@ export function buildLoads(empty: number, plates: Plate[], implementsCount: numb
   return [...best.values()].sort((a, b) => a.kg - b.kg);
 }
 
-type Gear = Pick<Location, 'barbell' | 'dumbbells'>;
+type Kit = Pick<Location, 'barbell' | 'dumbbells'>;
 
 /** Mulige vekter fra skivene på stedet, eller null når vekten går i faste steg. */
-export function loadsFor(gear: Gear, equipment: Equipment): Load[] | null {
+export function loadsFor(gear: Kit, equipment: Equipment): Load[] | null {
   if (equipment === 'stang' && gear.barbell) {
     return buildLoads(gear.barbell.bar + gear.barbell.collars, gear.barbell.plates, 1);
   }
@@ -46,23 +46,38 @@ export function loadsFor(gear: Gear, equipment: Equipment): Load[] | null {
   return null;
 }
 
-export type Scale = { loads: Load[] } | { step: number };
+/** Vektene som kan velges. `bar` er stangen: da er den letteste vekten stangen alene, og stegene regnes derfra. */
+export type Scale = { loads: Load[] } | { step: number; bar?: number };
 
-export function scaleFor(loc: Pick<Location, 'barbell' | 'dumbbells' | 'steps'>, exercise: { id: string; equipment: Equipment }): Scale {
+const DEFAULT_BAR = 20;
+/** Minste steg på en vanlig stang: 1,25 kg på hver side. */
+export const BAR_STEP = 2.5;
+type Place = Kit & Pick<Location, 'steps' | 'bars'>;
+export const barOf = (loc: Pick<Location, 'bars'>, exerciseId: string): number => loc.bars?.[exerciseId] ?? DEFAULT_BAR;
+
+export function scaleFor(loc: Place, exercise: { id: string; equipment: Equipment }): Scale {
   const loads = loadsFor(loc, exercise.equipment);
-  return loads ? { loads } : { step: loc.steps[exercise.id] ?? DEFAULT_STEP[exercise.equipment] };
+  if (loads) return { loads };
+  const step = loc.steps[exercise.id] ?? DEFAULT_STEP[exercise.equipment];
+  return exercise.equipment === 'stang' ? { step: Math.max(BAR_STEP, step), bar: barOf(loc, exercise.id) } : { step };
 }
 
 /** Nærmeste mulige vekt som ikke er tyngre enn målet. Er alt tyngre, gis den letteste. */
 export function roundDown(scale: Scale, target: number): number {
-  if ('step' in scale) return Math.max(0, round(Math.floor(target / scale.step + 1e-9) * scale.step, 2));
+  if ('step' in scale) { const from = scale.bar ?? 0; return Math.max(from, round(from + Math.floor((target - from) / scale.step + 1e-9) * scale.step, 2)); }
   const ok = scale.loads.filter((l) => l.kg <= target + 1e-9);
   return (ok.at(-1) ?? scale.loads[0])?.kg ?? 0;
 }
 
 /** Ett steg opp eller ned. Stopper på letteste og tyngste mulige vekt. */
 export function stepWeight(scale: Scale, current: number, dir: 1 | -1): number {
-  if ('step' in scale) return Math.max(0, round(current + dir * scale.step, 2));
+  if ('step' in scale) {
+    const { step, bar } = scale;
+    if (bar === undefined) return Math.max(0, round(current + dir * step, 2));
+    const at = (current - bar) / step;
+    if (dir > 0) return at < 0 ? bar : round(bar + (Math.floor(at + 1e-9) + 1) * step, 2);
+    return Math.min(current, Math.max(bar, round(bar + (Math.ceil(at - 1e-9) - 1) * step, 2)));
+  }
   const list = scale.loads.map((l) => l.kg);
   const next = dir > 0 ? list.find((k) => k > current + 1e-9) : list.findLast((k) => k < current - 1e-9);
   return next ?? (dir > 0 ? Math.max(current, list.at(-1) ?? current) : Math.min(current, list[0] ?? current));
@@ -72,4 +87,43 @@ export function stepWeight(scale: Scale, current: number, dir: 1 | -1): number {
 export function platesFor(scale: Scale, kg: number): number[] | null {
   if ('step' in scale) return null;
   return scale.loads.find((l) => Math.abs(l.kg - kg) < 0.05)?.perSide ?? null;
+}
+
+const GYM_PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
+/** Skiver på hver side av en vanlig stang, tyngst først. Null når vekten ikke går opp. */
+export function barPlates(target: number, bar = 20, plates = GYM_PLATES): number[] | null {
+  let left = Math.round((target - bar) * 500);
+  if (left < 0) return null;
+  const out: number[] = [];
+  for (const p of plates) while (left >= p * 1000) { out.push(p); left -= p * 1000; }
+  return left === 0 ? out : null;
+}
+
+export type Gear = 'stang' | 'en manual' | 'to manualer';
+/** Det som skal på stangen, eller på hver manual. Skivene er for den ene siden, tyngst først. */
+export interface Setup { ok: true; gear: Gear; bar: number; collars: number; plates: number[]; largest: number }
+/** Vekten kan ikke bygges. `under` og `over` er de nærmeste som kan. */
+export interface NoSetup { ok: false; gear: Gear; under: number | null; over: number | null }
+
+/** Skivene for en vekt, eller null når øvelsen ikke bruker løse skiver. */
+export function setupFor(loc: Place, exercise: { id: string; equipment: Equipment }, kg: number): Setup | NoSetup | null {
+  const gear = exercise.equipment;
+  if (gear !== 'stang' && gear !== 'en manual' && gear !== 'to manualer') return null;
+  const scale = scaleFor(loc, exercise);
+  if ('loads' in scale) {
+    const kit = gear === 'stang' ? { bar: loc.barbell!.bar, collars: loc.barbell!.collars, all: loc.barbell!.plates } : { bar: loc.dumbbells!.handle, collars: 0, all: loc.dumbbells!.plates };
+    const plates = platesFor(scale, kg);
+    if (plates) return { ok: true, gear, bar: kit.bar, collars: kit.collars, plates, largest: Math.max(...kit.all.map((x) => x.kg)) };
+    return { ok: false, gear, under: scale.loads.findLast((l) => l.kg < kg)?.kg ?? null, over: scale.loads.find((l) => l.kg > kg)?.kg ?? null };
+  }
+  if (scale.bar === undefined) return null;
+  const plates = barPlates(kg, scale.bar), fine = { step: BAR_STEP, bar: scale.bar };
+  if (plates) return { ok: true, gear, bar: scale.bar, collars: 0, plates, largest: GYM_PLATES[0]! };
+  return { ok: false, gear, under: kg < scale.bar ? null : roundDown(fine, kg), over: stepWeight(fine, kg, 1) };
+}
+
+/** Skivene som skal av og på hver side når vekten endres. */
+export function plateChange(from: number[], to: number[]): { off: number[]; on: number[] } {
+  const without = (a: number[], b: number[]) => { const left = [...b]; return a.filter((x) => { const n = left.indexOf(x); if (n < 0) return true; left.splice(n, 1); return false; }); };
+  return { off: without(from, to), on: without(to, from) };
 }

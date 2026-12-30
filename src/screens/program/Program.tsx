@@ -1,7 +1,8 @@
 import { useState } from 'preact/hooks';
 import { useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
-import { STEPS } from '../../components/Keypad';
+import { stepsFor } from '../../components/Keypad';
+import { BarChoice } from '../../components/Plates';
 import { PlaceButton, PlaceList } from '../../components/PlaceSheet';
 import { GuidePicture, GuideText } from '../../components/ExerciseArt';
 import { ImageSheet } from '../../components/OwnImages';
@@ -77,8 +78,14 @@ export function Program() {
               <h3>Vektsteg</h3>
               <p class="muted small">Velg steget som passer utstyret på {loc.name.toLowerCase()}.</p>
               <div class="chips" role="group" aria-label="Vektsteg">
-                {STEPS.map((s) => <button key={s} aria-pressed={s === scale.step} onClick={() => setStep(loc.id, row.exercise.id, s)}>{num(s)} kg</button>)}
+                {stepsFor(scale).map((s) => <button key={s} aria-pressed={s === scale.step} onClick={() => setStep(loc.id, row.exercise.id, s)}>{num(s)} kg</button>)}
               </div>
+            </>
+          )}
+          {'bar' in scale && (
+            <>
+              <h3>Hva veier stangen?</h3>
+              <BarChoice loc={loc} exercise={row.exercise} />
             </>
           )}
           <GuideText exercise={row.exercise} onImages={showImages} />

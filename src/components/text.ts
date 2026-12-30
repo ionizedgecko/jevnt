@@ -1,8 +1,7 @@
 import type { Exercise, ExerciseType, Joint, SetRow } from '../types';
 import { num } from '../logic/format';
 import type { Best } from '../logic/records';
-import { barPlates } from '../logic/progression';
-import { platesFor, type Scale } from '../logic/weights';
+import { type Gear, plateChange, type Setup } from '../logic/weights';
 
 export const JOINTS: Joint[] = ['kne', 'fot', 'ankel', 'hofte', 'rygg', 'skulder', 'albue', 'håndledd', 'fingre', 'nakke'];
 
@@ -41,25 +40,31 @@ export function muscleText(e: Pick<Exercise, 'primary' | 'secondary'>): string {
   return t[0]!.toUpperCase() + t.slice(1);
 }
 
-/** «2 × 5 kg + 1,25 kg». */
-function group(plates: number[]): string {
-  const counts = new Map<number, number>();
-  for (const p of plates) counts.set(p, (counts.get(p) ?? 0) + 1);
-  return [...counts].map(([kg, n]) => `${n > 1 ? `${n} × ` : ''}${num(kg)} kg`).join(' + ');
+/** «1 skive på 20 kg og 2 skiver på 1,25 kg». */
+export function plateList(plates: number[]): string {
+  const sizes = [...new Set(plates)].map((kg) => { const n = plates.filter((p) => p === kg).length; return `${n}\u00a0${n === 1 ? 'skive' : 'skiver'}\u00a0på\u00a0${num(kg)}\u00a0kg`; });
+  return sizes.length > 1 ? `${sizes.slice(0, -1).join(', ')} og ${sizes.at(-1)}` : sizes[0] ?? '';
+}
+const where = (gear: Gear) => (gear === 'stang' ? 'på hver side' : 'i hver ende');
+
+/** Linjene under tegningen. */
+export function plateLines(s: Setup): string[] {
+  const bar = s.gear === 'stang' ? `Stang: ${num(s.bar)} kg${s.collars ? `. Låser: ${num(s.collars)} kg` : ''}` : `Håndtak: ${num(s.bar)} kg`;
+  return [bar, s.plates.length ? `Sett ${where(s.gear)}: ${plateList(s.plates)}` : s.gear === 'stang' ? 'Bare stangen' : 'Bare håndtaket',
+    ...(s.gear === 'to manualer' ? ['Gjør likt på begge manualene'] : [])];
 }
 
-/** Skivene for vekten: fra mine egne skiver, eller en vanlig stang på 20 kg. Null når øvelsen ikke bruker skiver. */
-export function plateText(scale: Scale, equipment: Exercise['equipment'], kg: number | null): string | null {
-  if (kg === null) return null;
-  if ('loads' in scale) {
-    const own = platesFor(scale, kg);
-    if (own) return own.length ? `På hver side: ${group(own)}` : 'Uten skiver';
-    return `Kan ikke bygges med skivene dine. Nærmeste under: ${num(scale.loads.findLast((l) => l.kg <= kg)?.kg ?? scale.loads[0]!.kg)} kg`;
-  }
-  if (equipment !== 'stang') return null;
-  if (kg < 20) return 'Lettere enn en vanlig stang på 20 kg';
-  const plates = barPlates(kg);
-  return !plates ? 'Går ikke opp med vanlige skiver og 20 kg stang' : plates.length ? `20 kg stang, på hver side: ${group(plates)}` : '20 kg stang uten skiver';
+/** Hva som skal av og på når vekten endres. */
+export function changeLines(gear: Gear, from: number[], to: number[]): string[] {
+  const { off, on } = plateChange(from, to);
+  return [...(off.length ? [`Ta av ${where(gear)}: ${plateList(off)}`] : []), ...(on.length ? [`Legg til ${where(gear)}: ${plateList(on)}`] : [])];
+}
+
+/** Beskjeden om at vekten har gjort vondt før. */
+export function hurtText(type: ExerciseType, h: { kg: number; at: number; heavier: boolean }): string {
+  const day = new Date(h.at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'long' }), help = type === 'assistert';
+  if (h.heavier) return `${help ? `Med ${num(h.kg)} kg hjelp gjorde det` : `${num(h.kg)} kg gjorde`} vondt ${day}, og dette er tyngre. Kjenn etter.`;
+  return `${help ? 'Med denne hjelpen gjorde det' : 'Denne vekten gjorde'} vondt ${day}. Kjenn etter.`;
 }
 
 /** Enheten for vekt, med hva tallet gjelder. */

@@ -39,7 +39,7 @@ export function setToAsk(sets: (S & Pick<SetRow, 'id' | 'completedAt'>)[], workL
 }
 
 /** Hvorfor svaret ikke gir mer vekt neste gang. «gammel» er en økt som rettes i etterkant. */
-export type Stop = 'vondt' | 'lett' | 'tyngst' | 'gammel' | null;
+export type Stop = 'vondt' | 'lett' | 'tyngst' | 'tempo' | 'gammel' | null;
 
 /** Hva svaret betyr for neste forslag. */
 export function feelText(feel: Feel, phase: Phase, type: ExerciseType, max: number, stop: Stop = null): string {
@@ -53,7 +53,9 @@ export function feelText(feel: Feel, phase: Phase, type: ExerciseType, max: numb
   }
   if (feel === 'tungt') return `Nær grensen i dag. ${help ? 'Hjelpen blir ikke mindre' : weighted ? 'Vekten øker ikke' : 'Målet øker ikke'} neste gang.`;
   const start = feel === 'passe' ? 'Akkurat riktig.' : 'Du har mer å gå på.';
-  return weighted && stop !== 'tyngst' ? `${start} Neste gang: flere reps, eller ${help ? 'mindre hjelp' : 'mer vekt'} når alle settene når ${max}.` : `${start} Neste gang: flere reps.`;
+  if (stop === 'tempo') return `${start} Neste gang: flere rolige reps, eller en tyngre variant når alle settene når 15.`;
+  if (stop === 'tyngst') return `${start} Neste gang: flere reps, eller roligere tempo når alle settene når 20.`;
+  return weighted ? `${start} Neste gang: flere reps, eller ${help ? 'mindre hjelp' : 'mer vekt'} når alle settene når ${max}.` : `${start} Neste gang: flere reps.`;
 }
 
 /** Regel for rolig start: Tungt gir 10 % lavere belastning, Passe og Lett beholder. */

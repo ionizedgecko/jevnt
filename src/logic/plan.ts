@@ -69,3 +69,28 @@ export const UNDO_MS = 10_000;
 export function undoLeft(at: number, now: number): number {
   return now < at ? 0 : Math.max(0, at + UNDO_MS - now);
 }
+
+type Kept = Done & Pick<Session, 'id' | 'workoutId'>;
+const counted = (s: Done) => isStrength(s) && s.status === 'fullført' && !s.uncounted;
+
+/** Økter som skal bytte mellom vanlig og bonus i ukene til `times`, etter at en økt er flyttet, slettet eller lagt til. */
+export function bonusChanges(sessions: Pick<Kept, 'id' | keyof Done>[], times: number[], weeklyGoal: number): { id: string; bonus: boolean }[] {
+  const weeks = new Set(times.map(weekStart));
+  const perWeek = new Map<number, number>();
+  return sessions.filter((s) => counted(s) && weeks.has(weekStart(s.startedAt))).sort((a, b) => a.startedAt - b.startedAt).flatMap((s) => {
+    const week = weekStart(s.startedAt), n = perWeek.get(week) ?? 0;
+    perWeek.set(week, n + 1);
+    const bonus = n >= weeklyGoal;
+    return bonus === s.bonus ? [] : [{ id: s.id, bonus }];
+  });
+}
+
+/** Neste plass i rekken, regnet ut fra den siste økten som teller. */
+export function chainIndex(sessions: Kept[], workouts: { id: string; order: number }[]): number {
+  let last: { at: number; order: number } | null = null;
+  for (const s of sessions) {
+    const w = counted(s) ? workouts.find((x) => x.id === s.workoutId) : undefined;
+    if (w && (!last || s.startedAt > last.at)) last = { at: s.startedAt, order: w.order };
+  }
+  return last ? nextIndex(last.order, workouts.length) : 0;
+}

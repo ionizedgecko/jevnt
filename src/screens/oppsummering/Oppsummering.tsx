@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { dayText, recordText, setText } from '../../components/text';
@@ -10,6 +11,7 @@ import { pointsFor } from '../../logic/progress';
 import { recordsIn } from '../../logic/records';
 import { liftedKg, minutesBetween } from '../../logic/summary';
 import type { Exercise } from '../../types';
+import { DeleteSheet } from '../rediger/DeleteSheet';
 
 const PART = { oppvarming: 'Oppvarming', kondisjon: 'Kondisjon', toying: 'Tøying' };
 
@@ -34,6 +36,7 @@ async function load(id: string) {
 /** Vises rett etter økten, og når en økt åpnes fra historikken. */
 export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boolean }) {
   const v = useLive(() => load(id), [id]);
+  const [remove, setRemove] = useState(false);
   if (v === undefined) return null;
   if (v === null) return <main><h1>Fant ikke økten</h1><button onClick={() => go('fremgang')}>Til Fremgang</button></main>;
   const { s, exs, exercises, sets, steps } = v;
@@ -55,8 +58,8 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
       <main>
         {fromHistory && <button class="plain back" onClick={() => history.back()}><Icon name="venstre" />Tilbake</button>}
         <div>
-          <h1>{fromHistory ? s.name : strength ? 'Økten er lagret' : 'Tøyingen er lagret'}</h1>
-          <p class="soft body">{fromHistory || !strength ? '' : `${s.name}, `}{dayText(s.startedAt)}, {v.loc?.name}{s.uncounted ? ', teller ikke' : s.bonus ? ', bonusøkt' : ''}{strength && s.phase === 'rolig' ? ', rolig start' : ''}</p>
+          <h1>{fromHistory ? s.name : strength ? 'Økten er lagret' : 'Tøyingen er lagret'}{s.editedAt && <> <span class="tag">Endret</span></>}</h1>
+          <p class="soft body">{fromHistory || !strength ? '' : `${s.name}, `}{dayText(s.startedAt)}, {v.loc?.name}{s.uncounted ? ', teller ikke' : s.bonus ? ', bonusøkt' : ''}{strength && s.phase === 'rolig' ? ', rolig start' : ''}{s.late ? ', lagt inn i etterkant' : ''}</p>
         </div>
         <section class="stats">
           <div><b>{s.endedAt ? minutesBetween(s.startedAt, s.endedAt) : '–'}</b><span class="muted small">minutter</span></div>
@@ -109,7 +112,14 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
           <p class="small muted">1 er dårlig, 5 er veldig bra. Valgfritt.</p>
           <label class="note">Notat<textarea rows={2} defaultValue={s.note} onInput={(e) => patchSession(id, { note: e.currentTarget.value })} /></label>
         </section>
+        {fromHistory && (
+          <div class="stack">
+            <button class="wide" onClick={() => go(`rediger/${id}`)}>Rett økten</button>
+            <button class="plain warn wide" onClick={() => setRemove(true)}>Slett økten</button>
+          </div>
+        )}
       </main>
+      {remove && <DeleteSheet session={s} onClose={() => setRemove(false)} />}
       {!fromHistory && (
         <div class="foot">
           {strength && v.next && <p class="small soft">Neste gang: {v.next.name}, {v.next.short.toLowerCase()}. Vektene fra i dag er fylt ut når du gjør øvelsene igjen.</p>}

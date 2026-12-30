@@ -10,7 +10,7 @@ import { Sheet } from '../../components/Sheet';
 import { unlockAudio } from '../../components/signal';
 import { dayText, goalText, kgUnit, setText } from '../../components/text';
 import { db } from '../../db/db';
-import { exerciseHistory } from '../../db/queries';
+import { exerciseHistory } from '../../db/history';
 import { completeSet, patchExercise, patchSession, patchSet, setStep, swapExercise, undoSet, type SetValues } from '../../db/sessions';
 import { kg, num } from '../../logic/format';
 import { goalFor } from '../../logic/plan';
@@ -26,7 +26,7 @@ type Draft = Partial<SetValues> & { type?: SetType };
 const TYPE_NAME: Record<SetType, string> = { arbeid: 'Arbeidssett', oppvarming: 'Oppvarmingssett', dropp: 'Dropsett' };
 const LINE_NAME = { oppvarming: 'Oppvarming', dropp: 'Dropsett' };
 const NEXT_TYPE: Record<SetType, SetType> = { arbeid: 'oppvarming', oppvarming: 'dropp', dropp: 'arbeid' };
-const FIELD: Record<Exclude<Field, 'kg'>, { unit: string; name: string; step: number }> = {
+export const FIELD: Record<Exclude<Field, 'kg'>, { unit: string; name: string; step: number }> = {
   reps: { unit: 'reps', name: 'Reps', step: 1 }, meters: { unit: 'm', name: 'Meter', step: 5 }, seconds: { unit: 'sek', name: 'Sekunder', step: 5 },
 };
 
@@ -40,7 +40,9 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   const [editing, setEditing] = useState<{ slot: number; field: Field } | null>(null);
   const [panel, setPanel] = useState<'smerte' | 'bytt' | 'notat' | 'bilder' | 'guide' | null>(null);
   const [opened, setOpened] = useState<number | null>(null);
-  const history = useLive(() => exerciseHistory(session.id, session.locationId, exercise), [session.id, exercise.id]);
+  // Økter som var i gang da appen ble oppdatert, mangler `prior`.
+  const found = useLive(async () => (ex.prior ? null : exerciseHistory(session, exercise)), [session.id, exercise.id, !ex.prior]);
+  const history = ex.prior ?? found;
   if (!history) return <main>{header}</main>;
 
   const slots = Math.max(ex.plannedSets, ...sets.map((s) => s.order + 1), 0);
@@ -175,7 +177,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
       {openedRow?.done && (
         <SetSheet title={nameOf(openedRow)} set={openedRow.done} phase={session.phase} type={exercise.type} max={goal.max} kgName={kgName} hasKg={hasKg}
           amount={{ field: amountField, name: FIELD[amountField].name, unit: amountUnit }}
-          onEdit={(field) => setEditing({ slot: openedRow.slot, field })} onUndo={() => undo(openedRow.done!)} onClose={() => setOpened(null)} />
+          onEdit={(field) => setEditing({ slot: openedRow.slot, field })} onFeel={(feel) => patchSet(openedRow.done!.id, { feel })} onRemove={() => undo(openedRow.done!)} removeText="Angre settet" onClose={() => setOpened(null)} />
       )}
       {panel === 'guide' && <GuideSheet exercise={exercise} onImages={() => setPanel('bilder')} onClose={() => setPanel(null)} />}
       {panel === 'bilder' && <ImageSheet id={exercise.id} name={exercise.name} onClose={() => setPanel(null)} />}

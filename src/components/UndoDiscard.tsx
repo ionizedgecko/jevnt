@@ -15,10 +15,10 @@ export function UndoDiscard({ hidden }: { hidden: boolean }) {
     const id = setTimeout(() => { redraw((n) => n + 1); void purgeDiscarded(); }, undoLeft(d.at, Date.now()) + 50);
     return () => clearTimeout(id);
   }, [d?.id, d?.at]);
-  if (!d || !left || active || hidden) return null;
+  if (!d || !left || (active && !d.deleted) || hidden) return null;
   return (
     <div class="notice row between undo over-tabs" role="status">
-      <span>{d.name} er forkastet</span><button onClick={() => undoDiscard(d.id)}>Angre</button>
+      <span>{d.name} er {d.deleted ? 'slettet' : 'forkastet'}</span><button onClick={() => undoDiscard(d.id)}>Angre</button>
     </div>
   );
 }

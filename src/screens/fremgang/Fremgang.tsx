@@ -10,6 +10,7 @@ import { isStrength, periodPosition } from '../../logic/plan';
 import { changeOf, inRange, metricsFor, muscleSets, periodStart, pointsFor, type Range, rangesFor, valueOf, weekStreak } from '../../logic/progress';
 import { minutesBetween } from '../../logic/summary';
 import type { Exercise, SetRow } from '../../types';
+import { LateSheet } from '../rediger/LateSheet';
 import { RangeChips } from './RangeChips';
 
 const PAGE = 5;
@@ -36,7 +37,7 @@ async function load() {
   }).sort((a, b) => b.points.at(-1)!.at - a.points.at(-1)!.at);
   const goal = settings?.weeklyGoal ?? 2;
   return {
-    now, length, lines, done: periodPosition(sessions, length) - 1, count: strength.length, start: periodStart(sessions, length),
+    drafts: all.filter((s) => s.status === 'utkast'), now, length, lines, done: periodPosition(sessions, length) - 1, count: strength.length, start: periodStart(sessions, length),
     easy: strength.length < length ? settings?.easySessions ?? 4 : 0, streak: weekStreak(sessions, goal, now),
     muscles: muscleSets(sets.filter((s) => byId.has(s.sessionId)), known, now), recent: sessions.reverse(), places: new Map(locations.map((l) => [l.id, l.name])),
   };
@@ -47,6 +48,7 @@ export function Fremgang() {
   const [range, setRange] = useState<Range>('alt');
   const [limit, setLimit] = useState(PAGE);
   const [allCards, setAllCards] = useState(false);
+  const [late, setLate] = useState(false);
   if (!v) return <main />;
   const options = rangesFor(v.recent.filter(isStrength).map((s) => ({ at: s.startedAt })), v.start, v.now);
   const lines = v.lines.map((l) => ({ ...l, points: inRange(l.points, options.length ? range : 'alt', v.start, v.now) })).filter((l) => l.points.length);
@@ -85,22 +87,27 @@ export function Fremgang() {
           </section>
         </>
       )}
-      {v.recent.length > 0 && (
-          <section class="group">
-            <h2>Økter</h2>
+      <section class="group">
+        <h2>Økter</h2>
+        {(v.recent.length > 0 || v.drafts.length > 0) && (
             <ul class="list end">
+              {v.drafts.map((s) => (
+                <li key={s.id}><button class="item" onClick={() => go(`rediger/${s.id}`)}><span>{s.name} <span class="tag">Utkast</span><small>Ikke lagret ennå</small></span><span class="muted small right">{dayText(s.startedAt)}</span><Icon name="hoyre" small /></button></li>
+              ))}
               {v.recent.slice(0, limit).map((s) => (
                 <li key={s.id}>
                   <button class="item" onClick={() => go(`historikk/${s.id}`)}>
-                    <span>{s.name}{s.uncounted ? ' (teller ikke)' : s.bonus ? ' (bonus)' : ''}<small>{v.places.get(s.locationId)}</small></span>
+                    <span>{s.name}{s.uncounted ? ' (teller ikke)' : s.bonus ? ' (bonus)' : ''}{s.editedAt && <> <span class="tag">Endret</span></>}<small>{v.places.get(s.locationId)}</small></span>
                     <span class="muted small right">{dayText(s.startedAt)}<br />{s.endedAt ? `${minutesBetween(s.startedAt, s.endedAt)} min` : ''}</span><Icon name="hoyre" small />
                   </button>
                 </li>
               ))}
             </ul>
-            {v.recent.length > limit && <button class="plain" onClick={() => setLimit(limit + 20)}>Vis flere økter</button>}
-          </section>
-      )}
+        )}
+        {v.recent.length > limit && <button class="plain" onClick={() => setLimit(limit + 20)}>Vis flere økter</button>}
+        <button class="wide" onClick={() => setLate(true)}>Registrer en tidligere økt</button>
+      </section>
+      {late && <LateSheet onClose={() => setLate(false)} />}
     </main>
   );
 }

@@ -10,6 +10,7 @@ import { Idag } from './screens/idag/Idag';
 import { Mer } from './screens/mer/Mer';
 import { Okt } from './screens/okt/Okt';
 import { Oppsummering } from './screens/oppsummering/Oppsummering';
+import { Rediger } from './screens/rediger/Rediger';
 import { Program } from './screens/program/Program';
 
 const TABS = [
@@ -24,6 +25,7 @@ function Screen({ name, id }: { name: string; id?: string }) {
     case 'okt': return <Okt />;
     case 'oppsummering': return <Oppsummering id={id ?? ''} fromHistory={false} />;
     case 'historikk': return <Oppsummering id={id ?? ''} fromHistory />;
+    case 'rediger': return <Rediger key={id} id={id ?? ''} />;
     case 'program': return <Program />;
     case 'fremgang': return <Fremgang />;
     case 'ovelse': return <Ovelse key={id} id={id ?? ''} />;
@@ -41,7 +43,7 @@ export function App() {
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', settings.theme === 'lys' ? '#f4f8f5' : '#0e1512');
   }, [settings?.theme]);
   const inSession = name === 'okt';
-  const tab = name === 'historikk' || name === 'ovelse' ? 'fremgang' : name === 'oppsummering' ? 'idag' : name;
+  const tab = name === 'historikk' || name === 'ovelse' || name === 'rediger' ? 'fremgang' : name === 'oppsummering' ? 'idag' : name;
   return (
     <>
       <UpdateBanner hidden={inSession} />

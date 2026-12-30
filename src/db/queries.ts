@@ -63,15 +63,3 @@ export async function setLocation(id: string, onlyToday: boolean): Promise<void>
     ? { today: { locationId: id, date: dateKey(Date.now()) }, updatedAt: Date.now() }
     : { locationId: id, today: null, updatedAt: Date.now() });
 }
-
-/** Alt som trengs for å vise én øvelse i en økt: forrige gang, notat og smertemarkering. */
-export async function exerciseHistory(sessionId: string, locationId: string, exercise: Exercise) {
-  const anywhere = exercise.type === 'kroppsvekt';
-  const prior = await db.sets.where('[exerciseId+completedAt]').between([exercise.id, 0], [exercise.id, Infinity]).reverse()
-    .filter((s) => s.sessionId !== sessionId && s.type === 'arbeid' && (anywhere || s.locationId === locationId)).first();
-  const last = prior
-    ? (await db.sets.where('sessionExerciseId').equals(prior.sessionExerciseId).sortBy('order')).filter((s) => s.type === 'arbeid') : [];
-  const earlier = (await db.sessionExercises.where('exerciseId').equals(exercise.id).toArray())
-    .filter((e) => e.sessionId !== sessionId).sort((a, b) => b.createdAt - a.createdAt);
-  return { last, lastAt: prior?.completedAt ?? null, note: earlier.find((e) => e.note)?.note ?? '', pain: earlier[0]?.pain ?? null };
-}

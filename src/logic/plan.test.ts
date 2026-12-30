@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { endChoice, isBonus, nextIndex, periodPosition, phaseFor, sessionsThisWeek, undoLeft, workDone } from './plan';
+import { bonusChanges, chainIndex, endChoice, isBonus, nextIndex, periodPosition, phaseFor, sessionsThisWeek, undoLeft, workDone } from './plan';
 import { dateKey, weekStart } from './week';
 
 const at = (d: string) => new Date(`${d}T18:00:00`).getTime();
@@ -82,4 +82,25 @@ test('angre varer i ti sekunder', () => {
   expect(undoLeft(1000, 10_999)).toBe(1);
   expect(undoLeft(1000, 11_000)).toBe(0);
   expect(undoLeft(1000, 500)).toBe(0);
+});
+
+test('bonus regnes ut på nytt bare i ukene som er berørt', () => {
+  const s = (id: string, d: string, extra = {}) => ({ id, ...done(d, extra) });
+  const all = [s('a', '2027-01-04'), s('b', '2027-01-06'), s('c', '2027-01-08', { bonus: true }), s('d', '2027-01-11', { bonus: true })];
+  expect(bonusChanges(all, [at('2027-01-05')], 2)).toEqual([]);
+  expect(bonusChanges(all.slice(1), [at('2027-01-05')], 2)).toEqual([{ id: 'c', bonus: false }]);
+  expect(bonusChanges([...all, s('x', '2027-01-05')], [at('2027-01-05')], 2)).toEqual([{ id: 'b', bonus: true }]);
+  // Økter som pågår, er utkast, er tøying eller ikke teller, røres aldri.
+  const other = [{ status: 'aktiv' as const }, { status: 'utkast' as const }, { kind: 'tøying' as const }, { uncounted: true }].map((e, i) => ({ ...s(`o${i}`, '2027-01-09'), ...e }));
+  expect(bonusChanges([...all, ...other], [at('2027-01-05')], 2)).toEqual([]);
+});
+
+test('neste plass i A/B-rekken følger den siste økten som teller', () => {
+  const w = [{ id: 'A', order: 0 }, { id: 'B', order: 1 }];
+  const s = (id: string, d: string, workoutId: string | null, extra = {}) => ({ id, workoutId, ...done(d, extra) });
+  const all = [s('1', '2027-01-04', 'A'), s('2', '2027-01-06', 'B'), s('3', '2027-01-11', 'A')];
+  expect(chainIndex(all, w)).toBe(1);
+  expect(chainIndex(all.slice(0, 2), w)).toBe(0);
+  expect(chainIndex([...all, s('4', '2027-01-13', 'B', { uncounted: true }), s('5', '2027-01-14', null)], w)).toBe(1);
+  expect(chainIndex([], w)).toBe(0);
 });

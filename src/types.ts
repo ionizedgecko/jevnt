@@ -32,6 +32,7 @@ export interface RoutineRun {
 /** Innholdet i en økt med bare tøying. */
 export interface StretchPlan { minutes: number; moves: { id: string; rounds: number; sec?: number }[] }
 
+export type Workout = WorkoutTemplate;
 export interface WorkoutTemplate extends Row {
   programId: string; name: string; short: string; order: number; routines: Routine[];
 }
@@ -47,7 +48,9 @@ export interface TemplateExercise extends Row, Targets { workoutId: string; exer
 export type Phase = 'rolig' | 'styrke';
 export interface Session extends Row {
   locationId: string; workoutId: string | null; name: string;
-  startedAt: number; endedAt: number | null; status: 'aktiv' | 'fullført';
+  startedAt: number; endedAt: number | null;
+  /** «utkast» er en økt jeg legger inn i etterkant, og som ikke er lagret ennå. */
+  status: 'aktiv' | 'fullført' | 'utkast';
   phase: Phase; bonus: boolean; short: boolean; light: boolean; blockId: string | null;
   rating: number | null; note: string; currentIndex: number;
   /** Når pausen er ferdig. Lagres, så klokken er riktig også etter at appen har vært lukket. */
@@ -60,7 +63,14 @@ export interface Session extends Row {
   stretch?: StretchPlan;
   /** Lagret uten å telle i ukemål, periode og A/B-rekke. Settene er fortsatt historikk for vektene. */
   uncounted?: boolean;
+  /** Når en avsluttet økt sist ble rettet. */
+  editedAt?: number;
+  /** Lagt inn i etterkant. */
+  late?: boolean;
 }
+
+/** Det jeg så om øvelsen da økten startet: forrige gang, notat og smertemarkering. */
+export interface Prior { last: SetRow[]; lastAt: number | null; note: string; pain: SessionExercise['pain'] }
 
 export interface SessionExercise extends Row {
   sessionId: string; exerciseId: string; order: number; note: string;
@@ -68,6 +78,8 @@ export interface SessionExercise extends Row {
   /** Kopi av målene som gjaldt da. */
   targets: Targets;
   plannedSets: number;
+  /** Finnes bare mens økten pågår. Da endres ikke forslagene hvis jeg retter en eldre økt samtidig. */
+  prior?: Prior;
 }
 
 /** Hvordan settet kjentes: 0–1, 2–3 eller 4 og flere reps igjen. */
@@ -133,7 +145,9 @@ export interface CustomImage extends Row { exerciseId: string; slot: 0 | 1; widt
 }
 
 /** En forkastet økt, som ligger her i noen sekunder så den kan hentes tilbake. */
-export interface Discarded { id: string; at: number; name: string; session: Session; exercises: SessionExercise[]; sets: SetRow[]; steps: RoutineStep[] }
+export interface Discarded { id: string; at: number; name: string; session: Session; exercises: SessionExercise[]; sets: SetRow[]; steps: RoutineStep[];
+  /** Finnes når økten var avsluttet. Sier hva som skal settes tilbake hvis jeg angrer. */
+  deleted?: { bonus: { id: string; bonus: boolean }[]; chain: { id: string; before: number; after: number } | null } }
 
 /** Automatisk kopi som tas før en gjenoppretting. */
 export interface Snapshot extends Row { json: string }

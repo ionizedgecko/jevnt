@@ -3,6 +3,7 @@ import type { Table } from 'dexie';
 import { adjustRest } from '../logic/rest';
 import { goalFor, isBonus, isStrength, nextIndex, phaseFor, undoLeft, workDone } from '../logic/plan';
 import { db, row } from './db';
+import { exerciseHistory } from './history';
 
 export async function activeSession(): Promise<Session | undefined> {
   return db.sessions.where('status').equals('aktiv').first();
@@ -14,7 +15,7 @@ export async function sessionExercises(sessionId: string): Promise<SessionExerci
 
 /** Starter en økt. Finnes det allerede en uferdig økt, brukes den. `workoutId` null gir en tom økt. */
 export async function startSession(locationId: string, workoutId: string | null): Promise<Session> {
-  return db.transaction('rw', [db.sessions, db.sessionExercises, db.settings, db.workoutTemplates, db.templateExercises, db.trainingBlocks, db.locations], async () => {
+  return db.transaction('rw', [db.sessions, db.sessionExercises, db.settings, db.workoutTemplates, db.templateExercises, db.trainingBlocks, db.locations, db.sets, db.exercises], async () => {
     const existing = await activeSession();
     if (existing) return existing;
     const settings = (await db.settings.get('app'))!;
@@ -32,7 +33,7 @@ export async function startSession(locationId: string, workoutId: string | null)
     if (workout) {
       const items = await db.templateExercises.where('workoutId').equals(workout.id).sortBy('order');
       const rest = (await db.locations.get(locationId))?.rest;
-      await db.sessionExercises.bulkAdd(items.map((t, order) => newExercise(session, t.exerciseId, order, { ...t, restSec: rest?.[t.exerciseId] ?? t.restSec })));
+      await db.sessionExercises.bulkAdd(await Promise.all(items.map((t, order) => withPrior(session, newExercise(session, t.exerciseId, order, { ...t, restSec: rest?.[t.exerciseId] ?? t.restSec })))));
     }
     return session;
   });
@@ -40,7 +41,13 @@ export async function startSession(locationId: string, workoutId: string | null)
 
 const DEFAULT_TARGETS: Targets = { sets: 3, min: 6, max: 10, easySets: 2, easyMin: 10, easyMax: 10, restSec: 120 };
 
-function newExercise(session: Session, exerciseId: string, order: number, t: Targets = DEFAULT_TARGETS): SessionExercise {
+/** Forrige gang hentes når øvelsen legges i økten, og endres ikke mens økten pågår. */
+async function withPrior(session: Session, e: SessionExercise): Promise<SessionExercise> {
+  const exercise = await db.exercises.get(e.exerciseId);
+  return exercise ? { ...e, prior: await exerciseHistory(session, exercise) } : e;
+}
+
+export function newExercise(session: Session, exerciseId: string, order: number, t: Targets = DEFAULT_TARGETS): SessionExercise {
   const targets: Targets = {
     sets: t.sets, min: t.min, max: t.max, easySets: t.easySets, easyMin: t.easyMin, easyMax: t.easyMax, restSec: t.restSec,
   };
@@ -113,31 +120,31 @@ export async function undoSet(id: string): Promise<void> {
   await db.sets.delete(id);
 }
 
-const restTables = () => [db.sessionExercises, db.locations, db.workoutTemplates, db.templateExercises];
-async function restFor(locationId: string, exerciseId: string, other: number): Promise<number> {
+const restTables = () => [db.sessionExercises, db.locations, db.workoutTemplates, db.templateExercises, db.sessions, db.sets, db.exercises];
+export async function restFor(locationId: string, exerciseId: string, other: number): Promise<number> {
   return (await db.locations.get(locationId))?.rest?.[exerciseId] ?? await programRest(locationId, exerciseId) ?? other;
 }
 
 export async function addExercise(session: Session, exerciseId: string): Promise<number> {
   return db.transaction('rw', restTables(), async () => {
     const list = await sessionExercises(session.id);
-    await db.sessionExercises.add(newExercise(session, exerciseId, list.length, { ...DEFAULT_TARGETS, restSec: await restFor(session.locationId, exerciseId, DEFAULT_TARGETS.restSec) }));
+    await db.sessionExercises.add(await withPrior(session, newExercise(session, exerciseId, list.length, { ...DEFAULT_TARGETS, restSec: await restFor(session.locationId, exerciseId, DEFAULT_TARGETS.restSec) })));
     return list.length;
   });
 }
 
 /** Bytter øvelse i dag. Er det alt gjort sett, blir de stående, og den nye øvelsen legges rett etter. */
 export async function swapExercise(session: Session, old: SessionExercise, exerciseId: string): Promise<number> {
-  return db.transaction('rw', [...restTables(), db.sets], async () => {
+  return db.transaction('rw', restTables(), async () => {
     const list = await sessionExercises(session.id);
     const at = list.findIndex((e) => e.id === old.id);
     const ex = list[at] ?? old;
     const done = await db.sets.where('sessionExerciseId').equals(ex.id).toArray();
-    const fresh = newExercise(session, exerciseId, at, { ...ex.targets, restSec: await restFor(session.locationId, exerciseId, ex.targets.restSec) });
+    const fresh = await withPrior(session, newExercise(session, exerciseId, at, { ...ex.targets, restSec: await restFor(session.locationId, exerciseId, ex.targets.restSec) }));
     if (done.length === 0) {
       // Smertemarkeringen gjelder den gamle øvelsen, og må bevares selv om den ikke ble gjort.
       if (!ex.pain) {
-        await patchExercise(ex.id, { exerciseId, note: '', targets: fresh.targets });
+        await patchExercise(ex.id, { exerciseId, note: '', targets: fresh.targets, prior: fresh.prior });
         return at;
       }
       await patchExercise(ex.id, { plannedSets: 0 });
@@ -196,10 +203,11 @@ export type SessionProgress = Awaited<ReturnType<typeof sessionProgress>>;
 
 /** Fullfører økten og flytter A/B-rekken. Bonusøkter flytter også rekken. Med `counts` false endres verken rekke, ukemål eller periode. */
 export async function finishSession(id: string, counts = true): Promise<void> {
-  await db.transaction('rw', db.sessions, db.locations, db.workoutTemplates, async () => {
+  await db.transaction('rw', db.sessions, db.locations, db.workoutTemplates, db.sessionExercises, async () => {
     const s = await db.sessions.get(id);
     if (!s || s.status !== 'aktiv') return;
     await patchSession(id, { status: 'fullført', endedAt: Date.now(), restEndsAt: null, ...(counts ? {} : { uncounted: true }) });
+    await db.sessionExercises.where('sessionId').equals(id).modify((e) => { delete e.prior; });
     if (!counts) return;
     const workout = s.workoutId ? await db.workoutTemplates.get(s.workoutId) : undefined;
     const loc = await db.locations.get(s.locationId);
@@ -225,15 +233,19 @@ export async function discardSession(id: string): Promise<void> {
   });
 }
 
-/** Henter tilbake den forkastede økten, nøyaktig slik den var. */
+/** Henter tilbake økten, nøyaktig slik den var. En avsluttet økt kan hentes tilbake også mens en annen pågår. */
 export async function undoDiscard(id: string): Promise<boolean> {
-  return db.transaction('rw', sessionTables(), async () => {
+  return db.transaction('rw', [...sessionTables(), db.locations], async () => {
     const d = await db.discarded.get(id);
-    if (!d || await activeSession()) return false;
+    if (!d || (!d.deleted && await activeSession())) return false;
     await db.sessions.add(d.session);
     await db.sessionExercises.bulkAdd(d.exercises);
     await db.sets.bulkAdd(d.sets);
     await db.routineSteps.bulkAdd(d.steps);
+    for (const b of d.deleted?.bonus ?? []) await patchSession(b.id, { bonus: b.bonus });
+    const chain = d.deleted?.chain;
+    // Har rekken flyttet seg videre i mellomtiden, får den stå.
+    if (chain) await db.locations.where('id').equals(chain.id).modify((l) => { if (l.nextIndex === chain.after) l.nextIndex = chain.before; });
     await db.discarded.delete(id);
     return true;
   });

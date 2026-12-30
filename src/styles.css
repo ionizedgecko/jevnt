@@ -116,7 +116,7 @@ dialog .item { background: none; }
 .switch input:checked { background: var(--accent); border-color: var(--accent); }
 .switch input:checked::after { left: 24px; background: var(--on-accent); }
 
-textarea, input[type="search"] { width: 100%; min-height: 48px; padding: .7rem .9rem; border: 1px solid var(--edge); border-radius: 14px; background: var(--bg); font-size: 1.0625rem; }
+textarea, input[type="search"], .fields input { width: 100%; min-height: 48px; padding: .7rem .9rem; border: 1px solid var(--edge); border-radius: 14px; background: var(--bg); font-size: 1.0625rem; }
 ::placeholder { color: var(--muted); opacity: 1; }
 label.note { display: grid; gap: 6px; font-size: .9375rem; color: var(--soft); }
 
@@ -261,3 +261,8 @@ h1 .tag { vertical-align: middle; margin-left: .5rem; }
 .speed { display: flex; align-items: center; justify-content: center; gap: 1.25rem; }
 .speed p { min-width: 7.5rem; font-size: 1.125rem; }
 .speed b { font-size: 2.125rem; line-height: 1.1; }
+
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: 12px; }
+.edit-exercise { display: grid; gap: .35rem; grid-template-columns: minmax(0, 1fr); padding-top: .5rem; }
+.edit-actions { flex-wrap: wrap; }
+.segments.wrap button { flex: 1 1 auto; }

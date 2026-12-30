@@ -79,9 +79,9 @@ export function rangesFor(points: { at: number }[], start: number | null, now: n
 }
 
 /** Uker på rad der ukemålet er nådd. Uka jeg er i, bryter aldri rekken. */
-export function weekStreak(sessions: Pick<Session, 'startedAt' | 'status' | 'kind'>[], goal: number, now: number): number {
+export function weekStreak(sessions: Pick<Session, 'startedAt' | 'status' | 'kind' | 'uncounted'>[], goal: number, now: number): number {
   const perWeek = new Map<number, number>();
-  for (const s of sessions) if (s.status === 'fullført' && isStrength(s)) { const w = weekStart(s.startedAt); perWeek.set(w, (perWeek.get(w) ?? 0) + 1); }
+  for (const s of sessions) if (s.status === 'fullført' && isStrength(s) && !s.uncounted) { const w = weekStart(s.startedAt); perWeek.set(w, (perWeek.get(w) ?? 0) + 1); }
   let week = weekStart(now);
   let streak = (perWeek.get(week) ?? 0) >= goal ? 1 : 0;
   for (;;) {

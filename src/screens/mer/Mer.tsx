@@ -6,6 +6,7 @@ import { Sheet } from '../../components/Sheet';
 import { Switch } from '../../components/Switch';
 import { ABOUT } from '../../data/about';
 import { SWITCH_CHOICES, SWITCH_SEC } from '../../logic/routine';
+import { download } from '../../components/share';
 import { signal, unlockAudio, type VibrationResult } from '../../components/signal';
 import { exportBackup, markBackedUp, restoreBackup } from '../../db/backup';
 import { db } from '../../db/db';
@@ -18,15 +19,6 @@ import { dateText } from '../../logic/move';
 import { byPlace } from '../../logic/place';
 import { loadsFor } from '../../logic/weights';
 import type { Location, Settings } from '../../types';
-
-function download(text: string, filename: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 const dateTime = (t: number | string) => new Date(t).toLocaleString('nb-NO', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -60,7 +52,7 @@ export function Mer() {
   };
   const backup = () => guard(async () => {
     const b = await exportBackup(withImages);
-    download(b.text, b.filename);
+    download(b.text, b.filename, 'application/json');
     await markBackedUp(b.sessions);
     return `Kopien ${b.filename} er sendt til nedlastinger. Kontroller at den ligger der, og flytt den gjerne til et trygt sted.`;
   });
@@ -79,6 +71,7 @@ export function Mer() {
         {size && <p class="small soft">Anslått størrelse på kopien: {sizeText(size.data + (withImages ? size.images.bytes : 0))}</p>}
         <ul class="list end">
           {size && size.images.count > 0 && <li class="flat"><Switch checked={withImages} onChange={(on) => set({ backupImages: on })}>Ta med egne bilder<span class="sub">{size.images.count} {size.images.count === 1 ? 'bilde' : 'bilder'}, {sizeText(size.images.bytes)}</span></Switch></li>}
+          <li><button class="item" onClick={() => go('eksport')}><span>Eksport<small>Rapport til PDF, og fil til Excel</small></span><Icon name="hoyre" small /></button></li>
           <li><label class="item link"><span>Gjenopprett fra fil</span><Icon name="hoyre" small /><input type="file" accept=".json,application/json" class="hidden-file" onChange={file(async (t) => { setPending(parseBackup(t)); return ''; })} /></label></li>
           {snapshot && <li><button class="item" onClick={() => guard(async () => { setPending(parseBackup(snapshot.json)); return ''; })}><span>Angre siste gjenoppretting<small>Henter dataene fra rett før</small></span><Icon name="hoyre" small /></button></li>}
         </ul>

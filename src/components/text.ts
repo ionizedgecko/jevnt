@@ -1,9 +1,11 @@
 import type { Exercise, ExerciseType, Joint, SetRow } from '../types';
 import { num } from '../logic/format';
+import { kgUnit, recordName } from '../logic/names';
 import type { Proposal } from '../logic/progression';
 import type { Best } from '../logic/records';
 import { type Gear, plateChange, type Setup } from '../logic/weights';
 
+export { kgUnit };
 export const JOINTS: Joint[] = ['kne', 'fot', 'ankel', 'hofte', 'rygg', 'skulder', 'albue', 'håndledd', 'fingre', 'nakke'];
 
 export function goalText(g: { sets: number; min: number; max: number }, type: ExerciseType, perSide?: boolean): string {
@@ -82,16 +84,8 @@ export function proposalText(e: Pick<Exercise, 'type' | 'equipment' | 'perSide'>
   return `${weight}${amount} ${unit}${e.perSide ? ' per side' : ''}${p.tempo ? ', rolig tempo' : ''}`;
 }
 
-/** Enheten for vekt, med hva tallet gjelder. */
-export function kgUnit(e: Pick<Exercise, 'type' | 'equipment'>): string {
-  return e.type === 'assistert' ? 'kg hjelp' : e.equipment === 'to manualer' ? 'kg per manual' : e.equipment === 'bære' ? 'kg per hånd' : 'kg';
-}
-
 /** Navn og tall for en rekord, for eksempel «Flest reps med 60 kg» og «9 reps». */
 export function recordText(e: Pick<Exercise, 'type' | 'equipment'>, r: Pick<Best, 'kind' | 'kg'>, value: number): { label: string; value: string } {
-  const at = r.kg === null ? '' : ` med ${num(r.kg)} ${kgUnit(e)}`;
-  return {
-    label: { vekt: 'Tyngste vekt', styrke: 'Beregnet styrke', hjelp: 'Minst hjelp', reps: `Flest reps${at}`, sekunder: `Lengste tid${at}`, meter: `Lengste avstand${at}` }[r.kind],
-    value: `${num(value)} ${{ vekt: kgUnit(e), styrke: 'kg', hjelp: 'kg', reps: 'reps', sekunder: 'sek', meter: 'm' }[r.kind]}`,
-  };
+  const { label, unit } = recordName(e, r);
+  return { label, value: `${num(value)} ${unit}` };
 }

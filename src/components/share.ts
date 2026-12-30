@@ -13,3 +13,13 @@ export const canShare = (): boolean => typeof navigator.share === 'function';
 export async function shareText(text: string): Promise<'delt' | 'avbrutt' | 'feil'> {
   try { await navigator.share({ text }); return 'delt'; } catch (e) { return e instanceof DOMException && e.name === 'AbortError' ? 'avbrutt' : 'feil'; }
 }
+
+/** Lagrer en fil i nedlastinger på telefonen. */
+export function download(text: string, filename: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

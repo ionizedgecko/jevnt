@@ -316,3 +316,26 @@ main.exercise h1.long { font-size: min(1.3rem, 5.8vw); }
 .cue .text-link { min-height: 0; padding: .9rem .4rem; margin: -.9rem -.4rem; display: inline; }
 .gear { display: grid; gap: .4rem; }
 .guide .gear .chips { justify-content: center; }
+
+/* Rapporten: lesbar på telefonen, og svart på hvitt når den skrives ut */
+.report section { display: grid; gap: .5rem; }
+.report table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.report th, .report td { text-align: left; vertical-align: top; padding: .4rem .5rem .4rem 0; border-bottom: 1px solid var(--line); font-weight: 400; overflow-wrap: anywhere; }
+.report thead th { color: var(--muted); overflow-wrap: normal; }
+.report td { overflow-wrap: break-word; }
+.report .wide-name th:first-child { width: 39%; }
+.report .records th:nth-child(2) { width: 39%; }
+.report td:last-child { padding-right: 0; }
+.report small { display: block; color: var(--muted); }
+.report article { padding: .6rem 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+.report article ul { margin: .3rem 0 0; padding: 0; list-style: none; font-size: .9375rem; display: grid; gap: .2rem; }
+@media print {
+  @page { margin: 15mm; }
+  :root, :root[data-theme] { --bg: #fff; --card: #fff; --text: #000; --soft: #222; --muted: #444; --line: #bbb; color-scheme: light; }
+  html, body, #app { height: auto !important; overflow: visible !important; background: #fff !important; display: block !important; max-width: none !important; }
+  .no-print, nav.tabs { display: none !important; }
+  main.report { display: block; height: auto; overflow: visible; padding: 0; max-width: none; font-size: 11pt; }
+  .report section { display: block; margin-top: 7mm; }
+  .report tr { break-inside: avoid; }
+  .report h2, .report h3 { break-after: avoid; }
+}

@@ -92,7 +92,7 @@ function proposalLine(e: Exercise, p: Proposal, has: (p: Part) => boolean): stri
 }
 const joints = (list: string[]) => (list.length ? ` (${list.join(', ')})` : '');
 
-const CARDIO: Record<CardioType, string> = { rolig: 'rolig', kort: 'kort og rolig etter styrke', intervaller: 'lette intervaller', '4x4': '4 × 4 intervaller', fri: 'fri økt' };
+export const CARDIO: Record<CardioType, string> = { rolig: 'rolig', kort: 'kort og rolig etter styrke', intervaller: 'lette intervaller', '4x4': '4 × 4 intervaller', fri: 'fri økt' };
 const EQUIPMENT: Record<Equipment, string> = { maskin: 'maskiner', kabel: 'kabler', 'en manual': 'manualer', 'to manualer': 'manualer', stang: 'vektstang', assistert: 'maskin for assistert pull-up', kropp: 'kroppsvekt', bære: 'manualer' };
 
 /** Bygger teksten. Er den for lang, kortes de eldste øktene ned først. `notes` sier hva som ble kortet. */

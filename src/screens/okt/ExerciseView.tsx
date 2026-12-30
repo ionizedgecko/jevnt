@@ -13,11 +13,11 @@ import { dayText, goalText, hurtText, kgUnit, lower, setsText, setText } from '.
 import { FEELS, STEADY } from '../../data/extras';
 import { GEAR, gearAnswer } from '../../data/gear';
 import { JOINT_LOAD } from '../../data/joints';
-import { better, careTips, gentler, sameKind, samePart } from '../../logic/joints';
+import { better, careTips, gentler, restful, sameKind, samePart } from '../../logic/joints';
 import { VARIANTS } from '../../data/variants';
 import { db } from '../../db/db';
 import { exerciseHistory } from '../../db/history';
-import { clearPain, completeSet, patchExercise, patchSession, patchSet, setStep, swapExercise, undoSet, undoSkip, type SetValues } from '../../db/sessions';
+import { clearPain, completeSet, patchExercise, patchSession, patchSet, setStep, skipExercise, swapExercise, undoSet, undoSkip, type SetValues } from '../../db/sessions';
 import { alternativesFor, readinessOf, soreJoints } from '../../logic/form';
 import { kg, num } from '../../logic/format';
 import { equipmentAt, hasGear } from '../../logic/place';
@@ -91,14 +91,16 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   });
   // Dagsformen alene foreslår bare et bytte som er omtrent like god trening. Ellers vises et råd.
   const day = sore ? gentle.filter((c) => better(exercise.id, c.id, sore.much)).sort((a, b) => Number(sameKind(exercise.id, b.id)) - Number(sameKind(exercise.id, a.id))) : [];
-  const choices = sore && !hurting && !sore.rest ? day : gentle;
+  // Er leddet hovent, foreslås bare øvelser som ikke belaster det i det hele tatt.
+  const free = sore?.rest ? new Set(restful(gentle.map((c) => c.id), session.form!.joints)) : null;
+  const choices = free ? gentle.filter((c) => free.has(c.id)) : sore && !hurting ? day : gentle;
   /** Jeg hoppet over resten i dag, og har ikke lagt til sett igjen. */
   const skipped = ex.skipped != null && slots === sets.length;
   const showOther = !skipped && work.length === 0 && (!!hurting || !!sore?.rest || day.length > 0);
   const care = sore && !showOther && !skipped && work.length === 0 ? careTips(exercise.id, sore.joints) : [];
   /** Alternativet er hovedforslaget. Jeg kan gjøre øvelsen likevel. */
   const resting = showOther && !anyway && (!!proposal.rest || !!sore?.rest);
-  const otherText = proposal.rest ? proposal.reason : sore?.rest ? `Du har notert ${sore.much.join(' og ')} som hovent eller verre i dag. Velg gjerne noe som ikke belaster det. Er du usikker, spør lege eller fysioterapeut.`
+  const otherText = proposal.rest ? proposal.reason : sore?.rest ? `Du har notert ${sore.joints.join(' og ')} som hovent eller verre i dag. Velg gjerne noe som ikke belaster det. Er du usikker, spør lege eller fysioterapeut.`
     : ex.pain ? `Markert i dag: gjør vondt${inJoint(ex.pain.joint)}.` : marked ? `Markert med «Gjør vondt»${inJoint(marked.joint)}.` : `Vondt i ${sore?.much.join(' og ')} i dag, og øvelsen belaster det mye.`;
   const swapTo = async (id: string) => { await patchSession(session.id, { currentIndex: await swapExercise(session, ex, id) }); };
   const showStuck = !!proposal.stuck && work.length === 0 && !resting && !ex.pain && !skipped;
@@ -205,7 +207,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
 
         {skipped && (
           <section class="panel" aria-label="Hoppet over">
-            <p class="warn">{sets.length ? 'Resten av settene er hoppet over' : 'Øvelsen er hoppet over'}. Gjør vondt{inJoint(ex.pain?.joint)}.</p>
+            <p class="warn">{sets.length ? 'Resten av settene er hoppet over' : 'Øvelsen er hoppet over'}.{ex.pain ? ` Gjør vondt${inJoint(ex.pain.joint)}.` : ''}</p>
             <p class="soft small">Settene du ikke gjorde, teller ikke mot deg i neste forslag.</p>
             <button class="plain" onClick={() => undoSkip(ex)}>Angre, og vis settene igjen</button>
           </section>
@@ -274,7 +276,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
         </div>
         {resting ? (
           <>
-            {choices[0] ? <button class="primary" onClick={() => swapTo(choices[0]!.id)}>Bytt til {choices[0].name}</button> : <button class="primary" onClick={next.onClick}>{next.action}</button>}
+            {choices[0] ? <button class="primary" onClick={() => swapTo(choices[0]!.id)}>Bytt til {choices[0].name}</button> : sore?.rest ? <button class="primary" onClick={async () => { await skipExercise(ex); next.onClick(); }}>Hopp over øvelsen</button> : <button class="primary" onClick={next.onClick}>{next.action}</button>}
             <button class="plain" onClick={() => setAnyway(true)}>Gjør øvelsen likevel</button>
           </>
         ) : active
@@ -306,7 +308,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
       )}
       {panel === 'smerte' && <PainSheet ex={ex} marked={marked} left={!!active} begun={sets.length > 0} onClose={() => setPanel(null)} onSwap={() => setPanel('bytt')} />}
       {panel === 'bytt' && (
-        <ExercisePicker title="Bytt øvelse i dag" current={exercise} first={hurting || sore ? gentle.map((c) => c.id) : undefined} onClose={() => setPanel(null)}
+        <ExercisePicker title="Bytt øvelse i dag" current={exercise} first={hurting || sore ? (free ? choices : gentle).map((c) => c.id) : undefined} onClose={() => setPanel(null)}
           onPick={async (id) => { setPanel(null); await swapTo(id); }} />
       )}
     </>

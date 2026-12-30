@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { EXERCISES } from '../data/exercises';
 import { JOINT_LOAD, LOADS } from '../data/joints';
-import { gentler } from './joints';
+import { gentler, restful } from './joints';
 import type { Form, Joint } from '../types';
 import { equipmentAt } from './place';
 import { alternativesFor, readinessOf, setsToday, soreJoints } from './form';
@@ -20,8 +20,10 @@ test('den dårligste av energi og ledd gjelder, og dagsform kan hoppes over', ()
 test('vondt ledd gjelder bare øvelser som belaster det', () => {
   const f = form({ body: 'middels', joints: ['kne'] });
   expect(soreJoints(f, JOINT_LOAD.beinpress!)).toEqual({ joints: ['kne'], much: ['kne'], rest: false });
-  // «Litt» gir bare et råd, også når leddet er hovent.
-  expect(soreJoints({ ...f, swollen: true }, JOINT_LOAD['kneboy-stol']!)).toEqual({ joints: ['kne'], much: [], rest: false });
+  // «Litt» gir bare et råd, men er leddet hovent, frarådes øvelsen uansett.
+  expect(soreJoints(f, JOINT_LOAD['kneboy-stol']!)).toEqual({ joints: ['kne'], much: [], rest: false });
+  expect(soreJoints({ ...f, swollen: true }, JOINT_LOAD['kneboy-stol']!)).toEqual({ joints: ['kne'], much: [], rest: true });
+  expect(soreJoints({ ...f, swollen: true }, JOINT_LOAD['pushup-vegg']!)).toBeNull();
   expect(soreJoints({ ...f, swollen: true }, JOINT_LOAD.beinpress!)).toEqual({ joints: ['kne'], much: ['kne'], rest: true });
   expect(soreJoints(f, JOINT_LOAD.brystpress!)).toBeNull();
   expect(soreJoints(form({ joints: ['kne'] }), JOINT_LOAD.beinpress!)).toBeNull();
@@ -34,5 +36,13 @@ test('alternativet finnes på stedet, er ikke i økten og belaster ikke det vond
   expect(ids('enarms-roing', { available: equipmentAt('hjemme') })).toEqual([]);
   expect(ids('pushup-knestaende', { available: equipmentAt('hjemme') })).toEqual(['floor-press', 'puteklem']);
   expect(ids('floor-press', { available: equipmentAt('et nytt sted') })).toEqual(['pushup-knestaende']);
+});
+test('hovent ledd: bare øvelser som ikke belaster det, ellers ingen', () => {
+  const free = (id: string, j: Joint) => restful(gentler(byId(id), [j]), [j]);
+  expect(free('beinpress', 'kne')).toEqual(['glute-bridge']);
+  expect(free('kneboy-stol', 'kne')).toContain('glute-bridge-gulv');
+  expect(free('kabelroing', 'skulder')).not.toContain('enarms-roing');
+  expect(free('kabelroing', 'fingre')).toEqual(['skulderbladtrekk'].filter((id) => gentler(byId('kabelroing'), ['fingre']).includes(id)));
+  for (const e of EXERCISES) for (const j of ['kne', 'skulder', 'fingre', 'fot'] as Joint[]) for (const id of free(e.id, j)) expect(JOINT_LOAD[id]![j], `${e.id} ${j} ${id}`).toBeUndefined();
 });
 test('hver øvelse har ledd', () => expect(Object.keys(LOADS).sort()).toEqual(EXERCISES.map((e) => e.id).sort()));

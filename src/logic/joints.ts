@@ -29,6 +29,8 @@ export function careTips(id: string, joints: Joint[]): { joint: Joint; grade: 'l
   return jointsHit(id, joints).map((joint) => ({ joint, grade: JOINT_LOAD[id]![joint]!, tip: said.find((m) => NAMES[joint].test(m[1]!))?.[2] ?? (ex(id).equipment === 'kropp' ? BODY_TIPS[joint] : undefined) ?? JOINT_TIPS[joint] }));
 }
 
+/** De av `ids` som ikke belaster noen av leddene. Bare de foreslås når et ledd er hovent. */
+export const restful = (ids: string[], joints: Joint[]): string[] => ids.filter((id) => !loadOn(id, joints));
 /** Leddene øvelsen belaster mye. Bare de kan gi et bytte. */
 export const muchOn = (id: string, joints: Joint[]): Joint[] => joints.filter((j) => JOINT_LOAD[id]?.[j] === 'mye');
 

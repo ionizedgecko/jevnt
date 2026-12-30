@@ -12,11 +12,11 @@ export const setsToday = (sets: number, r: Readiness | null): number => (r === '
 
 /**
  * Leddene som er vonde i dag og som øvelsen belaster. `much` er de som belastes mye. Bare de kan gi et bytte.
- * Er et slikt ledd hovent eller tydelig verre, foreslås ikke øvelsen i dag.
+ * Er leddet hovent eller tydelig verre, frarådes øvelsen i dag, enten leddet belastes litt eller mye.
  */
 export function soreJoints(form: Form | null | undefined, load: Partial<Record<Joint, 'litt' | 'mye'>>): { joints: Joint[]; much: Joint[]; rest: boolean } | null {
   const joints = form && form.body !== 'god' ? form.joints.filter((j) => load[j]) : [], much = joints.filter((j) => load[j] === 'mye');
-  return joints.length ? { joints, much, rest: !!form!.swollen && much.length > 0 } : null;
+  return joints.length ? { joints, much, rest: !!form!.swollen } : null;
 }
 
 /** De av `ids` som finnes på stedet, ikke alt er i økten og ikke gjør vondt. Rekkefølgen beholdes. */

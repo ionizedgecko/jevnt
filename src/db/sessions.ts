@@ -280,6 +280,8 @@ export async function skipRest(ex: SessionExercise, joint: Joint | null): Promis
     await patchExercise(ex.id, { skipped: ex.skipped ?? ex.plannedSets, plannedSets: Math.max(0, ...done.map((s) => s.order + 1)) });
   });
 }
+/** Hopper over en øvelse jeg ikke har begynt på, uten å merke den med «Gjør vondt». Gjelder bare denne økten. */
+export const skipExercise = (ex: SessionExercise) => patchExercise(ex.id, { skipped: ex.skipped ?? ex.plannedSets, plannedSets: 0 });
 /** Henter tilbake settene jeg hoppet over. */
 const unskip = (ex: SessionExercise): Partial<SessionExercise> => (ex.skipped == null ? {} : { skipped: null, plannedSets: Math.max(ex.skipped, ex.plannedSets) });
 export async function undoSkip(ex: SessionExercise): Promise<void> {

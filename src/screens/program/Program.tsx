@@ -3,6 +3,7 @@ import { useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { STEPS } from '../../components/Keypad';
 import { PlaceButton, PlaceList } from '../../components/PlaceSheet';
+import { ImageSheet, OwnImages } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { goalText, muscleText } from '../../components/text';
 import { db } from '../../db/db';
@@ -17,6 +18,7 @@ export function Program() {
   const [tab, setTab] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
   const [places, setPlaces] = useState(false);
+  const [images, setImages] = useState<{ id: string; name: string } | null>(null);
   const v = useLive(async () => {
     const settings = (await db.settings.get('app'))!;
     const locations = await db.locations.orderBy('id').reverse().toArray();
@@ -32,6 +34,7 @@ export function Program() {
   const w = v.workouts[tab] ?? v.workouts[0]!;
   const row = open === null ? undefined : w.rows[open];
   const scale = row && scaleFor(loc, row.exercise);
+  const showImages = () => { if (row) { setImages(row.exercise); setOpen(null); } };
   return (
     <>
       <main>
@@ -56,13 +59,16 @@ export function Program() {
           <PlaceList places={v.locations} current={loc.id} onPick={(id) => { setPlace(id); setTab(0); setPlaces(false); }} />
         </Sheet>
       )}
+      {images && <ImageSheet id={images.id} name={images.name} onClose={() => setImages(null)} />}
       {row && scale && (
         <Sheet title={row.exercise.name} onClose={() => setOpen(null)}>
+          <OwnImages id={row.exercise.id} name={row.exercise.name} onOpen={showImages} />
           <p class="soft small">{row.exercise.cue}</p>
           <ul class="list">
             <li class="row between"><span>Mål</span><span class="soft">{goalText(row.goal, row.exercise.type, row.exercise.perSide)}</span></li>
             <li class="row between"><span>Hvile</span><span class="soft">{row.template.restSec} sekunder</span></li>
             {row.exercise.type !== 'kroppsvekt' && <li class="row between"><span>Vektsteg</span><span class="soft">{'step' in scale ? `${num(scale.step)} kg` : 'Regnes ut fra skivene dine'}</span></li>}
+            <li><button class="item" onClick={showImages}><span>Egne bilder</span><Icon name="hoyre" small /></button></li>
           </ul>
           {row.exercise.type !== 'kroppsvekt' && 'step' in scale && (
             <>

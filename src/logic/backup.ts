@@ -44,9 +44,14 @@ export function parseBackup(text: string): Backup {
   for (const s of [...t.sets!, ...t.sessionExercises!] as unknown as { sessionId: string; exerciseId: string }[]) {
     if (!sessions.has(s.sessionId) || !exercises.has(s.exerciseId)) throw new Error('Sikkerhetskopien henger ikke sammen: et sett mangler økten eller øvelsen sin.');
   }
+  if (t.customImages !== undefined) {
+    const ok = (r: unknown) => obj(r) && typeof r.id === 'string' && typeof r.exerciseId === 'string' && (r.slot === 0 || r.slot === 1)
+      && typeof r.data === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(r.data);
+    if (!Array.isArray(t.customImages) || !t.customImages.every(ok) || new Set(t.customImages.map((r) => r.id)).size !== t.customImages.length) throw new Error('Sikkerhetskopien har et ugyldig bilde.');
+  }
   return data as unknown as Backup;
 }
 
-export function describeBackup(b: Backup): { sessions: number; sets: number; exportedAt: string } {
-  return { sessions: b.tables.sessions!.length, sets: b.tables.sets!.length, exportedAt: b.exportedAt };
+export function describeBackup(b: Backup): { sessions: number; sets: number; images: number | null; exportedAt: string } {
+  return { sessions: b.tables.sessions!.length, sets: b.tables.sets!.length, images: b.tables.customImages?.length ?? null, exportedAt: b.exportedAt };
 }

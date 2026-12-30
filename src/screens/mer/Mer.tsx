@@ -7,8 +7,10 @@ import { SWITCH_CHOICES, SWITCH_SEC } from '../../logic/routine';
 import { signal, unlockAudio, type VibrationResult } from '../../components/signal';
 import { exportBackup, markBackedUp, restoreBackup } from '../../db/backup';
 import { db } from '../../db/db';
+import { imageSummary } from '../../db/images';
 import { importStartFile } from '../../db/seed';
 import { describeBackup, parseBackup, type Backup } from '../../logic/backup';
+import { estimateBackup, sizeText } from '../../logic/image';
 import { num } from '../../logic/format';
 import { loadsFor } from '../../logic/weights';
 import type { Settings } from '../../types';
@@ -29,12 +31,17 @@ export function Mer() {
     settings: (await db.settings.get('app'))!, home: await db.locations.get('hjemme'), snapshot: await db.snapshots.orderBy('createdAt').last(),
     active: await db.sessions.where('status').equals('aktiv').count(),
   }), []);
+  const size = useLive(async () => {
+    const [sessions, exercises, sets, steps] = await Promise.all([db.sessions.count(), db.sessionExercises.count(), db.sets.count(), db.routineSteps.count()]);
+    return { data: estimateBackup({ sessions, exercises, sets, steps }), images: await imageSummary() };
+  }, []);
   const persisted = useLive(async () => (await navigator.storage?.persisted?.()) ?? false, []);
   const [message, setMessage] = useState('');
   const [test, setTest] = useState<VibrationResult | null>(null);
   const [pending, setPending] = useState<Backup | null>(null);
   if (!v) return <main />;
   const { settings, home, snapshot } = v;
+  const withImages = settings.backupImages ?? true;
   const set = (patch: Partial<Settings>) => db.settings.update('app', { ...patch, updatedAt: Date.now() });
   const guard = async (f: () => Promise<string>) => {
     try { setMessage(await f()); } catch (e) { setMessage(`${e instanceof Error ? e.message : 'Noe gikk galt.'} Ingenting er endret.`); }
@@ -46,7 +53,7 @@ export function Mer() {
     if (f) void guard(async () => use(await f.text()));
   };
   const backup = () => guard(async () => {
-    const b = await exportBackup();
+    const b = await exportBackup(withImages);
     download(b.text, b.filename);
     await markBackedUp(b.sessions);
     return `Kopien ${b.filename} er sendt til nedlastinger. Kontroller at den ligger der, og flytt den gjerne til et trygt sted.`;
@@ -63,7 +70,9 @@ export function Mer() {
         <h2>Sikkerhetskopi</h2>
         <button class="primary" onClick={backup}>Lagre sikkerhetskopi</button>
         <p class="small muted">{settings.lastBackupAt ? `Sist lagret ${dateTime(settings.lastBackupAt)}.` : 'Du har ikke tatt noen kopi ennå.'} Treningsdataene finnes bare på denne telefonen.{persisted ? '' : ' Nettleseren har ikke lovet varig lagring, så ta kopi jevnlig.'}</p>
+        {size && <p class="small soft">Anslått størrelse på kopien: {sizeText(size.data + (withImages ? size.images.bytes : 0))}</p>}
         <ul class="list end">
+          {size && size.images.count > 0 && <li class="flat"><Switch checked={withImages} onChange={(on) => set({ backupImages: on })}>Ta med egne bilder<span class="sub">{size.images.count} {size.images.count === 1 ? 'bilde' : 'bilder'}, {sizeText(size.images.bytes)}</span></Switch></li>}
           <li><label class="item link"><span>Gjenopprett fra fil</span><Icon name="hoyre" small /><input type="file" accept=".json,application/json" class="hidden-file" onChange={file(async (t) => { setPending(parseBackup(t)); return ''; })} /></label></li>
           {snapshot && <li><button class="item" onClick={() => guard(async () => { setPending(parseBackup(snapshot.json)); return ''; })}><span>Angre siste gjenoppretting<small>Henter dataene fra rett før</small></span><Icon name="hoyre" small /></button></li>}
         </ul>
@@ -127,7 +136,8 @@ export function Mer() {
       )}
       {pending && info && (
         <Sheet title="Erstatte alle data?" onClose={() => setPending(null)}>
-          <p>Kopien er fra {dateTime(info.exportedAt)} og har {info.sessions} økter og {info.sets} sett.</p>
+          <p>Kopien er fra {dateTime(info.exportedAt)} og har {info.sessions} økter og {info.sets} sett{info.images ? ` og ${info.images} ${info.images === 1 ? 'eget bilde' : 'egne bilder'}` : ''}.</p>
+          {info.images === null && !!size?.images.count && <p>Kopien er uten bilder. De egne bildene på telefonen blir stående.</p>}
           <p>Alt som ligger i appen nå, blir erstattet.{v.active ? ' Det gjelder også den uferdige økten.' : ''} Dagens data lagres først i appen, så du kan hente dem tilbake.</p>
           <button class="primary" onClick={() => { const b = pending; setPending(null); void guard(async () => { await restoreBackup(b); return 'Kopien er hentet tilbake.'; }); }}>Erstatt med kopien</button>
           <button class="plain wide" onClick={() => setPending(null)}>Avbryt</button>

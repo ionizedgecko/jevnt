@@ -8,10 +8,11 @@ import { ensureSeed } from './seed';
 /** Automatiske kopier og forkastede økter er midlertidige, og blir ikke med i kopien. */
 const dataTables = () => db.tables.filter((t) => t.name !== 'snapshots' && t.name !== 'discarded');
 
-export async function exportBackup(): Promise<{ text: string; filename: string; sessions: number }> {
+/** Uten bilder utelates hele tabellen. Da vet gjenopprettingen at bildene på telefonen skal bli stående. */
+export async function exportBackup(images = true): Promise<{ text: string; filename: string; sessions: number }> {
   const tables: Tables = {};
   await db.transaction('r', dataTables(), async () => {
-    for (const t of dataTables()) tables[t.name] = await t.toArray();
+    for (const t of dataTables()) if (images || t.name !== 'customImages') tables[t.name] = await t.toArray();
   });
   const sessions = tables.sessions!.filter((s) => { const x = s as unknown as Session; return x.status === 'fullført' && isStrength(x); }).length;
   return { text: JSON.stringify(makeBackup(tables, new Date())), filename: `jevnt-kopi-${dateKey(Date.now())}.json`, sessions };
@@ -32,6 +33,8 @@ export async function restoreBackup(backup: Backup): Promise<void> {
     await db.snapshots.clear();
     await db.snapshots.add({ ...row(), json: before.text });
     for (const t of dataTables()) {
+      // Kopier uten bilder, også alle fra før bildene fantes, lar bildene på telefonen være i fred.
+      if (t.name === 'customImages' && !checked.tables.customImages) continue;
       await t.clear();
       await t.bulkAdd(checked.tables[t.name] ?? []);
     }

@@ -115,7 +115,15 @@ export interface Settings extends Row {
   sound: boolean; vibration: boolean;
   /** Sekunder mellom stegene i oppvarming og tøying. Mangler den, brukes standarden. */
   switchSec?: number; theme: 'mørk' | 'lys';
+  /** Om egne bilder skal være med i sikkerhetskopien. Mangler den, er de med. */
+  backupImages?: boolean;
   sessionsAtBackup: number; lastBackupAt: number | null; seedVersion: number;
+}
+
+/** Mitt eget bilde av en øvelse. Ligger bare på telefonen. Høyst to per øvelse. */
+export interface CustomImage extends Row { exerciseId: string; slot: 0 | 1; width: number; height: number;
+  /** JPEG som data-adresse. Laget på nytt fra pikslene, så sted, tid og kamera fra originalen er ikke med. */
+  data: string;
 }
 
 /** En forkastet økt, som ligger her i noen sekunder så den kan hentes tilbake. */

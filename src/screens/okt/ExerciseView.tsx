@@ -4,6 +4,7 @@ import { ExercisePicker } from '../../components/ExercisePicker';
 import { useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { Keypad } from '../../components/Keypad';
+import { ImageSheet, OwnImages } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { unlockAudio } from '../../components/signal';
 import { dayText, goalText, kgUnit, setText } from '../../components/text';
@@ -35,7 +36,7 @@ interface Props { session: Session; ex: SessionExercise; exercise: Exercise; loc
 export function ExerciseView({ session, ex, exercise, loc, sets, header, mini, next, swipe }: Props) {
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [editing, setEditing] = useState<{ slot: number; field: Field } | null>(null);
-  const [panel, setPanel] = useState<'smerte' | 'bytt' | 'notat' | null>(null);
+  const [panel, setPanel] = useState<'smerte' | 'bytt' | 'notat' | 'bilder' | null>(null);
   const [opened, setOpened] = useState<number | null>(null);
   const history = useLive(() => exerciseHistory(session.id, session.locationId, exercise), [session.id, exercise.id]);
   if (!history) return <main>{header}</main>;
@@ -112,6 +113,7 @@ export function ExerciseView({ session, ex, exercise, loc, sets, header, mini, n
           <h1>{exercise.name}</h1>
           <p class="soft body">Mål: {goalText({ ...goal, sets: ex.plannedSets || goal.sets }, exercise.type, exercise.perSide)}, skal kjennes {session.phase === 'rolig' ? 'lett' : 'passe'}</p>
         </div>
+        <OwnImages id={exercise.id} name={exercise.name} onOpen={() => setPanel('bilder')} />
         <div class="facts small muted">
           {ex.pain && <p class="warn">Markert: gjør vondt{ex.pain.joint ? ` (${ex.pain.joint})` : ''}. Ikke øk vekten.</p>}
           {!ex.pain && history.pain && <p class="warn">Forrige gang gjorde denne vondt{history.pain.joint ? ` (${history.pain.joint})` : ''}. Vurder et alternativ.</p>}
@@ -151,6 +153,7 @@ export function ExerciseView({ session, ex, exercise, loc, sets, header, mini, n
           <div class="row">
             <button class="plain small" onClick={() => patchExercise(ex.id, { plannedSets: slots + 1 })}>+ Sett</button>
             <button class="plain small" disabled={!lastRow || !!lastRow.done} onClick={() => patchExercise(ex.id, { plannedSets: slots - 1 })}>− Sett</button>
+            <button class="plain small push" onClick={() => setPanel('bilder')}>Egne bilder</button>
           </div>
         </section>
       </main>
@@ -172,6 +175,7 @@ export function ExerciseView({ session, ex, exercise, loc, sets, header, mini, n
           amount={{ field: amountField, name: FIELD[amountField].name, unit: amountUnit }}
           onEdit={(field) => setEditing({ slot: openedRow.slot, field })} onUndo={() => undo(openedRow.done!)} onClose={() => setOpened(null)} />
       )}
+      {panel === 'bilder' && <ImageSheet id={exercise.id} name={exercise.name} onClose={() => setPanel(null)} />}
       {panel === 'notat' && (
         <Sheet title="Notat til neste gang" onClose={() => setPanel(null)}>
           <textarea rows={4} aria-label="Notat" defaultValue={ex.note} onInput={(e) => patchExercise(ex.id, { note: e.currentTarget.value })} />

@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import { feelFromReps } from '../logic/feel';
 import type {
-  Discarded, Exercise, Location, Program, Row, RoutineStep, Session, SessionExercise, SetRow, Settings, Snapshot,
+  CustomImage, Discarded, Exercise, Location, Program, Row, RoutineStep, Session, SessionExercise, SetRow, Settings, Snapshot,
   TemplateExercise, TrainingBlock, WorkoutTemplate,
 } from '../types';
 
@@ -23,6 +23,7 @@ class TrainingDb extends Dexie {
   trainingBlocks!: Table<TrainingBlock, string>;
   snapshots!: Table<Snapshot, string>;
   discarded!: Table<Discarded, string>;
+  customImages!: Table<CustomImage, string>;
 
   constructor() {
     super('jevnt');
@@ -46,6 +47,8 @@ class TrainingDb extends Dexie {
     }));
     // Versjon 3: en ny, tom tabell. Ingen gamle rader endres.
     this.version(3).stores({ discarded: 'id' });
+    // Versjon 4: egne bilder. Også bare en ny, tom tabell.
+    this.version(4).stores({ customImages: 'id, exerciseId' });
   }
 }
 

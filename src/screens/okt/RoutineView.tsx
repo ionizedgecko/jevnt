@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { ImageSheet, OwnImages } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { signal, unlockAudio } from '../../components/signal';
 import { MOVES } from '../../data/moves';
@@ -20,7 +21,7 @@ const detail = (s: Step) => [s.side && `${s.side} side`, s.rounds > 1 && `runde 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export function RoutineView({ session, view, done, ended, settings, changes, header, mini, next, onSkipAll }: Props) {
-  const [panel, setPanel] = useState<'tilpass' | 'bytt' | 'standard' | null>(null);
+  const [panel, setPanel] = useState<'tilpass' | 'bytt' | 'standard' | 'bilder' | null>(null);
   const [undo, setUndo] = useState<(Undo & { text: string }) | null>(null);
   const switchSec = settings.switchSec ?? SWITCH_SEC;
   const [, redraw] = useState(0);
@@ -121,6 +122,7 @@ export function RoutineView({ session, view, done, ended, settings, changes, hea
               </>
             )}
           </div>
+          <OwnImages id={move.id} name={move.name} onOpen={() => setPanel('bilder')} />
           <p class="soft body">{text}</p>
           {move.kind === 'tøy' && <p class="small muted">Det skal stramme, men ikke gjøre vondt. Hopp over et ledd som er hovent, varmt eller verre enn vanlig.</p>}
         </div>
@@ -148,6 +150,7 @@ export function RoutineView({ session, view, done, ended, settings, changes, hea
             <li><button class="item" disabled={single} onClick={() => change(move.id, null, `${move.name} er fjernet`)}>
               <span>Fjern for godt<small>{single ? 'Den eneste øvelsen her. Du kan hoppe over i stedet.' : 'Den kommer ikke tilbake i senere økter'}</small></span></button></li>
             {!running && <li><button class="item" onClick={async () => { setPanel(null); await leave('hoppet over'); }}><span>Hopp over bare nå</span></button></li>}
+            <li><button class="item" onClick={() => setPanel('bilder')}><span>Egne bilder<small>Ta eller velg ett eller to</small></span></button></li>
           </ul>
           {view.part === 'toying' && !session.stretch && (
             <>
@@ -171,6 +174,7 @@ export function RoutineView({ session, view, done, ended, settings, changes, hea
           <p class="small muted">Endringer gjelder alle øktene på dette stedet.</p>
         </Sheet>
       )}
+      {panel === 'bilder' && <ImageSheet id={move.id} name={move.name} onClose={() => setPanel(null)} />}
       {panel === 'standard' && changes && (
         <Sheet title="Tilbake til standardlisten?" onClose={() => setPanel(null)}>
           <p class="soft">{[...changes.swapped.flatMap((s) => (s.from ? [s.from] : [])), ...changes.removed].join(', ')} kommer tilbake.{changes.swapped.length > 0 ? ` ${changes.swapped.map((s) => s.to).join(', ')} tas ut av listen.` : ''} Det gjelder alle øktene på dette stedet.</p>

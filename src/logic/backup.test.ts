@@ -27,3 +27,13 @@ test('skadede eller fremmede filer avvises', () => {
   expect(() => parseBackup(text({ ...tables(), programs: [{ id: 'p' }] }))).toThrow('ugyldig rad');
   expect(() => parseBackup(text({ ...tables(), settings: [] }))).toThrow('innstillinger');
 });
+
+test('egne bilder kontrolleres, og eldre kopier uten bilder godtas', () => {
+  const image = { id: 'e:0', exerciseId: 'e', slot: 0, width: 1, height: 1, data: 'data:image/jpeg;base64,/9j/4AAQ==' };
+  const withImages = (rows: object[]) => text({ ...tables(), customImages: rows } as unknown as Tables);
+  expect(describeBackup(parseBackup(withImages([image]))).images).toBe(1);
+  expect(describeBackup(parseBackup(text(tables()))).images).toBeNull();
+  expect(() => parseBackup(withImages([{ ...image, data: 'https://eksempel.no/x.jpg' }]))).toThrow('ugyldig bilde');
+  expect(() => parseBackup(withImages([{ ...image, slot: 2 }]))).toThrow('ugyldig bilde');
+  expect(() => parseBackup(withImages([image, image]))).toThrow('ugyldig bilde');
+});

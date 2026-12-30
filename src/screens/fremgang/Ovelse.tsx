@@ -2,10 +2,11 @@ import { useState } from 'preact/hooks';
 import { BarChart, LineChart } from '../../components/Charts';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
-import { kgUnit, setText } from '../../components/text';
+import { kgUnit, recordText, setText } from '../../components/text';
 import { db } from '../../db/db';
 import { num } from '../../logic/format';
 import { inRange, type Metric, metricsFor, periodStart, type Point, pointsFor, type Range, rangesFor, valueOf } from '../../logic/progress';
+import { bestsOf } from '../../logic/records';
 import type { Exercise } from '../../types';
 import { RangeChips } from './RangeChips';
 
@@ -92,6 +93,16 @@ export function Ovelse({ id }: { id: string }) {
                 points={points.map((x) => ({ id: x.sessionId, label: '', value: x.volume, text: `${day(x.at, true)}: ${Math.round(x.volume)} kg` }))} />
             </section>
           )}
+          <section class="stack records">
+            <h2>{v.all.length > 1 ? 'Rekorder' : 'Utgangspunkt'}</h2>
+            <ul class="list">
+              {bestsOf(exercise, v.all).map((r) => {
+                const t = recordText(exercise, r, r.value);
+                return <li key={r.kind} class="row between"><span>{t.label}<br /><span class="muted small">{day(r.at, true)}</span></span><b class="nowrap">{t.value}</b></li>;
+              })}
+            </ul>
+            <p class="muted small">{v.all.length > 1 ? 'Beste tall fra alle øktene.' : 'Første gang er et utgangspunkt. Slår du tallene senere, blir det rekorder.'} Oppvarming og dropsett er ikke med.</p>
+          </section>
           <p class="notice"><strong>Neste gang{places ? ` på ${v.places.get(latest.locationId)?.toLowerCase()}` : ''}:</strong> <span class="soft">{nextKg !== null ? `${num(nextKg)} ${kgUnit(exercise)}, ` : ''}samme som sist. Du kan endre det i økten.</span></p>
           <details>
             <summary>Vis tallene som tabell</summary>

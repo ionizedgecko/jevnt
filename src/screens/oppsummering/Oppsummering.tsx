@@ -1,10 +1,13 @@
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
-import { dayText, setText } from '../../components/text';
+import { dayText, recordText, setText } from '../../components/text';
 import { db } from '../../db/db';
 import { patchSession, sessionExercises } from '../../db/sessions';
 import { isStrength } from '../../logic/plan';
 import { feelOf } from '../../logic/feel';
+import { num } from '../../logic/format';
+import { pointsFor } from '../../logic/progress';
+import { recordsIn } from '../../logic/records';
 import { liftedKg, minutesBetween } from '../../logic/summary';
 import type { Exercise } from '../../types';
 
@@ -18,7 +21,14 @@ async function load(id: string) {
   ]);
   const exercises = (await db.exercises.bulkGet(exs.map((e) => e.exerciseId))) as Exercise[];
   const workouts = loc ? await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order') : [];
-  return { s, exs, exercises, sets, steps, loc, next: workouts[loc?.nextIndex ?? 0] };
+  // Rekordene regnes ut på nytt hver gang, så de alltid stemmer med settene som finnes.
+  const unique = [...new Map(exercises.map((e) => [e.id, e])).values()];
+  const [history, all] = await Promise.all([
+    Promise.all(unique.map((e) => db.sets.where('[exerciseId+completedAt]').between([e.id, 0], [e.id, Infinity]).toArray())), unique.length ? db.sessions.toArray() : [],
+  ]);
+  const byId = new Map(all.map((x) => [x.id, x]));
+  const results = unique.map((exercise, i) => ({ exercise, ...recordsIn(exercise, pointsFor(exercise, history[i]!, byId), id) }));
+  return { results, s, exs, exercises, sets, steps, loc, next: workouts[loc?.nextIndex ?? 0] };
 }
 
 /** Vises rett etter økten, og når en økt åpnes fra historikken. */
@@ -27,6 +37,8 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
   if (v === undefined) return null;
   if (v === null) return <main><h1>Fant ikke økten</h1><button onClick={() => go('fremgang')}>Til Fremgang</button></main>;
   const { s, exs, exercises, sets, steps } = v;
+  const records = v.results.filter((r) => r.records.length);
+  const firsts = v.results.filter((r) => r.first).map((r) => r.exercise.name);
   const total = sets.reduce((sum, x) => sum + liftedKg(x, exercises[exs.findIndex((e) => e.id === x.sessionExerciseId)]!), 0);
   const strength = isStrength(s);
   const moves = [...new Map(steps.filter((x) => x.key && x.status === 'fullført').map((x) => [x.name, x])).values()];
@@ -37,7 +49,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
     const whole = mine.find((x) => !x.key);
     return mine.length ? [`${PART[p]}: ${whole?.status === 'fullført' ? 'fullført' : mine.some((x) => x.key && x.status === 'fullført') ? 'delvis gjort' : whole?.status ?? 'hoppet over'}`] : [];
   });
-  const work = sets.filter((x) => x.type !== 'oppvarming').length;
+  const work = sets.filter((x) => x.type === 'arbeid').length;
   return (
     <>
       <main>
@@ -55,6 +67,25 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
             </>
           ) : <div><b>{moves.length}</b><span class="muted small">øvelser</span></div>}
         </section>
+        {(records.length > 0 || firsts.length > 0) && (
+          <section class="stack records">
+            <h2>{records.length ? 'Rekorder' : 'Utgangspunkt'}</h2>
+            {records.length > 0 && (
+              <ul class="list">
+                {records.map(({ exercise, records: mine }) => (
+                  <li key={exercise.id}>
+                    <strong>{exercise.name}</strong>
+                    {mine.map((r) => {
+                      const t = recordText(exercise, r, r.value);
+                      return <div key={r.kind} class="row between"><span class="soft small">{t.label}</span><span class="right"><b class="nowrap">{t.value}</b> <span class="muted small nowrap">før {num(r.previous)}</span></span></div>;
+                    })}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {firsts.length > 0 && <p class="small muted">{records.length ? 'Utgangspunkt' : 'Første gang'}: {firsts.join(', ')}. Neste gang ser du om du har slått dagens tall.</p>}
+          </section>
+        )}
         <ul class="list end">
           {!strength && moves.map((m) => <li key={m.id} class="row between"><span>{m.name}</span><span class="muted nowrap">{m.sec ? `${count(m.name)} × ${m.sec} sek` : `${m.reps} reps`}</span></li>)}
           {exs.map((e, i) => {

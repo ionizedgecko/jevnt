@@ -92,7 +92,7 @@ export function Fremgang() {
               {v.recent.slice(0, limit).map((s) => (
                 <li key={s.id}>
                   <button class="item" onClick={() => go(`historikk/${s.id}`)}>
-                    <span>{s.name}{s.bonus ? ' (bonus)' : ''}<small>{v.places.get(s.locationId)}</small></span>
+                    <span>{s.name}{s.uncounted ? ' (teller ikke)' : s.bonus ? ' (bonus)' : ''}<small>{v.places.get(s.locationId)}</small></span>
                     <span class="muted small right">{dayText(s.startedAt)}<br />{s.endedAt ? `${minutesBetween(s.startedAt, s.endedAt)} min` : ''}</span><Icon name="hoyre" small />
                   </button>
                 </li>

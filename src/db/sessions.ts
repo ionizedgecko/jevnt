@@ -1,5 +1,6 @@
 import type { Joint, Phase, RoutinePart, Session, SessionExercise, SetRow, SetType, Targets } from '../types';
-import { goalFor, isBonus, isStrength, nextIndex, phaseFor } from '../logic/plan';
+import type { Table } from 'dexie';
+import { goalFor, isBonus, isStrength, nextIndex, phaseFor, undoLeft, workDone } from '../logic/plan';
 import { db, row } from './db';
 
 export async function activeSession(): Promise<Session | undefined> {
@@ -148,12 +149,23 @@ export async function markRoutine(sessionId: string, part: RoutinePart, name: st
   else await db.routineSteps.put({ ...row(id), sessionId, part, name, status });
 }
 
-/** Fullfører økten og flytter A/B-rekken. Bonusøkter flytter også rekken. */
-export async function finishSession(id: string): Promise<void> {
+/** Tall for en økt som pågår: det som er gjort, og det som er planlagt. */
+export async function sessionProgress(session: Session) {
+  const [exs, sets, steps] = await Promise.all([
+    sessionExercises(session.id), db.sets.where('sessionId').equals(session.id).toArray(), db.routineSteps.where('sessionId').equals(session.id).toArray(),
+  ]);
+  const moves = new Set(steps.filter((s) => s.key && s.status === 'fullført').map((s) => s.name)).size;
+  return { session, strength: isStrength(session), ...workDone(exs, sets), sets: sets.length, moves, anything: sets.length > 0 || moves > 0 };
+}
+export type SessionProgress = Awaited<ReturnType<typeof sessionProgress>>;
+
+/** Fullfører økten og flytter A/B-rekken. Bonusøkter flytter også rekken. Med `counts` false endres verken rekke, ukemål eller periode. */
+export async function finishSession(id: string, counts = true): Promise<void> {
   await db.transaction('rw', db.sessions, db.locations, db.workoutTemplates, async () => {
     const s = await db.sessions.get(id);
     if (!s || s.status !== 'aktiv') return;
-    await patchSession(id, { status: 'fullført', endedAt: Date.now(), restEndsAt: null });
+    await patchSession(id, { status: 'fullført', endedAt: Date.now(), restEndsAt: null, ...(counts ? {} : { uncounted: true }) });
+    if (!counts) return;
     const workout = s.workoutId ? await db.workoutTemplates.get(s.workoutId) : undefined;
     const loc = await db.locations.get(s.locationId);
     if (!workout || !loc) return;
@@ -162,15 +174,37 @@ export async function finishSession(id: string): Promise<void> {
   });
 }
 
-/** Forkaster en økt uten fullførte sett. Har økten sett, skjer ingenting. */
-export async function discardEmptySession(id: string): Promise<boolean> {
-  return db.transaction('rw', db.sessions, db.sessionExercises, db.sets, db.routineSteps, async () => {
-    if (await db.sets.where('sessionId').equals(id).count()) return false;
-    const s = await db.sessions.get(id);
-    if (s && !isStrength(s) && await db.routineSteps.where('sessionId').equals(id).filter((x) => !!x.key && x.status === 'fullført').count()) return false;
-    await db.sessionExercises.where('sessionId').equals(id).delete();
-    await db.routineSteps.where('sessionId').equals(id).delete();
+const sessionTables = () => [db.sessions, db.sessionExercises, db.sets, db.routineSteps, db.discarded];
+
+/** Forkaster økten som pågår. Alt flyttes til `discarded` i samme transaksjon, så det kan angres. */
+export async function discardSession(id: string): Promise<void> {
+  await db.transaction('rw', sessionTables(), async () => {
+    const session = await db.sessions.get(id);
+    if (!session || session.status !== 'aktiv') return;
+    const mine = <T extends { sessionId: string }>(t: Table<T, string>) => t.where('sessionId').equals(id);
+    const [exercises, sets, steps] = await Promise.all([mine(db.sessionExercises).toArray(), mine(db.sets).toArray(), mine(db.routineSteps).toArray()]);
+    await db.discarded.clear();
+    await db.discarded.add({ id, at: Date.now(), name: session.name, session, exercises, sets, steps });
+    await Promise.all([mine(db.sessionExercises).delete(), mine(db.sets).delete(), mine(db.routineSteps).delete()]);
     await db.sessions.delete(id);
+  });
+}
+
+/** Henter tilbake den forkastede økten, nøyaktig slik den var. */
+export async function undoDiscard(id: string): Promise<boolean> {
+  return db.transaction('rw', sessionTables(), async () => {
+    const d = await db.discarded.get(id);
+    if (!d || await activeSession()) return false;
+    await db.sessions.add(d.session);
+    await db.sessionExercises.bulkAdd(d.exercises);
+    await db.sets.bulkAdd(d.sets);
+    await db.routineSteps.bulkAdd(d.steps);
+    await db.discarded.delete(id);
     return true;
   });
+}
+
+/** Sletter forkastede økter for godt når fristen for å angre er ute. */
+export async function purgeDiscarded(): Promise<void> {
+  await db.discarded.filter((d) => undoLeft(d.at, Date.now()) === 0).delete();
 }

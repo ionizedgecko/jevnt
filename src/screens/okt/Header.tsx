@@ -10,7 +10,7 @@ export function Header({ title, count, index, done, onBack, onList }: Props) {
       <div class="row between">
         {onBack
           ? <button class="icon" aria-label="Tilbake til øvelsen" onClick={onBack}><Icon name="venstre" /></button>
-          : <button class="icon" aria-label="Til I dag. Økten er lagret" onClick={() => go('idag')}><Icon name="lukk" /></button>}
+          : <button class="icon" aria-label="Til I dag. Økten pågår fortsatt" onClick={() => go('idag')}><Icon name="lukk" /></button>}
         <span class="muted body center">{title}</span>
         <button class="icon" aria-label="Hele økten" onClick={onList}><Icon name="liste" /></button>
       </div>

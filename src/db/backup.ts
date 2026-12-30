@@ -5,7 +5,8 @@ import type { Session } from '../types';
 import { db, row } from './db';
 import { ensureSeed } from './seed';
 
-const dataTables = () => db.tables.filter((t) => t.name !== 'snapshots');
+/** Automatiske kopier og forkastede økter er midlertidige, og blir ikke med i kopien. */
+const dataTables = () => db.tables.filter((t) => t.name !== 'snapshots' && t.name !== 'discarded');
 
 export async function exportBackup(): Promise<{ text: string; filename: string; sessions: number }> {
   const tables: Tables = {};
@@ -27,6 +28,7 @@ export async function restoreBackup(backup: Backup): Promise<void> {
   const before = await exportBackup();
   await db.transaction('rw', db.tables, async () => {
     // Bare den nyeste automatiske kopien beholdes.
+    await db.discarded.clear();
     await db.snapshots.clear();
     await db.snapshots.add({ ...row(), json: before.text });
     for (const t of dataTables()) {

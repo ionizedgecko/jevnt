@@ -16,6 +16,12 @@ export function dayText(time: number): string {
   return new Date(time).toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
+/** «kl. 17.42» i dag, ellers med dag. */
+export function startedText(time: number, now = Date.now()): string {
+  const at = `kl. ${new Date(time).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }).replace(':', '.')}`;
+  return new Date(time).toDateString() === new Date(now).toDateString() ? at : `${dayText(time)} ${at}`;
+}
+
 /** «Forside lår og sete». */
 export function muscleText(e: Pick<Exercise, 'primary' | 'secondary'>): string {
   const t = e.secondary[0] ? `${e.primary} og ${e.secondary[0]}` : e.primary;

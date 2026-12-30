@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { isBonus, nextIndex, periodPosition, phaseFor, sessionsThisWeek } from './plan';
+import { endChoice, isBonus, nextIndex, periodPosition, phaseFor, sessionsThisWeek, undoLeft, workDone } from './plan';
 import { dateKey, weekStart } from './week';
 
 const at = (d: string) => new Date(`${d}T18:00:00`).getTime();
@@ -48,4 +48,38 @@ test('bare tøying endrer ikke ukemål, bonus, rolig start eller periode', () =>
   expect(isBonus(s, at('2027-01-08'), 2)).toBe(false);
   expect(phaseFor(s, 4)).toBe('rolig');
   expect(periodPosition(s, 16)).toBe(2);
+});
+
+test('en økt lagret uten å telle endrer ikke ukemål, bonus, rolig start eller periode', () => {
+  const s = [done('2027-01-04'), done('2027-01-05', { uncounted: true })];
+  expect(sessionsThisWeek(s, at('2027-01-08'))).toBe(1);
+  expect(isBonus(s, at('2027-01-08'), 2)).toBe(false);
+  expect(periodPosition(s, 16)).toBe(2);
+  expect(phaseFor(Array.from({ length: 4 }, () => done('2027-01-04', { uncounted: true })), 4)).toBe('rolig');
+});
+
+test('arbeidssett telles uten oppvarming og dropsett', () => {
+  const exs = [{ id: 'a', plannedSets: 3 }, { id: 'b', plannedSets: 2 }, { id: 'c', plannedSets: 0 }];
+  const set = (sessionExerciseId: string, type: 'arbeid' | 'oppvarming' | 'dropp') => ({ sessionExerciseId, type });
+  expect(workDone(exs, [])).toEqual({ done: 0, total: 5 });
+  expect(workDone(exs, [set('a', 'oppvarming'), set('a', 'arbeid'), set('b', 'dropp')])).toEqual({ done: 1, total: 3 });
+  expect(workDone(exs, [set('c', 'arbeid')])).toEqual({ done: 1, total: 6 });
+});
+
+test('økten teller når minst halvparten av arbeidssettene er gjort', () => {
+  const s = { strength: true, anything: true, total: 12 };
+  expect(endChoice({ ...s, done: 6 })).toBe('teller');
+  expect(endChoice({ ...s, done: 5 })).toBe('velg');
+  expect(endChoice({ ...s, done: 7, total: 13 })).toBe('teller');
+  expect(endChoice({ ...s, done: 6, total: 13 })).toBe('velg');
+  expect(endChoice({ ...s, done: 0 })).toBe('uten');
+  expect(endChoice({ ...s, done: 0, anything: false })).toBe('ingenting');
+  expect(endChoice({ strength: false, anything: true, done: 0, total: 0 })).toBe('tøying');
+});
+
+test('angre varer i ti sekunder', () => {
+  expect(undoLeft(1000, 1000)).toBe(10_000);
+  expect(undoLeft(1000, 10_999)).toBe(1);
+  expect(undoLeft(1000, 11_000)).toBe(0);
+  expect(undoLeft(1000, 500)).toBe(0);
 });

@@ -44,7 +44,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
         {fromHistory && <button class="plain back" onClick={() => history.back()}><Icon name="venstre" />Tilbake</button>}
         <div>
           <h1>{fromHistory ? s.name : strength ? 'Økten er lagret' : 'Tøyingen er lagret'}</h1>
-          <p class="soft body">{fromHistory || !strength ? '' : `${s.name}, `}{dayText(s.startedAt)}, {v.loc?.name}{s.bonus ? ', bonusøkt' : ''}{strength && s.phase === 'rolig' ? ', rolig start' : ''}</p>
+          <p class="soft body">{fromHistory || !strength ? '' : `${s.name}, `}{dayText(s.startedAt)}, {v.loc?.name}{s.uncounted ? ', teller ikke' : s.bonus ? ', bonusøkt' : ''}{strength && s.phase === 'rolig' ? ', rolig start' : ''}</p>
         </div>
         <section class="stats">
           <div><b>{s.endedAt ? minutesBetween(s.startedAt, s.endedAt) : '–'}</b><span class="muted small">minutter</span></div>

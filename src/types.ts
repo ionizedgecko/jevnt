@@ -58,6 +58,8 @@ export interface Session extends Row {
   part?: RoutinePart | 'styrke';
   run?: RoutineRun | null;
   stretch?: StretchPlan;
+  /** Lagret uten å telle i ukemål, periode og A/B-rekke. Settene er fortsatt historikk for vektene. */
+  uncounted?: boolean;
 }
 
 export interface SessionExercise extends Row {
@@ -115,6 +117,9 @@ export interface Settings extends Row {
   switchSec?: number; theme: 'mørk' | 'lys';
   sessionsAtBackup: number; lastBackupAt: number | null; seedVersion: number;
 }
+
+/** En forkastet økt, som ligger her i noen sekunder så den kan hentes tilbake. */
+export interface Discarded { id: string; at: number; name: string; session: Session; exercises: SessionExercise[]; sets: SetRow[]; steps: RoutineStep[] }
 
 /** Automatisk kopi som tas før en gjenoppretting. */
 export interface Snapshot extends Row { json: string }

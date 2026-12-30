@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEndSession } from '../../components/EndSession';
 import { ExercisePicker } from '../../components/ExercisePicker';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
@@ -6,7 +7,7 @@ import { Sheet } from '../../components/Sheet';
 import { goalText } from '../../components/text';
 import { db } from '../../db/db';
 import {
-  activeSession, addExercise, discardEmptySession, finishSession, moveExercise, patchSession, removeExercise, sessionExercises,
+  activeSession, addExercise, moveExercise, patchSession, removeExercise, sessionExercises, sessionProgress,
 } from '../../db/sessions';
 import { changesAt, endPart, routinesOf, stretchView } from '../../db/routine';
 import { clock } from '../../logic/format';
@@ -34,7 +35,7 @@ async function load() {
   const exercises = (await db.exercises.bulkGet(exs.map((e) => e.exerciseId))) as Exercise[];
   const atPlace = await db.workoutTemplates.where('programId').equals(loc!.programId).toArray();
   return {
-    session, exs, exercises, sets, steps, loc: loc!, settings: settings!, atPlace,
+    session, exs, exercises, sets, steps, progress: await sessionProgress(session), loc: loc!, settings: settings!, atPlace,
     routines: isStrength(session) ? routinesOf(workout, loc!, settings!.switchSec) : stretchView(session, settings!.switchSec),
   };
 }
@@ -58,12 +59,13 @@ function useWakeLock() {
 
 export function Okt() {
   const v = useLive(load, []);
-  const [panel, setPanel] = useState<'liste' | 'legg-til' | 'avslutt' | null>(null);
+  const [panel, setPanel] = useState<'liste' | 'legg-til' | null>(null);
   /** Settet jeg har gått tilbake til øvelsen fra. Hvilen går videre i en smal linje. */
   const [leftRestOf, setLeftRestOf] = useState<string | null>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   useWakeLock();
   const left = useRest(v?.session?.restEndsAt ?? null, v?.settings);
+  const end = useEndSession(v?.progress);
   const missing = v !== undefined && v.session === null;
   useEffect(() => { if (missing) go('idag', true); }, [missing]);
   if (!v || !v.session) return <main />;
@@ -75,17 +77,14 @@ export function Okt() {
   const parts: Part[] = strength ? [...before.map((r) => r.part), 'styrke', ...after.map((r) => r.part)] : ['toying'];
   const status = (p: Part) => steps.find((s) => s.part === p && !s.key)?.status;
   const part: Part = session.part && parts.includes(session.part) ? session.part : !strength ? 'toying' : (before.length && !status('oppvarming') && !sets.length ? 'oppvarming' : 'styrke');
-  const nothingDone = strength ? sets.length === 0 : !steps.some((s) => s.key && s.status === 'fullført');
   const index = Math.min(session.currentIndex, Math.max(0, exs.length - 1));
   const ex = exs[index];
   const doneIn = (id: string) => sets.filter((s) => s.sessionExerciseId === id).length;
   const isDone = (i: number) => doneIn(exs[i]!.id) >= Math.max(1, exs[i]!.plannedSets);
-  const missingSets = exs.reduce((n, e) => n + Math.max(0, e.plannedSets - doneIn(e.id)), 0);
   const nextPart = (p: Part) => parts[parts.indexOf(p) + 1];
   const move = (to: number) => { if (to >= 0 && to < exs.length) void patchSession(session.id, { currentIndex: to }); };
   const show = (p: Part) => { void showPart(session, p); };
-  const finish = async () => { await finishSession(session.id); go(`oppsummering/${session.id}`, true); };
-  const askFinish = () => (missingSets > 0 || nothingDone ? setPanel('avslutt') : void finish());
+  const askFinish = end.finish;
   const routine = routines.find((r) => r.part === part);
   const following = nextPart(part);
   const afterStrength = nextPart('styrke');
@@ -184,29 +183,17 @@ export function Okt() {
             {after.map((r) => partRow(r.part))}
           </ul>
           {strength && <button class="wide" onClick={() => setPanel('legg-til')}>Legg til øvelse</button>}
-          <button class="plain wide" onClick={() => { setPanel(null); askFinish(); }}>Avslutt {strength ? 'økten' : 'tøyingen'}</button>
+          <div class="stick stack">
+            <button class="wide" onClick={() => { setPanel(null); end.finish(); }}>Avslutt og lagre</button>
+            <button class="plain warn wide apart" onClick={() => { setPanel(null); end.discard(); }}>Forkast {strength ? 'økten' : 'tøyingen'}</button>
+          </div>
         </Sheet>
       )}
       {panel === 'legg-til' && (
         <ExercisePicker title="Legg til øvelse" onClose={() => setPanel(null)}
           onPick={async (id) => { setPanel(null); show('styrke'); if (latest) setLeftRestOf(latest.id); await patchSession(session.id, { currentIndex: await addExercise(session, id) }); }} />
       )}
-      {panel === 'avslutt' && (
-        <Sheet title="Avslutte økten?" onClose={() => setPanel(null)}>
-          {nothingDone ? (
-            <>
-              <p class="soft">{strength ? 'Ingen sett er fullført, så det er ingenting å lagre. Økten kan forkastes uten at A/B-rekken flyttes.' : 'Ingen øvelser er fullført, så det er ingenting å lagre.'}</p>
-              <button class="main-button" onClick={async () => { await discardEmptySession(session.id); go('idag', true); }}>Forkast {strength ? 'økten' : 'tøyingen'}</button>
-            </>
-          ) : (
-            <>
-              <p class="soft">{missingSets === 1 ? 'Ett planlagt sett er' : `${missingSets} planlagte sett er`} ikke gjort. Det er helt greit å stoppe her. Alt du har gjort, er lagret.</p>
-              <button class="primary" onClick={finish}>Avslutt og lagre</button>
-            </>
-          )}
-          <button class="plain wide" onClick={() => setPanel(null)}>Fortsett økten</button>
-        </Sheet>
-      )}
+      {end.sheet}
     </>
   );
 }

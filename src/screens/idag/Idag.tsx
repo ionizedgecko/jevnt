@@ -1,10 +1,11 @@
 import { useState } from 'preact/hooks';
 import { Bars } from '../../components/Bars';
+import { useEndSession } from '../../components/EndSession';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { PlaceButton, PlaceSheet } from '../../components/PlaceSheet';
 import { Sheet } from '../../components/Sheet';
-import { goalText } from '../../components/text';
+import { goalText, startedText } from '../../components/text';
 import { todayView } from '../../db/queries';
 import { startStretch } from '../../db/routine';
 import { startSession } from '../../db/sessions';
@@ -12,12 +13,12 @@ import { startSession } from '../../db/sessions';
 export function Idag() {
   const v = useLive(todayView, []);
   const [panel, setPanel] = useState<'sted' | 'økt' | 'tøying' | null>(null);
+  const end = useEndSession(v?.progress);
   if (!v) return <main />;
-  const { loc, next, settings, active, period } = v;
+  const { loc, next, settings, active, period, progress } = v;
   const start = async (workoutId: string | null) => { await startSession(loc.id, workoutId); go('okt'); };
   const date = new Date().toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'short' });
   const extra = v.week - settings.weeklyGoal;
-  const empty = active !== undefined && active.workoutId === null;
   const n = next.rows.length;
 
   return (
@@ -28,9 +29,13 @@ export function Idag() {
           {active ? <span class="soft body">{loc.name}</span> : <PlaceButton name={loc.name} onClick={() => setPanel('sted')} />}
         </div>
         <div>
-          <h1 class="huge">{active?.name ?? next.workout.name}</h1>
-          <p class="soft body">{empty ? 'Uferdig økt. Alt du har fullført, er lagret.'
-            : `${next.workout.short}, ${n} øvelser, ca. ${next.minutes.total} min${v.bonus && !active ? ', bonusøkt' : ''}`}</p>
+          <h1 class="huge">{active ? `${active.name} pågår` : next.workout.name}</h1>
+          {active && progress ? (
+            <>
+              <p class="body"><strong>{progress.strength ? `${progress.done} av ${progress.total} sett` : progress.moves === 1 ? '1 øvelse gjort' : `${progress.moves} øvelser gjort`}</strong></p>
+              <p class="soft body">Startet {startedText(active.startedAt)}. Alt du har fullført, er lagret.</p>
+            </>
+          ) : <p class="soft body">{`${next.workout.short}, ${n} øvelser, ca. ${next.minutes.total} min${v.bonus ? ', bonusøkt' : ''}`}</p>}
         </div>
         <div class="stack">
           <Bars length={period.length} done={period.position - 1} easy={period.easy} next label={`Økt ${period.position} av ${period.length} i perioden`} />
@@ -40,8 +45,7 @@ export function Idag() {
           </div>
         </div>
         {active?.kind === 'tøying' && <p class="soft">Tøyingen teller ikke som styrkeøkt. Neste styrkeøkt er {next.workout.name}.</p>}
-        {active && !empty && <p class="soft">Du har en uferdig økt. Alt du har fullført, er lagret.</p>}
-        {!empty && (
+        {!active && (
           <ul class="list">
             {next.rows.map((r) => (
               <li key={r.template.id} class="row between"><span>{r.exercise.name}</span><span class="muted nowrap">{goalText(r.goal, r.exercise.type)}</span></li>
@@ -56,12 +60,17 @@ export function Idag() {
         )}
       </main>
       <div class="foot">
-        {active
-          ? <button class="primary" onClick={() => go('okt')}>Fortsett økt</button>
-          : <button class="primary" onClick={() => start(next.workout.id)}>Start økt</button>}
+        {active ? (
+          <>
+            <button class="primary" onClick={() => go('okt')}>Fortsett økt</button>
+            <button class="wide" onClick={end.finish}>Avslutt og lagre</button>
+            <button class="plain warn wide apart" onClick={end.discard}>Forkast</button>
+          </>
+        ) : <button class="primary" onClick={() => start(next.workout.id)}>Start økt</button>}
         {!active && <div class="actions"><button class="plain" onClick={() => setPanel('økt')}>Bytt økt</button><button class="plain" onClick={() => setPanel('tøying')}>Bare tøying</button></div>}
       </div>
 
+      {end.sheet}
       {panel === 'sted' && <PlaceSheet places={v.locations} current={loc.id} temporary={loc.id !== settings.locationId} onClose={() => setPanel(null)} />}
       {panel === 'tøying' && (
         <Sheet title="Bare tøying" onClose={() => setPanel(null)}>

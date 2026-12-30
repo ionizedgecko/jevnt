@@ -1,11 +1,12 @@
 import { render } from 'preact';
 import { App } from './app';
 import { ensureSeed } from './db/seed';
+import { purgeDiscarded } from './db/sessions';
 import '@fontsource-variable/figtree/index.css';
 import './styles.css';
 
 const root = document.getElementById('app')!;
-ensureSeed().then(
+ensureSeed().then(purgeDiscarded).then(
   () => render(<App />, root),
   (e: unknown) => {
     console.error(e);

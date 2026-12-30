@@ -1,6 +1,7 @@
 import { useEffect } from 'preact/hooks';
 import { useLive, useRoute } from './components/hooks';
 import { Icon } from './components/Icon';
+import { UndoDiscard } from './components/UndoDiscard';
 import { UpdateBanner } from './components/UpdateBanner';
 import { db } from './db/db';
 import { Fremgang } from './screens/fremgang/Fremgang';
@@ -45,6 +46,7 @@ export function App() {
     <>
       <UpdateBanner hidden={inSession} />
       <Screen name={name} id={id} />
+      <UndoDiscard hidden={inSession} />
       {!inSession && (
         <nav class="tabs" aria-label="Hovedmeny">
           {TABS.map((t) => (

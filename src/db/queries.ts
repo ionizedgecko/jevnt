@@ -5,7 +5,7 @@ import { dateKey } from '../logic/week';
 import type { Exercise, Location, Phase, Settings, WorkoutTemplate } from '../types';
 import { db } from './db';
 import { routinesOf, stretchPlan } from './routine';
-import { activeSession } from './sessions';
+import { activeSession, sessionProgress } from './sessions';
 
 const LIGHT = { full: 2, ett: 1, ingen: 0 } as const;
 
@@ -43,6 +43,7 @@ export async function todayView() {
   const firstPeriod = sessions.filter(countsInPeriod).length < length;
   const finished = sessions.filter((s) => s.status === 'fullført' && isStrength(s)).length;
   return {
+    progress: active && await sessionProgress(active),
     settings, locations: locations.sort((a, b) => b.id.localeCompare(a.id)), loc, active, workouts, phase,
     next: await workoutView(next, phase, loc, settings.switchSec),
     week: sessionsThisWeek(sessions, now), bonus: isBonus(sessions, now, settings.weeklyGoal),

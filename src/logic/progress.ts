@@ -58,7 +58,7 @@ export function changeOf(metric: Metric, points: Point[]): { amount: number; uni
 export type Range = 'periode' | 'år' | 'alt';
 
 /** Når perioden jeg er i, startet. Null før den første økten i en ny periode. */
-export function periodStart(sessions: Pick<Session, 'startedAt' | 'status' | 'bonus' | 'short' | 'kind'>[], length: number): number | null {
+export function periodStart(sessions: Pick<Session, 'startedAt' | 'status' | 'bonus' | 'short' | 'kind' | 'uncounted'>[], length: number): number | null {
   const counting = sessions.filter(countsInPeriod).map((s) => s.startedAt).sort((a, b) => a - b);
   return counting[Math.floor(counting.length / length) * length] ?? null;
 }

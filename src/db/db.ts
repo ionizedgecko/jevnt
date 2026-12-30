@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import { feelFromReps } from '../logic/feel';
 import type {
-  Exercise, Location, Program, Row, RoutineStep, Session, SessionExercise, SetRow, Settings, Snapshot,
+  Discarded, Exercise, Location, Program, Row, RoutineStep, Session, SessionExercise, SetRow, Settings, Snapshot,
   TemplateExercise, TrainingBlock, WorkoutTemplate,
 } from '../types';
 
@@ -22,6 +22,7 @@ class TrainingDb extends Dexie {
   locations!: Table<Location, string>;
   trainingBlocks!: Table<TrainingBlock, string>;
   snapshots!: Table<Snapshot, string>;
+  discarded!: Table<Discarded, string>;
 
   constructor() {
     super('jevnt');
@@ -43,6 +44,8 @@ class TrainingDb extends Dexie {
     this.version(2).stores({}).upgrade((tx) => tx.table<SetRow>('sets').toCollection().modify((s) => {
       if (s.feel === undefined) s.feel = feelFromReps(s.rir);
     }));
+    // Versjon 3: en ny, tom tabell. Ingen gamle rader endres.
+    this.version(3).stores({ discarded: 'id' });
   }
 }
 

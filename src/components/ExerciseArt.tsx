@@ -51,7 +51,7 @@ export function ExerciseArt({ id, name, hidden, onOpen }: { id: string; name: st
   return (
     <button class={own ? 'own-images' : 'art'} aria-label={`Slik gjør du ${name}. Vis større`} onClick={onOpen}>
       {own ? images.map((i) => <img key={i.id} src={i.data} width={i.width} height={i.height} alt={`${name}, eget bilde ${i.slot + 1}`} />)
-        : <><Figure art={art} id={id} name={name} frame="a" /><Figure art={art} id={id} name={name} frame="b" /></>}
+        : <><Figure art={art} id={id} name={name} frame="a" />{!art.DRAWINGS[id]!.single && <Figure art={art} id={id} name={name} frame="b" />}</>}
     </button>
   );
 }
@@ -71,9 +71,9 @@ export function GuidePicture({ exercise: x }: { exercise: Subject }) {
       {d && (
         <>
           <div class="large"><Figure art={art} id={x.id} name={x.name} frame={frame} /></div>
-          <div class="segments" role="group" aria-label="Velg tegning">
+          {!d.single && <div class="segments" role="group" aria-label="Velg tegning">
             {(['a', 'b'] as const).map((f, i) => <button key={f} aria-pressed={f === frame} onClick={() => setFrame(f)}>{labels[i]}</button>)}
-          </div>
+          </div>}
         </>
       )}
     </div>

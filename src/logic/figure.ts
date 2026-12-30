@@ -45,7 +45,9 @@ export interface Pose {
   over?: Prop[];
 }
 export interface Drawing { base?: Prop[]; a: Pose; b: Pose; /** Mangler den, står det «Start» og «Slutt». Null gir ingen bildetekst. */
-  labels?: [string, string] | null }
+  labels?: [string, string] | null;
+  /** Øvelsen har bare én stilling. */
+  single?: boolean }
 
 export const L = { torso: 28, upper: 15, fore: 14, thigh: 22, shin: 22, head: 11.5 };
 const rad = (d: number) => (d * Math.PI) / 180;

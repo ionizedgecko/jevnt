@@ -5,6 +5,9 @@ export const DEFAULT_STEP: Record<Equipment, number> = {
   maskin: 5, kabel: 5, 'en manual': 2, 'to manualer': 2, stang: 2.5, assistert: 5, kropp: 1, bære: 2,
 };
 
+/** Øvelser som skal være veldig lette, trenger mindre steg. */
+const SMALL_STEP: Record<string, number> = { 'utrotasjon-kabel': 2.5 };
+
 export interface Load { kg: number; perSide: number[] }
 
 const round = (n: number, digits: number) => Math.round(n * 10 ** digits) / 10 ** digits;
@@ -58,7 +61,7 @@ export const barOf = (loc: Pick<Location, 'bars'>, exerciseId: string): number =
 export function scaleFor(loc: Place, exercise: { id: string; equipment: Equipment }): Scale {
   const loads = loadsFor(loc, exercise.equipment);
   if (loads) return { loads };
-  const step = loc.steps[exercise.id] ?? DEFAULT_STEP[exercise.equipment];
+  const step = loc.steps[exercise.id] ?? SMALL_STEP[exercise.id] ?? DEFAULT_STEP[exercise.equipment];
   return exercise.equipment === 'stang' ? { step: Math.max(BAR_STEP, step), bar: barOf(loc, exercise.id) } : { step };
 }
 

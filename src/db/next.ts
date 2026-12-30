@@ -3,6 +3,7 @@ import { goalFor, phaseFor } from '../logic/plan';
 import { propose } from '../logic/progression';
 import { scaleFor } from '../logic/weights';
 import type { Exercise, Location, Readiness, Session, SessionExercise, Settings, Targets } from '../types';
+import { STEADY } from '../data/extras';
 import { db } from './db';
 import { exerciseHistory } from './history';
 import { currentPeriod, withFocus } from './periods';
@@ -14,7 +15,7 @@ export async function proposalFor(exercise: Exercise, place: Location, targets: 
   return {
     sets: easyWeek ? easySets(goal.sets) : goal.sets,
     proposal: propose({
-      type: exercise.type, scale: scaleFor(place, exercise), phase, slow: targets.slow, goal, now: Date.now(), history: history.past, strength: history.strength,
+      type: exercise.type, scale: scaleFor(place, exercise), phase, slow: targets.slow, steady: STEADY.has(exercise.id), goal, now: Date.now(), history: history.past, strength: history.strength,
       readiness, pain: !!history.pain, reference: place.references[exercise.id], easyWeek, arrivedAt: history.arrivedAt,
     }),
   };

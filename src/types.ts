@@ -3,7 +3,7 @@ import type { Hurt, Past } from './logic/progression';
 /** Datamodellen. Alle rader har stabil id og tidspunkt for opprettelse og endring (ms). */
 export interface Row { id: string; createdAt: number; updatedAt: number }
 
-export type Muscle = 'bryst' | 'rygg' | 'skuldre' | 'biceps' | 'triceps' | 'forside lår' | 'bakside lår' | 'sete' | 'legger' | 'mage';
+export type Muscle = 'bryst' | 'rygg' | 'skuldre' | 'biceps' | 'triceps' | 'forside lår' | 'bakside lår' | 'sete' | 'legger' | 'mage' | 'underarmer';
 export type Equipment = 'maskin' | 'kabel' | 'en manual' | 'to manualer' | 'stang' | 'assistert' | 'kropp' | 'bære';
 export type ExerciseType = 'vekt' | 'assistert' | 'kroppsvekt' | 'distanse' | 'tid';
 export type Joint = 'kne' | 'fot' | 'ankel' | 'hofte' | 'rygg' | 'skulder' | 'albue' | 'håndledd' | 'fingre' | 'nakke';
@@ -124,6 +124,8 @@ export interface SessionExercise extends Row {
   marked?: { joint: Joint | null } | null;
   /** Når jeg fjernet markeringen. */
   clearedAt?: number | null;
+  /** Ekstra øvelse i «Lang økt». Kan hoppes over uten at økten blir ufullstendig. */
+  extra?: boolean;
   /** Finnes når jeg hoppet over resten fordi det gjorde vondt: antall sett som var planlagt før det. */
   skipped?: number | null;
   /** Valget mitt da øvelsen sto stille. */
@@ -188,6 +190,8 @@ export interface Location extends Row {
   gear?: Record<string, string>;
   /** Jeg har treningsstrikk. Brukes bare på steder uten annet utstyr. */
   band?: boolean;
+  /** Ekstra øvelser jeg har valgt i «Lang økt», per økt. Mangler økten, brukes standarden. */
+  extras?: Record<string, string[]>;
   /** Tilbudet om pull-up-trinn er besvart. */
   pullAsked?: boolean;
 }

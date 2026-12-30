@@ -41,6 +41,8 @@ export interface Input {
   /** Valget mitt i dag når øvelsen står stille. */
   chose?: 'fortsett' | 'ned' | null;
   reference?: Reference;
+  /** Målet blir stående når det er nådd, også for korte øvelser på tid. */
+  steady?: boolean;
   /** Lettere uke: 10 % lavere vekt. */
   easyWeek?: boolean;
   /** Når jeg byttet til stedet. De to første øktene etterpå gir Lett ett vektsteg opp. */
@@ -249,6 +251,7 @@ function decide(i: Input): Proposal {
       if (!heaviest) {
         return { kg: harder, amounts: fill(goal.min), rule: 'øk', orMore: field === 'reps', alternative, reason: `Alle settene nådde ${goal.max} ${unit}: ${help ? 'mindre hjelp' : 'mer vekt'}.${field === 'reps' ? ' Ta gjerne flere, så lenge du har omtrent 2 igjen.' : ''}` };
       }
+      if (i.steady) return { kg, amounts: same, rule: 'behold', reason: `Målet er nådd: samme antall ${unit}.`, alternative };
       // Tyngste vekt jeg har, eller ingen vekt: flere reps, opp til 20.
       const step = field === 'reps' ? 1 : 5, most = field === 'reps' ? Math.max(MOST_REPS, goal.max) : kg === null ? Math.max(MOST_SECONDS, goal.max) : Infinity;
       const low = Math.min(...real);
@@ -275,7 +278,7 @@ function decide(i: Input): Proposal {
   })();
   if (slow) next.tempo = true;
   const moving = next.rule === 'øk' || next.rule === 'tempo' || next.rule === 'variant';
-  return !middling && !i.chose && !moving && standsStill(past, field) ? { ...next, stuck: true } : next;
+  return !i.steady && !middling && !i.chose && !moving && standsStill(past, field) ? { ...next, stuck: true } : next;
 }
 
 /** Vekten fra før den siste pausen, så lenge jeg ikke er tilbake på den. Gjelder ikke når noe har gjort vondt. */

@@ -9,10 +9,11 @@ import { Icon } from '../../components/Icon';
 import { PlaceButton, PlaceSheet } from '../../components/PlaceSheet';
 import { Sheet } from '../../components/Sheet';
 import { progressText } from '../../components/cardio';
-import { atPlace, goalText, lower, startedText } from '../../components/text';
+import { atPlace, goalText, startedText } from '../../components/text';
 import { todayView } from '../../db/queries';
 import { readinessOf } from '../../logic/form';
 import { declinePull, setStepTo } from '../../db/periods';
+import { LongSheet } from './LongSheet';
 import { startStretch } from '../../db/routine';
 import { startSession, type Size } from '../../db/sessions';
 
@@ -120,22 +121,7 @@ export function Idag() {
           </ul>
         </Sheet>
       )}
-      {panel === 'lang' && (
-        <Sheet title="Lang økt" onClose={() => setPanel(null)}>
-          {readinessOf(v.form) === 'dårlig' ? <p>Dagsformen er satt til dårlig i dag. Da passer en vanlig, lett økt eller hvile bedre enn en lang økt.</p> : (
-            <>
-              <p class="soft small">{v.phase === 'rolig' ? 'I rolig start er styrken som vanlig, og tøyingen er lengre.' : ''} Teller som én vanlig økt.</p>
-              <ul class="list">
-                {[...v.long].sort((a, b) => Number(b.workout.id === next.workout.id) - Number(a.workout.id === next.workout.id)).map((w) => {
-                  const extras = w.rows.filter((r) => r.template.id.includes('-lang-')).map((r) => lower(r.exercise.name));
-                  return <li key={w.workout.id}><button class="item" onClick={() => start(w.workout.id, 'lang')}><span>{w.workout.name}{w.workout.id === next.workout.id ? ', neste i rekken' : ''}<small>{extras.length ? `Ekstra: ${extras.join(' og ')}. ` : 'Samme øvelser som vanlig. '}Lengre tøying</small><small>Anslått tid: {w.minutes.total} min</small></span><Icon name="hoyre" small /></button></li>;
-                })}
-              </ul>
-              <p class="muted small">{loc.id === 'hjemme' ? 'Spinning er med i tiden, og kan hoppes over.' : 'Etter styrken kan du legge til 10–15 minutter rolig kondisjon. Det kommer i tillegg til tiden over.'}</p>
-            </>
-          )}
-        </Sheet>
-      )}
+      {panel === 'lang' && <LongSheet v={v} onClose={() => setPanel(null)} />}
       {panel === 'økt' && (
         <Sheet title="Bytt økt" onClose={() => setPanel(null)}>
           <ul class="list">

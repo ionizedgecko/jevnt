@@ -1,11 +1,13 @@
-import type { Form, Joint, Phase, RoutinePart, Session, SessionExercise, SetRow, SetType, Settings, Targets, TemplateExercise, WorkoutTemplate } from '../types';
+import type { Cardio, Exercise, Form, Joint, Location, Phase, RoutinePart, Session, SessionExercise, SetRow, SetType, Settings, Targets, TemplateExercise, WorkoutTemplate } from '../types';
 import type { Table } from 'dexie';
 import { readinessOf, setsToday } from '../logic/form';
 import { adjustRest } from '../logic/rest';
 import { dateKey } from '../logic/week';
 import { doNow, exerciseDone, type Item, moveBy, takeLater } from '../logic/order';
 import { goalFor, isBonus, isStrength, nextIndex, phaseFor, undoLeft, workDone } from '../logic/plan';
-import { LONG, SHORT, SHORT_REST_MAX, SHORT_REST_SEC, SHORT_SAME, SHORT_SETS } from '../data/programs';
+import { EXTRAS, extraOf, INSTEAD, LONG, STEADY } from '../data/extras';
+import { extrasAt, pickExtras } from '../logic/extras';
+import { SHORT, SHORT_REST_MAX, SHORT_REST_SEC, SHORT_SAME, SHORT_SETS } from '../data/programs';
 import { closeCardio, hasCardio } from '../logic/cardio';
 import { easySets, easyWeekLeft } from '../logic/periods';
 import { currentPeriod, withFocus } from './periods';
@@ -34,13 +36,24 @@ export async function shortItems(w: Pick<WorkoutTemplate, 'id' | 'programId'>): 
 
 /** Øktens lengde: «Bare 20 min», vanlig eller «Lang økt». */
 export type Size = 'kort' | 'vanlig' | 'lang';
-/** De ekstra øvelsene i «Lang økt». Ingen i rolig start eller lettere uke, og aldri en øvelse som alt er med. */
-export function longExtras(w: Pick<WorkoutTemplate, 'id'>, items: TemplateExercise[], easy: boolean): TemplateExercise[] {
-  return easy ? [] : (LONG[w.id] ?? []).filter((x) => !items.some((t) => t.exerciseId === x.exerciseId)).map((x, n) => ({ ...row(`${w.id}-lang-${n}`), workoutId: w.id, order: items.length + n, ...x }));
+/** De ekstra øvelsene i «Lang økt», og alle jeg kan velge mellom. Ingen i rolig start eller lettere uke. */
+export function longExtras(w: Pick<WorkoutTemplate, 'id'>, items: Pick<TemplateExercise, 'exerciseId'>[], easy: boolean, loc: Location, exercises: Exercise[]) {
+  const taken = items.map((t) => t.exerciseId), exact = loc.id === 'senter';
+  const pool = easy ? [] : extrasAt(EXTRAS.map((e) => e.exerciseId), exercises, loc, INSTEAD).filter((id) => !taken.includes(id));
+  const chosen = loc.extras?.[w.id], ids = pickExtras({ chosen, standard: LONG[w.id] ?? [], pool, taken, exact });
+  return { ids, pool, exact, own: !!chosen, rows: ids.map((id, n): TemplateExercise => ({ ...row(`${w.id}-lang-${n}`), workoutId: w.id, order: items.length + n, ...extraOf(id)! })) };
+}
+/** Husker valget for denne økten på dette stedet. Null henter tilbake standarden. */
+export async function setExtras(locationId: string, workoutId: string, ids: string[] | null): Promise<void> {
+  await db.locations.where('id').equals(locationId).modify((l) => {
+    const { [workoutId]: _old, ...rest } = l.extras ?? {};
+    l.extras = ids ? { ...rest, [workoutId]: ids } : rest;
+    l.updatedAt = Date.now();
+  });
 }
 
 /** Starter en økt. Finnes det allerede en uferdig økt, brukes den. `workoutId` null gir en tom økt. En lang økt blir vanlig på en dårlig dag. */
-export async function startSession(locationId: string, workoutId: string | null, size: Size = 'vanlig'): Promise<Session> {
+export async function startSession(locationId: string, workoutId: string | null, size: Size = 'vanlig', cardio?: Cardio): Promise<Session> {
   return db.transaction('rw', [db.sessions, db.sessionExercises, db.settings, db.workoutTemplates, db.templateExercises, db.trainingBlocks, db.locations, db.sets, db.exercises], async () => {
     const existing = await activeSession();
     if (existing) return existing;
@@ -56,14 +69,15 @@ export async function startSession(locationId: string, workoutId: string | null,
       ...row(), locationId, workoutId: workout?.id ?? null, name: `${workout?.name ?? 'Egen økt'}${short ? ' (kort)' : long ? ' (lang)' : ''}`,
       startedAt: now, endedAt: null, status: 'aktiv', phase, bonus: isBonus(all, now, settings.weeklyGoal),
       short, light: readinessOf(form) === 'dårlig', blockId: block?.id ?? null, rating: null, note: '', currentIndex: 0, restEndsAt: null,
-      ...(form ? { form } : {}), ...(easyWeek ? { easyWeek } : {}), ...(long ? { long } : {}),
+      ...(form ? { form } : {}), ...(easyWeek ? { easyWeek } : {}), ...(long ? { long, ...(cardio ? { cardio } : {}) } : {}),
     };
     await db.sessions.add(session);
     if (workout) {
       const usual = await withFocus(short ? await shortItems(workout) : await db.templateExercises.where('workoutId').equals(workout.id).sortBy('order'), locationId, focus);
-      const items = long ? [...usual, ...longExtras(workout, usual, phase === 'rolig' || easyWeek)] : usual;
-      const rest = short ? undefined : (await db.locations.get(locationId))?.rest;
-      await db.sessionExercises.bulkAdd(await Promise.all(items.map((t, order) => withPrior(session, newExercise(session, t.exerciseId, order, { ...t, restSec: rest?.[t.exerciseId] ?? t.restSec })))));
+      const loc = (await db.locations.get(locationId))!;
+      const items = long ? [...usual, ...longExtras(workout, usual, phase === 'rolig' || easyWeek, loc, await db.exercises.toArray()).rows] : usual;
+      const rest = short ? undefined : loc.rest;
+      await db.sessionExercises.bulkAdd(await Promise.all(items.map((t, order) => withPrior(session, newExercise(session, t.exerciseId, order, { ...t, restSec: rest?.[t.exerciseId] ?? t.restSec }, order >= usual.length)))));
     }
     return session;
   });
@@ -90,12 +104,12 @@ async function withPrior(session: Session, e: SessionExercise): Promise<SessionE
   return { ...e, prior, marked: prior.pain };
 }
 
-export function newExercise(session: Session, exerciseId: string, order: number, t: Targets = DEFAULT_TARGETS): SessionExercise {
+export function newExercise(session: Session, exerciseId: string, order: number, t: Targets = DEFAULT_TARGETS, extra = false): SessionExercise {
   const targets: Targets = {
     sets: t.sets, min: t.min, max: t.max, easySets: t.easySets, easyMin: t.easyMin, easyMax: t.easyMax, restSec: session.short ? Math.min(SHORT_REST_MAX, t.restSec) : t.restSec, ...(t.slow ? { slow: true } : {}),
   };
   const sets = goalFor(targets, session.phase).sets;
-  return { ...row(), sessionId: session.id, exerciseId, order, note: '', pain: null, targets, plannedSets: setsToday(session.short ? Math.min(SHORT_SETS, sets) : session.easyWeek ? easySets(sets) : sets, readinessOf(session.form)) };
+  return { ...row(), sessionId: session.id, exerciseId, order, note: '', pain: null, targets, plannedSets: setsToday(session.short ? Math.min(SHORT_SETS, sets) : session.easyWeek ? easySets(sets) : sets, readinessOf(session.form)), ...(extra ? { extra } : {}) };
 }
 
 export async function patchSession(id: string, patch: Partial<Session>): Promise<void> {
@@ -126,7 +140,7 @@ export async function completeSet(session: Session, ex: SessionExercise, slot: n
 export async function programRest(locationId: string, exerciseId: string): Promise<number | null> {
   const loc = await db.locations.get(locationId);
   const workouts = loc ? await db.workoutTemplates.where('programId').equals(loc.programId).primaryKeys() : [];
-  return (await db.templateExercises.where('workoutId').anyOf(workouts).filter((t) => t.exerciseId === exerciseId).first())?.restSec ?? workouts.flatMap((id) => LONG[id] ?? []).find((t) => t.exerciseId === exerciseId)?.restSec ?? null;
+  return (await db.templateExercises.where('workoutId').anyOf(workouts).filter((t) => t.exerciseId === exerciseId).first())?.restSec ?? extraOf(exerciseId)?.restSec ?? null;
 }
 
 /** Egen hviletid for én øvelse på ett sted. Null henter tilbake standarden. */
@@ -180,10 +194,13 @@ export async function restFor(locationId: string, exerciseId: string, other: num
   return (await db.locations.get(locationId))?.rest?.[exerciseId] ?? await programRest(locationId, exerciseId) ?? other;
 }
 
+/** Ekstra øvelser og korte øvelser på tid har egne mål. Ellers beholdes målene fra plassen i økten. */
+const targetsFor = (exerciseId: string, t: Targets, extra?: boolean): Targets => ((extra || STEADY.has(exerciseId)) && extraOf(exerciseId)) || t;
+
 export async function addExercise(session: Session, exerciseId: string): Promise<number> {
   return db.transaction('rw', restTables(), async () => {
     const list = await sessionExercises(session.id);
-    await db.sessionExercises.add(await withPrior(session, newExercise(session, exerciseId, list.length, { ...DEFAULT_TARGETS, restSec: await restFor(session.locationId, exerciseId, DEFAULT_TARGETS.restSec) })));
+    await db.sessionExercises.add(await withPrior(session, newExercise(session, exerciseId, list.length, { ...targetsFor(exerciseId, DEFAULT_TARGETS), restSec: await restFor(session.locationId, exerciseId, DEFAULT_TARGETS.restSec) })));
     return list.length;
   });
 }
@@ -195,11 +212,11 @@ export async function swapExercise(session: Session, old: SessionExercise, exerc
     const at = list.findIndex((e) => e.id === old.id);
     const ex = list[at] ?? old;
     const done = await db.sets.where('sessionExerciseId').equals(ex.id).toArray();
-    const fresh = await withPrior(session, newExercise(session, exerciseId, at, { ...ex.targets, restSec: await restFor(session.locationId, exerciseId, ex.targets.restSec) }));
+    const fresh = await withPrior(session, newExercise(session, exerciseId, at, { ...targetsFor(exerciseId, ex.targets, ex.extra), restSec: await restFor(session.locationId, exerciseId, ex.targets.restSec) }, !!ex.extra));
     if (done.length === 0) {
       // Smertemarkeringen gjelder den gamle øvelsen, og må bevares selv om den ikke ble gjort.
       if (!ex.pain && !ex.clearedAt) {
-        await patchExercise(ex.id, { exerciseId, note: '', targets: fresh.targets, prior: fresh.prior, marked: fresh.marked, chose: null });
+        await patchExercise(ex.id, { exerciseId, note: '', targets: fresh.targets, ...(ex.extra ? { plannedSets: fresh.plannedSets } : {}), prior: fresh.prior, marked: fresh.marked, chose: null });
         return at;
       }
       await patchExercise(ex.id, { plannedSets: 0 });

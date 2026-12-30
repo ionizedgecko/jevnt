@@ -60,14 +60,14 @@ export function goalFor(t: Targets, phase: Phase): { sets: number; min: number; 
   return phase === 'rolig' ? { sets: t.easySets, min: t.easyMin, max: t.easyMax } : { sets: t.sets, min: t.min, max: t.max };
 }
 
-/** Fullførte og planlagte arbeidssett. Oppvarmingssett og dropsett regnes ikke med. */
-export function workDone(exs: Pick<SessionExercise, 'id' | 'plannedSets'>[], sets: Pick<SetRow, 'sessionExerciseId' | 'type'>[]): { done: number; total: number } {
+/** Fullførte og planlagte arbeidssett. Oppvarmingssett og dropsett regnes ikke med. Ekstra øvelser i «Lang økt» teller bare med det jeg har gjort. */
+export function workDone(exs: Pick<SessionExercise, 'id' | 'plannedSets' | 'extra'>[], sets: Pick<SetRow, 'sessionExerciseId' | 'type'>[]): { done: number; total: number } {
   let done = 0, total = 0;
   for (const e of exs) {
     const mine = sets.filter((s) => s.sessionExerciseId === e.id);
     const work = mine.filter((s) => s.type === 'arbeid').length;
     done += work;
-    total += Math.max(work, e.plannedSets - (mine.length - work));
+    total += e.extra ? work : Math.max(work, e.plannedSets - (mine.length - work));
   }
   return { done, total };
 }

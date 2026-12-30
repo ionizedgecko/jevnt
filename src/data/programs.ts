@@ -59,11 +59,6 @@ export const SHORT: Record<string, { exercises: string[]; warm: string; stretch:
 export const SHORT_SAME: string[][] = [['pushup-vegg', 'pushup-hoy-benk', 'pushup-knestaende', 'pushup-lav-benk', 'pushup'], ['handkle-roing', 'strikk-roing']];
 export const SHORT_WARM_SEC = 180, SHORT_STRETCH_SEC = 30, SHORT_REST_SEC = 60, SHORT_REST_MAX = 90, SHORT_SETS = 2;
 
-/** «Lang økt»: øvelsene som kommer i tillegg på senteret. Andre steder blir bare tøyingen lengre. */
-export const LONG: Record<string, Item[]> = {
-  'senter-a': [t('larcurl', 2, 10, 15, 60, [2, 10, 15]), t('sidehev', 2, 10, 15, 60, [2, 10, 15])],
-  'senter-b': [t('tahev', 2, 10, 20, 45, [2, 10, 20]), t('roing-bryststotte', 2, 8, 12, 75, [2, 8, 12])],
-};
 /** Så mange runder tøyes det minst i en lang økt. */
 export const LONG_ROUNDS = 2;
 

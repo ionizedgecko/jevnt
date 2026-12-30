@@ -76,6 +76,45 @@ export const DRAWINGS: Record<string, Drawing> = {
     a: { hip: [42, 66], lean: -10, hand: [52, 68], foot: [86, 72], toe: -80, props: [o(80, 80, 4, false), l(66, 76, 80, 80)] },
     b: { hip: [42, 66], lean: -10, hand: [52, 68], foot: [62, 91], toe: 20, props: [o(56, 93, 4, false), l(66, 76, 56, 93), pil(88, 82, 74, 96)] },
   },
+  beinspark: {
+    base: [r(34, 72, 26, 5), l(35, 74, 28, 36, 5), l(46, 77, 46, 101)],
+    a: { hip: [42, 66], lean: -10, hand: [50, 68], foot: [62, 91], toe: 10, props: [l(64, 74, 70, 86)], over: [o(70, 85, 4, false)] },
+    b: { hip: [42, 66], lean: -10, hand: [50, 68], foot: [85, 68], toe: -75, props: [l(64, 74, 81, 62), pil(92, 92, 98, 76)], over: [o(80, 61, 4, false)] },
+  },
+  'hofte-ut-maskin': {
+    base: [r(44, 74, 32, 5), l(60, 79, 60, 101), r(48, 34, 24, 34)], labels: ['Start, forfra', 'Slutt, forfra'],
+    a: { view: 'foran', hip: [60, 68], thigh: 12, hand: [44, 68], hand2: [76, 68], foot: [54, 96], foot2: [66, 96], knee: 1, over: [o(45, 77, 4, false), o(75, 77, 4, false)] },
+    b: { view: 'foran', hip: [60, 68], thigh: 20, hand: [44, 68], hand2: [76, 68], foot: [36, 94], foot2: [84, 94], knee: 1, over: [o(31, 74, 4, false), o(89, 74, 4, false), pil(24, 60, 10, 60), pil(96, 60, 110, 60)] },
+  },
+  'utrotasjon-kabel': {
+    base: [r(106, 10, 9, 91)], labels: ['Start, forfra', 'Slutt, forfra'],
+    a: { ...front, hip: [52, 53], foot: [45, 97], foot2: [59, 97], hand: [57, 41], elbow: 1, hand2: [66, 53], over: [tynn(57, 41, 107, 41)] },
+    b: { ...front, hip: [52, 53], foot: [45, 97], foot2: [59, 97], hand: [29, 40], elbow: -1, hand2: [66, 53], over: [tynn(29, 40, 107, 41), pil(34, 28, 20, 28)] },
+  },
+  'utrotasjon-side': {
+    a: { hip: [62, 92], lean: -90, hand: [49, 98], fore: 7, elbow: -1, hand2: [6, 96], side: true, shin: 11, foot: [94, 94], foot2: [94, 97], toe: 0 },
+    b: { hip: [62, 92], lean: -90, hand: [49, 74], elbow: 1, hand2: [6, 96], side: true, shin: 11, foot: [94, 94], foot2: [94, 97], toe: 0, props: [pil(66, 80, 62, 66)] },
+  },
+  'omvendt-flyes': {
+    base: [r(48, 56, 24, 6)], labels: ['Start, ovenfra', 'Slutt, ovenfra'],
+    a: { view: 'ovenfra', hip: [60, 74], nose: true, hand: [52, 46], hand2: [68, 46], elbow: -1, elbow2: 1, foot: [0, 0], over: [o(52, 46, 3, false), o(68, 46, 3, false)] },
+    b: { view: 'ovenfra', hip: [60, 74], nose: true, hand: [18, 68], hand2: [102, 68], elbow: -1, elbow2: 1, foot: [0, 0], over: [o(18, 68, 3, false), o(102, 68, 3, false), pil(34, 46, 20, 54), pil(86, 46, 100, 54)] },
+  },
+  'steg-opp': {
+    base: [r(64, 86, 34, 15), l(108, 30, 108, 101, 4), l(76, 50, 112, 27, 4)],
+    a: { hip: [54, 52], lean: 8, hand: [81, 46], hand2: [58, 53], foot: [74, 82], foot2: [50, 97] },
+    b: { hip: [76, 38.2], lean: 2, hand: [97, 36], hand2: [79, 39], foot: [76, 82], foot2: [72, 82], props: [pil(40, 60, 40, 40)] },
+  },
+  'ett-bein': {
+    single: true, labels: ['Stå rolig', 'Stå rolig'],
+    a: { hip: [58, 53], lean: 0, hand: [88, 44], hand2: [58, 53], foot: [58, 97], foot2: [44, 88], toe2: 40, props: [l(96, 48, 96, 101, 5), l(86, 48, 106, 48, 5)] },
+    b: { hip: [58, 53], lean: 0, hand: [88, 44], hand2: [58, 53], foot: [58, 97], foot2: [44, 88], toe2: 40, props: [l(96, 48, 96, 101, 5), l(86, 48, 106, 48, 5)] },
+  },
+  handklem: {
+    labels: ['Hold ballen', 'Klem rolig'],
+    a: { view: 'hånd', hip: [0, 0], hand: [0, 0], foot: [0, 0], props: [{ t: 'hånd', p: [60, 50, 1.4] }, { t: 'o', p: [60, 40, 13], c: 'vekt' }] },
+    b: { view: 'hånd', hip: [0, 0], hand: [0, 0], foot: [0, 0], props: [{ t: 'o', p: [60, 34, 13], c: 'vekt' }, { t: 'hånd', p: [60, 50, 1.4], closed: true }, pil(18, 42, 34, 42), pil(102, 42, 86, 42)] },
+  },
   kabelroing: {
     base: [r(24, 87, 36, 5), l(30, 92, 30, 101), l(54, 92, 54, 101), l(84, 68, 84, 94, 5), ...cable],
     a: { hip: [40, 80], lean: 8, hand: [71, 60], foot: [78, 84], toe: -80, props: [tynn(71, 60, 104, 62)] },

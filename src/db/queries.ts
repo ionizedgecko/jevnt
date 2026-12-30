@@ -2,6 +2,7 @@ import { goalFor, isBonus, isStrength, periodPosition, restartState, sessionsThi
 import { readinessOf, setsToday } from '../logic/form';
 import { estimateMinutes } from '../logic/estimate';
 import { lightMode } from '../logic/suggest';
+import { STEADY } from '../data/extras';
 import { PULL_AFTER } from '../data/ladders';
 import { endState, moveTo } from '../logic/move';
 import { easySets, easyWeekLeft, type Focus } from '../logic/periods';
@@ -23,7 +24,8 @@ export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Locatio
   const home = loc.id !== 'senter';
   const short = size === 'kort';
   const usual = await withFocus(short ? await shortItems(w) : await db.templateExercises.where('workoutId').equals(w.id).sortBy('order'), loc.id, plan.focus);
-  const items = size === 'lang' ? [...usual, ...longExtras(w, usual, phase === 'rolig' || !!plan.easyWeek)] : usual;
+  const extras = size === 'lang' ? longExtras(w, usual, phase === 'rolig' || !!plan.easyWeek, loc, await db.exercises.toArray()) : null;
+  const items = [...usual, ...(extras?.rows ?? [])];
   const setsNow = (n: number) => setsToday(plan.easyWeek && !short ? easySets(n) : n, readiness);
   const exercises = await db.exercises.bulkGet(items.map((i) => i.exerciseId));
   const rows = items.map((t, n) => {
@@ -34,8 +36,9 @@ export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Locatio
   });
   const minutes = estimateMinutes(rows.map((r, n) => ({
     targets: r.template, perSide: r.exercise.perSide, lightSets: LIGHT[lightMode(n, r.exercise.equipment, home, short)],
+    ...(STEADY.has(r.exercise.id) ? { setSec: r.goal.max * (r.exercise.perSide ? 2 : 1) + 15 } : {}),
   })), short ? shortRoutines(w, loc, switchSec) : size === 'lang' ? longRoutines(w, await db.workoutTemplates.where('programId').equals(w.programId).sortBy('order'), loc, switchSec) : routinesOf(w, loc, switchSec), phase);
-  return { workout: w, rows, minutes };
+  return { workout: w, rows, minutes, extras: extras && { ...extras, pool: (await db.exercises.bulkGet(extras.pool)) as Exercise[] } };
 }
 
 export async function todayView() {

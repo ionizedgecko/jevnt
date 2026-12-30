@@ -1,3 +1,4 @@
+import { STEADY } from '../data/extras';
 import { LADDERS, type LadderId, PULL_AFTER } from '../data/ladders';
 import { BAND, TOWEL } from '../data/programs';
 import { LOADS } from '../data/joints';
@@ -61,7 +62,7 @@ export async function periodReview(number: number) {
     return {
       exercise, locationId, place: placeName.get(locationId) ?? '', metric, times: points.length,
       first: first ? valueOf(metric, first) : null, last: last ? valueOf(metric, last) : null, change: changeOf(metric, points),
-      stuck: standsStill(past.filter((p) => p.sets.length), FIELD[exercise.type]), pain: pain.length, joints: [...new Set(pain.flatMap((e) => (e.pain!.joint ? [e.pain!.joint] : [])))],
+      stuck: !STEADY.has(exercise.id) && standsStill(past.filter((p) => p.sets.length), FIELD[exercise.type]), pain: pain.length, joints: [...new Set(pain.flatMap((e) => (e.pain!.joint ? [e.pain!.joint] : [])))],
     };
   }));
   const count = (f: (s: Session) => boolean) => period.sessions.filter(f).length;

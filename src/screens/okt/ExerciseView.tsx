@@ -10,6 +10,7 @@ import { Plates, PlateSteps } from '../../components/Plates';
 import { Sheet } from '../../components/Sheet';
 import { unlockAudio } from '../../components/signal';
 import { dayText, goalText, hurtText, kgUnit, setsText, setText } from '../../components/text';
+import { FEELS, STEADY } from '../../data/extras';
 import { GEAR, gearAnswer } from '../../data/gear';
 import { LOADS } from '../../data/joints';
 import { VARIANTS } from '../../data/variants';
@@ -78,7 +79,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   const marked = ready ? markOf(ex) : ex.clearedAt ? null : history.pain;
   const readiness = readinessOf(session.form);
   const proposal = propose({
-    type: exercise.type, scale, phase: session.phase, goal, now: session.startedAt, history: history.past ?? [], slow: ex.targets.slow, strength: history.strength ?? [], readiness,
+    type: exercise.type, scale, phase: session.phase, goal, now: session.startedAt, history: history.past ?? [], slow: ex.targets.slow, steady: STEADY.has(exercise.id), strength: history.strength ?? [], readiness,
     pain: !!marked, cleared: !!ex.clearedAt, chose: ex.chose, reference: loc.references[exercise.id], easyWeek: session.easyWeek, arrivedAt: history.arrivedAt,
   });
   const sore = soreJoints(session.form, LOADS[exercise.id] ?? []);
@@ -159,7 +160,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
 
   const edited = editing && rows[editing.slot];
   const editScale: Scale = editing?.field === 'kg' || !editing ? scale : { step: FIELD[editing.field].step };
-  const lastRow = rows.at(-1), canWait = !!onLater && !!active && !skipped;
+  const lastRow = rows.at(-1), canSkip = !!ex.extra && !!active && !skipped && work.length === 0, canWait = !canSkip && !!onLater && !!active && !skipped;
   const openedRow = opened === null ? undefined : rows[opened];
   const nameOf = (r: (typeof rows)[number]) => (r.type === 'arbeid' ? `Sett ${r.number}` : LINE_NAME[r.type]);
   const amountUnit = `${FIELD[amountField].unit}${exercise.perSide ? ' per side' : ''}`;
@@ -174,7 +175,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
         <div>
           <h1 class={exercise.name.length > 22 ? 'long' : undefined}>{exercise.name}</h1>
           {exercise.en && <p class="en">{exercise.en}</p>}
-          <p class="soft body">Mål: {goalText({ ...goal, sets: ex.skipped ?? (ex.plannedSets || goal.sets) }, exercise.type, exercise.perSide)}, skal kjennes {session.phase === 'rolig' ? 'lett' : 'passe'}</p>
+          <p class="soft body">Mål: {goalText({ ...goal, sets: ex.skipped ?? (ex.plannedSets || goal.sets) }, exercise.type, exercise.perSide)}, skal kjennes {FEELS[exercise.id] ?? (session.phase === 'rolig' ? 'lett' : 'passe')}</p>
         </div>
         {showOther && (
           <section class="panel" aria-label="Alternativ øvelse">
@@ -258,7 +259,8 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
       </main>
       <div class="foot last">
         {mini}
-        <div class={`actions tight${canWait ? ' four' : ''}`}>
+        <div class={`actions tight${canWait || canSkip ? ' four' : ''}`}>
+          {canSkip && <button class="plain" onClick={next.onClick}>Hopp over</button>}
           {canWait && <button class="plain" aria-label="Opptatt, ta senere" onClick={onLater}>Opptatt,<br />ta senere</button>}
           <button class="plain" onClick={() => setPanel('bytt')}>Bytt øvelse</button>
           <button class="plain" onClick={() => setPanel('notat')}>{ex.note ? 'Notat ✓' : 'Notat'}</button>

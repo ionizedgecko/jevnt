@@ -5,7 +5,7 @@ type Def = Omit<Exercise, 'createdAt' | 'updatedAt'>;
 const EN: Record<string, string> = {
   beinpress: 'Leg Press', 'rdl-manualer': 'Romanian Deadlift', 'rdl-stang': 'Romanian Deadlift', brystpress: 'Chest Press', 'skra-brystpress': 'Incline Press',
   kabelroing: 'Seated Cable Row', nedtrekk: 'Lat Pulldown', manualpress: 'Dumbbell Bench Press', 'assistert-pullup': 'Assisted Chin-up', 'skulderpress-maskin': 'Shoulder Press',
-  'glute-drive': 'Hip Thrust Machine', larcurl: 'Leg Curl', 'roing-bryststotte': 'Seated Row', 'enarms-roing': 'One-arm Row', skulderpress: 'Shoulder Press', sidehev: 'Lateral Raise', 'statisk-hold': "Farmer's Hold",
+  'glute-drive': 'Hip Thrust Machine', larcurl: 'Leg Curl', 'roing-bryststotte': 'Seated Row', 'enarms-roing': 'One-arm Row', skulderpress: 'Shoulder Press', sidehev: 'Lateral Raise', beinspark: 'Leg Extension', 'hofte-ut-maskin': 'Hip Abduction', 'utrotasjon-kabel': 'External Rotation', 'omvendt-flyes': 'Reverse Fly', 'statisk-hold': "Farmer's Hold",
 };
 const e = (
   id: string, name: string, primary: Def['primary'], secondary: Def['secondary'], equipment: Def['equipment'],
@@ -60,6 +60,14 @@ export const EXERCISES: Def[] = [
   e('beinloft-side', 'Sideliggende beinløft', 'sete', [], 'kropp', 'Gjør ferdig den ene siden, ta 10–15 sekunder pause, og ta den andre. Løft bare så høyt at hoften ligger stille.', [], 'kroppsvekt', true),
   // Ekstra i «Lang økt»
   e('larcurl', 'Lårcurl i maskin', 'bakside lår', [], 'maskin', 'Bøy knærne rolig, og brems hele veien tilbake.', ['kabel-pull-through', 'glute-drive']),
+  e('beinspark', 'Beinspark i maskin', 'forside lår', [], 'maskin', 'Bruk lett vekt. Strekk knærne rolig, og brems tilbake.', ['kneboy-stol', 'steg-opp']),
+  e('hofte-ut-maskin', 'Hofte ut til siden i maskin', 'sete', [], 'maskin', 'Press knærne rolig ut, og brems inn igjen.', ['beinloft-side', 'glute-drive']),
+  e('utrotasjon-kabel', 'Utoverrotasjon i kabel', 'skuldre', [], 'kabel', 'Bruk veldig lett vekt. Hold albuen inntil siden.', ['utrotasjon-side'], 'vekt', true),
+  e('utrotasjon-side', 'Sideliggende utoverrotasjon', 'skuldre', [], 'kropp', 'Hold albuen inntil siden, og løft hånden rolig.', ['skulderbladtrekk'], 'kroppsvekt', true),
+  e('omvendt-flyes', 'Omvendt flyes i maskin', 'skuldre', ['rygg'], 'maskin', 'Før armene rolig ut til siden med litt bøy i albuene.', ['roing-bryststotte', 'skulderbladtrekk']),
+  e('steg-opp', 'Steg opp på trinn', 'forside lår', ['sete'], 'kropp', 'Bruk et lavt trinn, og hold i noe stødig.', ['kneboy-stol', 'glute-bridge-gulv'], 'kroppsvekt', true),
+  e('ett-bein', 'Stå på ett bein', 'legger', ['sete'], 'kropp', 'Ha noe stødig i nærheten, så du kan støtte deg.', ['tahev-sittende', 'tahev'], 'tid', true),
+  e('handklem', 'Håndklem', 'underarmer', [], 'kropp', 'Klem rolig rundt en myk ball, med halv kraft.', [], 'tid', true),
   // Alternativer
   e('skra-brystpress', 'Skrå brystpress', 'bryst', ['skuldre', 'triceps'], 'maskin', 'Press skrått opp. Hold skuldrene nede og ryggen mot puten.', ['brystpress', 'manualpress', 'pushup-knestaende']),
   e('kabel-pull-through', 'Kabel pull-through', 'sete', ['bakside lår'], 'kabel', 'Skyv hoften bakover, og reis deg med setet.', ['glute-drive']),

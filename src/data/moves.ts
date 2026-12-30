@@ -34,7 +34,7 @@ export const MOVES: Move[] = [
   { id: 'armsirkler', name: 'Armsirkler', kind: 'bevegelse', reps: '10', unit: 'hver vei', cue: 'Start med små sirkler, og gjør dem større når det kjennes bra.' },
   { id: 'skulderblad', name: 'Skulderblad frem og tilbake', kind: 'bevegelse', reps: '10', cue: 'Hold armene rolige, og la bare skulderbladene bevege seg.' },
   { id: 'ryggrotasjon', name: 'Rolig rotasjon i ryggen', kind: 'bevegelse', reps: '6', unit: 'per side', cue: 'Vri rolig fra side til side uten å presse.' },
-  { id: 'veggpress', name: 'Armhevinger mot vegg', kind: 'bevegelse', reps: '8', cue: 'Hold kroppen rett. Stå nærmere veggen for å gjøre det lettere.' },
+  { id: 'veggpress', name: 'Push-ups mot vegg', kind: 'bevegelse', reps: '8', cue: 'Hold kroppen rett. Stå nærmere veggen for å gjøre det lettere.' },
   { id: 'smaledd', name: 'Ankler, håndledd og fingre', kind: 'bevegelse', sec: 30, cue: 'Små, rolige sirkler. Åpne og lukk hendene.' },
 
   { id: 'bakside-lar', name: 'Bakside lår, liggende', kind: 'tøy', sec: 30, sides: true, cue: 'Bruk stropp eller håndkle rundt foten. Kneet kan være litt bøyd.' },

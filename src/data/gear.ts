@@ -21,8 +21,8 @@ export const GEAR: Record<string, GearQuestion> = {
     o('hender', 'Bare hendene', 'Flett hendene bak låret, ikke bak kneet.', ['Ligg på ryggen, og trekk det ene kneet mot deg.', 'Flett hendene bak låret, ikke bak kneet.', 'Strekk kneet rolig til det strekker bak på låret.', 'Pust rolig, og hold.']),
   ] },
   'forside-lar': { gear: 'stropp', question: STROPP, options: [
-    o('stropp', 'Stropp', 'Legg stroppen rundt ankelen, og hold i noe stødig med den andre hånden.', ['Legg stroppen rundt ankelen før du reiser deg.', 'Hold i noe stødig, og hold stroppen bak deg.', 'Hold knærne ved siden av hverandre.', 'Før hælen rolig mot setet med stroppen.']),
-    o('handkle', 'Håndkle', 'Legg håndkleet rundt ankelen, og hold i noe stødig med den andre hånden.', ['Legg håndkleet rundt ankelen før du reiser deg.', 'Hold i noe stødig, og ta begge endene i én hånd bak deg.', 'Hold knærne ved siden av hverandre.', 'Før hælen rolig mot setet med håndkleet.']),
+    o('stropp', 'Stropp', 'Legg stroppen rundt ankelen, og hold i noe stødig med den andre hånden. Pass på at endene ikke ligger der du kan snuble i dem.', ['Legg stroppen rundt ankelen før du reiser deg.', 'Hold i noe stødig, og hold stroppen bak deg.', 'Hold knærne ved siden av hverandre.', 'Før hælen rolig mot setet med stroppen. Pass på at endene ikke ligger der du kan snuble i dem.']),
+    o('handkle', 'Håndkle', 'Legg håndkleet rundt ankelen, og hold i noe stødig med den andre hånden. Pass på at endene ikke ligger der du kan snuble i dem.', ['Legg håndkleet rundt ankelen før du reiser deg.', 'Hold i noe stødig, og ta begge endene i én hånd bak deg.', 'Hold knærne ved siden av hverandre.', 'Før hælen rolig mot setet med håndkleet. Pass på at endene ikke ligger der du kan snuble i dem.']),
     o('hender', 'Bare hendene', 'Ta tak rundt ankelen eller i buksebeinet, og hold i noe stødig.', ['Hold i noe stødig.', 'Bøy kneet, og ta tak rundt ankelen eller i buksebeinet.', 'Hold knærne ved siden av hverandre, og før hælen rolig mot setet.']),
   ] },
   firetall: { gear: 'stropp', question: STROPP, options: [

@@ -3,8 +3,8 @@ export interface Guide { steps: string[]; mistake: string; joints?: string; musc
 const g = (steps: string[], mistake: string, joints?: string, muscles?: string): Guide => ({ steps, mistake, ...(joints ? { joints } : {}), ...(muscles ? { muscles } : {}) });
 
 export const GUIDES: Record<string, Guide> = {
-  beinpress: g(['Sett deg med hele ryggen og setet mot puten.', 'Plasser føttene i hoftebredde midt på platen.', 'Senk rolig til en dybde som kjennes god.', 'Press med hele foten, og stopp rett før knærne er helt strake.'],
-    'Å gå så dypt at setet løfter seg fra puten.', 'Knær: Gå mindre dypt, eller flytt føttene litt høyere på platen.'),
+  beinpress: g(['Sett deg med hele ryggen og rumpa mot puten.', 'Plasser føttene i hoftebredde midt på platen.', 'Senk rolig til en dybde som kjennes god.', 'Press med hele foten, og stopp rett før knærne er helt strake.'],
+    'Å gå så dypt at rumpa løfter seg fra puten.', 'Knær: Gå mindre dypt, eller flytt føttene litt høyere på platen.'),
   'rdl-manualer': g(['Løft vekten fra gulvet med bøyde knær og rak rygg.', 'Stå i hoftebredde med en manual i hver hånd og litt bøy i knærne.', 'Skyv hoften bakover, og la manualene følge lårene ned.', 'Stopp når det strammer bak på lårene, og før ryggen krummer seg.', 'Skyv hoften frem til du står rett.'],
     'Å bøye seg ned med rund rygg i stedet for å skyve hoften bakover.', 'Rygg: Stopp høyere oppe. Fingre: Prøv et tykkere grep eller lettere vekt.'),
   'rdl-stang': g(['Løft vekten fra gulvet med bøyde knær og rak rygg.', 'Stå i hoftebredde med stangen foran lårene og litt bøy i knærne.', 'Skyv hoften bakover, og la stangen følge lårene ned.', 'Stopp når det strammer bak på lårene, og før ryggen krummer seg.', 'Skyv hoften frem til du står rett.'],
@@ -74,7 +74,7 @@ export const GUIDES: Record<string, Guide> = {
     'Å sparke med beina for å komme opp.', 'Albuer og håndledd: Prøv det andre grepet. Skuldre: Gå et trinn tilbake hvis det klemmer.'),
 
   'kneboy-stol': g(['Sett en stødig stol med ryggen mot en vegg.', 'Stå rett foran stolen, omtrent i skulderbredde.', 'Skyv hoften bakover, og sett deg rolig ned.', 'Press gulvet fra deg, og reis deg uten fart.'],
-    'Å falle det siste stykket ned.', 'Knær: Bruk en høyere stol, eller legg en fast pute på setet. Føtter: Stå med vekten på hele foten.'),
+    'Å falle det siste stykket ned.', 'Knær: Bruk en høyere stol, eller legg en fast pute på stolen. Føtter: Stå med vekten på hele foten.'),
   'glute-bridge-gulv': g(['Ligg på ryggen med bøyde knær og føttene i hoftebredde.', 'Press hælene ned, og løft til kroppen er rett fra skulder til kne.', 'Klem setet et øyeblikk, og senk rolig.'],
     'Å løfte med korsryggen i stedet for setet.', 'Rygg: Løft litt lavere. Knær: Flytt føttene litt lenger frem.'),
   skulderbladtrekk: g(['Ligg på magen med armene langs siden og en tynn pute under pannen.', 'Trekk skulderbladene bakover og ned.', 'Løft brystet og hendene litt fra gulvet.', 'Hold i ett sekund, og senk rolig.'],

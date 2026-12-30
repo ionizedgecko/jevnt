@@ -77,7 +77,7 @@ export const PROGRAMS: ProgramDef[] = [
       {
         id: 'senter-b', name: 'Økt B', short: 'Styrke og kroppsvekt',
         routines: [
-          gymWarmup(['Knebøy uten vekt til boks × 8', 'Seteløft × 10', 'Skulderblad frem og tilbake × 10', 'Armhevinger mot vegg × 8']),
+          gymWarmup(['Knebøy uten vekt til boks × 8', 'Seteløft × 10', 'Skulderblad frem og tilbake × 10', 'Push-ups mot vegg × 8']),
           gymStretch(['Sete, liggende «firetall», 2 × 30 sek per side', 'Forside lår, stående med støtte, 2 × 30 sek per side', 'Legg mot vegg, 2 × 30 sek per side', 'Bryst i dørkarm, 2 × 30 sek', 'Skulder, arm på tvers av brystet, 2 × 30 sek per side']),
         ],
         items: [

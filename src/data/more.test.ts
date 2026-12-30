@@ -39,3 +39,10 @@ it('har skrå brystpress som egen øvelse, med engelske navn på begge', () => {
   expect(by('brystpress').alternatives.at(-1)).toBe('skra-brystpress');
   for (const e of EXERCISES) if (e.en) expect(e.en, e.id).not.toBe(e.name);
 });
+
+it('holder push-ups mot vegg i oppvarmingen og i styrken fra hverandre, selv om navnet er likt', () => {
+  const warm = MOVES.find((m) => m.id === 'veggpress')!, strength = EXERCISES.find((e) => e.id === 'pushup-vegg')!;
+  expect(warm.name).toBe(strength.name);
+  expect(EXERCISES.some((e) => e.id === warm.id)).toBe(false);
+  expect(MOVES.some((m) => m.id === strength.id)).toBe(false);
+});

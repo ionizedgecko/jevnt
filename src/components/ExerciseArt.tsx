@@ -1,0 +1,103 @@
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { imagesOf } from '../db/images';
+import type { Exercise } from '../types';
+import { useLive } from './hooks';
+import { Icon } from './Icon';
+import { Sheet } from './Sheet';
+
+type Art = typeof import('../data/art');
+let loaded: Art | undefined;
+let loading: Promise<Art> | undefined;
+/** Henter tegninger og forklaringer fra appens egne filer. Feiler det, prøves det igjen neste gang. */
+export function loadArt(): Promise<Art | undefined> {
+  loading ??= import('../data/art');
+  return loading.then((m) => (loaded = m), () => { loading = undefined; return undefined; });
+}
+function useArt(): Art | undefined {
+  const [art, setArt] = useState(loaded);
+  useEffect(() => { if (!art) void loadArt().then(setArt); }, []);
+  return art;
+}
+
+type Frame = 'a' | 'b';
+/** Øvelser har muskler i databasen. Oppvarming og tøying har dem i forklaringen. */
+type Subject = Pick<Exercise, 'id' | 'name'> & Partial<Pick<Exercise, 'primary' | 'secondary'>>;
+
+function Figure({ art, id, name, frame }: { art: Art; id: string; name: string; frame: Frame }) {
+  const d = art.DRAWINGS[id]!;
+  const html = useMemo(() => art.figureSvg(d, frame), [id, frame]);
+  const label = d.labels === null ? '' : (d.labels ?? ['Start', 'Slutt'])[frame === 'a' ? 0 : 1];
+  const stretch = frame === 'b' && !!d.b.mark;
+  return (
+    <span class="figure">
+      <span role="img" aria-label={`Tegning av ${name}${label ? `, ${label.toLowerCase()}` : frame === 'a' ? ', første stilling' : ', andre stilling'}`} dangerouslySetInnerHTML={{ __html: html }} />
+      {label && <span class="caption">{label}{stretch && <b>Skal strekke her</b>}</span>}
+    </span>
+  );
+}
+
+/** Egne bilder når de finnes, ellers tegningen. Er de skjult eller mangler, vises bare «Slik gjør du». */
+export function ExerciseArt({ id, name, hidden, onOpen }: { id: string; name: string; hidden?: boolean; onOpen: () => void }) {
+  const images = useLive(() => imagesOf(id), [id]);
+  const art = useArt();
+  if (!images || !art) return null;
+  const own = images.length > 0;
+  if (hidden || (!own && !art.DRAWINGS[id])) {
+    return art.GUIDES[id] || own ? <button class="plain small how" onClick={onOpen}>Slik gjør du<Icon name="hoyre" small /></button> : null;
+  }
+  return (
+    <button class={own ? 'own-images' : 'art'} aria-label={`Slik gjør du ${name}. Vis større`} onClick={onOpen}>
+      {own ? images.map((i) => <img key={i.id} src={i.data} width={i.width} height={i.height} alt={`${name}, eget bilde ${i.slot + 1}`} />)
+        : <><Figure art={art} id={id} name={name} frame="a" /><Figure art={art} id={id} name={name} frame="b" /></>}
+    </button>
+  );
+}
+
+/** Stort bilde: egne bilder først, og tegningen under. */
+export function GuidePicture({ exercise: x }: { exercise: Subject }) {
+  const images = useLive(() => imagesOf(x.id), [x.id]);
+  const art = useArt();
+  const [frame, setFrame] = useState<Frame>('a');
+  if (!images || !art) return null;
+  const d = art.DRAWINGS[x.id];
+  const labels = d?.labels ?? (d?.labels === null ? ['Bilde 1', 'Bilde 2'] : ['Start', 'Slutt']);
+  if (!d && !images.length) return null;
+  return (
+    <div class="stack">
+      {images.map((i) => <img key={i.id} class="own-image" src={i.data} width={i.width} height={i.height} alt={`${x.name}, eget bilde ${i.slot + 1}`} />)}
+      {d && (
+        <>
+          <div class="large"><Figure art={art} id={x.id} name={x.name} frame={frame} /></div>
+          <div class="segments" role="group" aria-label="Velg tegning">
+            {(['a', 'b'] as const).map((f, i) => <button key={f} aria-pressed={f === frame} onClick={() => setFrame(f)}>{labels[i]}</button>)}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Muskler, steg, vanlig feil og tilpasning. */
+export function GuideText({ exercise: x, onImages }: { exercise: Subject; onImages: () => void }) {
+  const art = useArt();
+  if (!art) return null;
+  const g = art.GUIDES[x.id];
+  const muscles = g?.muscles ?? [x.primary, ...(x.secondary ?? [])].filter(Boolean).join(', ');
+  return (
+    <>
+      {muscles && <p><span class="muted">Muskler: </span>{muscles.charAt(0).toUpperCase() + muscles.slice(1)}</p>}
+      {g && (
+        <>
+          <ol class="routine">{g.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+          <div><h3>Vanlig feil</h3><p class="soft">{g.mistake}</p></div>
+          {g.joints && <div><h3>Tilpasning</h3><p class="soft">{g.joints}</p></div>}
+        </>
+      )}
+      <button class="wide" onClick={onImages}>Egne bilder</button>
+    </>
+  );
+}
+
+export function GuideSheet({ exercise, onImages, onClose }: { exercise: Subject; onImages: () => void; onClose: () => void }) {
+  return <Sheet title={exercise.name} onClose={onClose}><GuidePicture exercise={exercise} /><GuideText exercise={exercise} onImages={onImages} /></Sheet>;
+}

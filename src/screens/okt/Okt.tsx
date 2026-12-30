@@ -138,7 +138,7 @@ export function Okt() {
   } else if (ex && exercises[index]) {
     const next = nextAfter(index);
     view = (
-      <ExerciseView key={ex.id + ex.exerciseId} session={session} ex={ex} exercise={exercises[index]} loc={loc} sets={sets.filter((s) => s.sessionExerciseId === ex.id)}
+      <ExerciseView hideArt={!!settings.hideArt} key={ex.id + ex.exerciseId} session={session} ex={ex} exercise={exercises[index]} loc={loc} sets={sets.filter((s) => s.sessionExerciseId === ex.id)}
         header={header(`Øvelse ${index + 1} av ${exs.length}`, index)} mini={mini} next={next}
         swipe={{
           onTouchStart: (e) => { const t = e.touches[0]!; touch.current = { x: t.clientX, y: t.clientY }; },

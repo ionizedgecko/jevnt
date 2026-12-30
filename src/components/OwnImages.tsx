@@ -6,17 +6,6 @@ import { Sheet } from './Sheet';
 
 interface Props { id: string; name: string }
 
-/** Mine egne bilder av øvelsen, side om side. Trykk åpner dem stort. Viser ingenting når det ikke finnes bilder. */
-export function OwnImages({ id, name, onOpen }: Props & { onOpen: () => void }) {
-  const images = useLive(() => imagesOf(id), [id]);
-  if (!images?.length) return null;
-  return (
-    <button class="own-images" aria-label={`Vis bildene av ${name} større`} onClick={onOpen}>
-      {images.map((i) => <img key={i.id} src={i.data} width={i.width} height={i.height} alt={`${name}, eget bilde ${i.slot + 1}`} />)}
-    </button>
-  );
-}
-
 /** Panel for å ta, velge, bytte og slette bilder. */
 export function ImageSheet({ id, name, onClose }: Props & { onClose: () => void }) {
   const images = useLive(() => imagesOf(id), [id]);

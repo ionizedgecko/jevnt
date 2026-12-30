@@ -81,6 +81,7 @@ export function Mer() {
       <section class="group">
         <h2>Under økten</h2>
         <ul class="list end">
+          <li class="flat"><Switch checked={!settings.hideArt} onChange={(on) => set({ hideArt: !on })}>Vis bilder av øvelsene</Switch></li>
           <li class="flat"><Switch checked={settings.sound} onChange={(on) => set({ sound: on })}>Lyd når pausen er over</Switch></li>
           <li class="flat"><Switch checked={settings.vibration} onChange={(on) => set({ vibration: on })}>Vibrasjon når pausen er over</Switch></li>
           <li><button class="item" onClick={() => { unlockAudio(); setTest(signal(true, true)); }}><span>Test lyd og vibrasjon</span><Icon name="hoyre" small /></button></li>

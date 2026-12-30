@@ -4,10 +4,12 @@ import { ExercisePicker } from '../../components/ExercisePicker';
 import { useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { Keypad } from '../../components/Keypad';
-import { ImageSheet, OwnImages } from '../../components/OwnImages';
+import { ExerciseArt, GuideSheet } from '../../components/ExerciseArt';
+import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { unlockAudio } from '../../components/signal';
 import { dayText, goalText, kgUnit, setText } from '../../components/text';
+import { db } from '../../db/db';
 import { exerciseHistory } from '../../db/queries';
 import { completeSet, patchExercise, patchSession, patchSet, setStep, swapExercise, undoSet, type SetValues } from '../../db/sessions';
 import { kg, num } from '../../logic/format';
@@ -28,15 +30,15 @@ const FIELD: Record<Exclude<Field, 'kg'>, { unit: string; name: string; step: nu
   reps: { unit: 'reps', name: 'Reps', step: 1 }, meters: { unit: 'm', name: 'Meter', step: 5 }, seconds: { unit: 'sek', name: 'Sekunder', step: 5 },
 };
 
-interface Props { session: Session; ex: SessionExercise; exercise: Exercise; loc: Location; sets: SetRow[];
+interface Props { hideArt: boolean; session: Session; ex: SessionExercise; exercise: Exercise; loc: Location; sets: SetRow[];
   header: ComponentChildren; mini: ComponentChildren; next: { action: string; onClick: () => void; skip?: { action: string; onClick: () => void } };
   swipe: { onTouchStart: (e: TouchEvent) => void; onTouchEnd: (e: TouchEvent) => void };
 }
 
-export function ExerciseView({ session, ex, exercise, loc, sets, header, mini, next, swipe }: Props) {
+export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header, mini, next, swipe }: Props) {
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [editing, setEditing] = useState<{ slot: number; field: Field } | null>(null);
-  const [panel, setPanel] = useState<'smerte' | 'bytt' | 'notat' | 'bilder' | null>(null);
+  const [panel, setPanel] = useState<'smerte' | 'bytt' | 'notat' | 'bilder' | 'guide' | null>(null);
   const [opened, setOpened] = useState<number | null>(null);
   const history = useLive(() => exerciseHistory(session.id, session.locationId, exercise), [session.id, exercise.id]);
   if (!history) return <main>{header}</main>;
@@ -107,13 +109,13 @@ export function ExerciseView({ session, ex, exercise, loc, sets, header, mini, n
 
   return (
     <>
-      <main {...swipe}>
+      <main class="exercise" {...swipe}>
         {header}
         <div>
           <h1>{exercise.name}</h1>
           <p class="soft body">Mål: {goalText({ ...goal, sets: ex.plannedSets || goal.sets }, exercise.type, exercise.perSide)}, skal kjennes {session.phase === 'rolig' ? 'lett' : 'passe'}</p>
         </div>
-        <OwnImages id={exercise.id} name={exercise.name} onOpen={() => setPanel('bilder')} />
+        <ExerciseArt id={exercise.id} name={exercise.name} hidden={hideArt} onOpen={() => setPanel('guide')} />
         <div class="facts small muted">
           {ex.pain && <p class="warn">Markert: gjør vondt{ex.pain.joint ? ` (${ex.pain.joint})` : ''}. Ikke øk vekten.</p>}
           {!ex.pain && history.pain && <p class="warn">Forrige gang gjorde denne vondt{history.pain.joint ? ` (${history.pain.joint})` : ''}. Vurder et alternativ.</p>}
@@ -121,7 +123,6 @@ export function ExerciseView({ session, ex, exercise, loc, sets, header, mini, n
           {work.length === 0 && <p>{reason({ type: exercise.type, last: history.last, reference, scale }, session.phase === 'rolig')}</p>}
           {work.length === 0 && light.length > 0 && <p class="soft">Lette sett først: {light.map((l) => `${kg(l.kg)}${exercise.type === 'assistert' ? ' hjelp' : ''} × ${l.reps}`).join(', ')}</p>}
           {history.note && <p class="soft">Notat fra sist: {history.note}</p>}
-          <p>{exercise.cue}</p>
         </div>
 
         <section class="sets" aria-label="Sett">
@@ -153,13 +154,14 @@ export function ExerciseView({ session, ex, exercise, loc, sets, header, mini, n
           <div class="row">
             <button class="plain small" onClick={() => patchExercise(ex.id, { plannedSets: slots + 1 })}>+ Sett</button>
             <button class="plain small" disabled={!lastRow || !!lastRow.done} onClick={() => patchExercise(ex.id, { plannedSets: slots - 1 })}>− Sett</button>
-            <button class="plain small push" onClick={() => setPanel('bilder')}>Egne bilder</button>
+            <button class="plain small push" onClick={() => db.settings.update('app', { hideArt: !hideArt, updatedAt: Date.now() })}>{hideArt ? 'Vis bilder' : 'Skjul bilder'}</button>
           </div>
         </section>
+        <p class="small muted">{exercise.cue}</p>
       </main>
       <div class="foot last">
         {mini}
-        <div class="actions">
+        <div class="actions tight">
           <button class="plain" onClick={() => setPanel('bytt')}>Bytt øvelse</button>
           <button class="plain" onClick={() => setPanel('notat')}>{ex.note ? 'Notat ✓' : 'Notat'}</button>
           <button class="plain warn" onClick={() => setPanel('smerte')}>Gjør vondt</button>
@@ -175,6 +177,7 @@ export function ExerciseView({ session, ex, exercise, loc, sets, header, mini, n
           amount={{ field: amountField, name: FIELD[amountField].name, unit: amountUnit }}
           onEdit={(field) => setEditing({ slot: openedRow.slot, field })} onUndo={() => undo(openedRow.done!)} onClose={() => setOpened(null)} />
       )}
+      {panel === 'guide' && <GuideSheet exercise={exercise} onImages={() => setPanel('bilder')} onClose={() => setPanel(null)} />}
       {panel === 'bilder' && <ImageSheet id={exercise.id} name={exercise.name} onClose={() => setPanel(null)} />}
       {panel === 'notat' && (
         <Sheet title="Notat til neste gang" onClose={() => setPanel(null)}>

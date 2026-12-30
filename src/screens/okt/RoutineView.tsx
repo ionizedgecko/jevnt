@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ImageSheet, OwnImages } from '../../components/OwnImages';
+import { ExerciseArt, GuideSheet } from '../../components/ExerciseArt';
+import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { signal, unlockAudio } from '../../components/signal';
 import { MOVES } from '../../data/moves';
@@ -11,7 +12,7 @@ import { adjust, advance, entering, goBack, pause, resume, type Step, SWITCH_SEC
 import type { RoutineRun, RoutineStep, Session, Settings } from '../../types';
 
 interface Props {
-  session: Session; view: View; done: RoutineStep[]; ended: boolean; settings: Pick<Settings, 'sound' | 'vibration' | 'switchSec'>; changes: NamedChanges | null;
+  session: Session; view: View; done: RoutineStep[]; ended: boolean; settings: Pick<Settings, 'sound' | 'vibration' | 'switchSec' | 'hideArt'>; changes: NamedChanges | null;
   header: (title: string, count: number, index: number, done: boolean[]) => ComponentChildren; mini: ComponentChildren;
   /** Det som kommer etter hele delen. */
   next: { action: string; onClick: () => void }; onSkipAll: () => void;
@@ -21,7 +22,7 @@ const detail = (s: Step) => [s.side && `${s.side} side`, s.rounds > 1 && `runde 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export function RoutineView({ session, view, done, ended, settings, changes, header, mini, next, onSkipAll }: Props) {
-  const [panel, setPanel] = useState<'tilpass' | 'bytt' | 'standard' | 'bilder' | null>(null);
+  const [panel, setPanel] = useState<'tilpass' | 'bytt' | 'standard' | 'bilder' | 'guide' | null>(null);
   const [undo, setUndo] = useState<(Undo & { text: string }) | null>(null);
   const switchSec = settings.switchSec ?? SWITCH_SEC;
   const [, redraw] = useState(0);
@@ -122,7 +123,7 @@ export function RoutineView({ session, view, done, ended, settings, changes, hea
               </>
             )}
           </div>
-          <OwnImages id={move.id} name={move.name} onOpen={() => setPanel('bilder')} />
+          <ExerciseArt id={move.id} name={move.name} hidden={settings.hideArt} onOpen={() => setPanel('guide')} />
           <p class="soft body">{text}</p>
           {move.kind === 'tøy' && <p class="small muted">Det skal stramme, men ikke gjøre vondt. Hopp over et ledd som er hovent, varmt eller verre enn vanlig.</p>}
         </div>
@@ -146,11 +147,11 @@ export function RoutineView({ session, view, done, ended, settings, changes, hea
       {panel === 'tilpass' && (
         <Sheet title={move.name} onClose={() => setPanel(null)}>
           <ul class="list">
+            <li><button class="item" onClick={() => setPanel('guide')}><span>Slik gjør du<small>Tegning, forklaring og egne bilder</small></span></button></li>
             {others.length > 0 && <li><button class="item" onClick={() => setPanel('bytt')}><span>Bytt for godt<small>Velg en annen øvelse i stedet</small></span></button></li>}
             <li><button class="item" disabled={single} onClick={() => change(move.id, null, `${move.name} er fjernet`)}>
               <span>Fjern for godt<small>{single ? 'Den eneste øvelsen her. Du kan hoppe over i stedet.' : 'Den kommer ikke tilbake i senere økter'}</small></span></button></li>
             {!running && <li><button class="item" onClick={async () => { setPanel(null); await leave('hoppet over'); }}><span>Hopp over bare nå</span></button></li>}
-            <li><button class="item" onClick={() => setPanel('bilder')}><span>Egne bilder<small>Ta eller velg ett eller to</small></span></button></li>
           </ul>
           {view.part === 'toying' && !session.stretch && (
             <>
@@ -174,6 +175,7 @@ export function RoutineView({ session, view, done, ended, settings, changes, hea
           <p class="small muted">Endringer gjelder alle øktene på dette stedet.</p>
         </Sheet>
       )}
+      {panel === 'guide' && <GuideSheet exercise={move} onImages={() => setPanel('bilder')} onClose={() => setPanel(null)} />}
       {panel === 'bilder' && <ImageSheet id={move.id} name={move.name} onClose={() => setPanel(null)} />}
       {panel === 'standard' && changes && (
         <Sheet title="Tilbake til standardlisten?" onClose={() => setPanel(null)}>

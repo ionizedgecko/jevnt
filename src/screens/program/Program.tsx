@@ -3,7 +3,8 @@ import { useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { STEPS } from '../../components/Keypad';
 import { PlaceButton, PlaceList } from '../../components/PlaceSheet';
-import { ImageSheet, OwnImages } from '../../components/OwnImages';
+import { GuidePicture, GuideText } from '../../components/ExerciseArt';
+import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { goalText, muscleText } from '../../components/text';
 import { db } from '../../db/db';
@@ -62,13 +63,11 @@ export function Program() {
       {images && <ImageSheet id={images.id} name={images.name} onClose={() => setImages(null)} />}
       {row && scale && (
         <Sheet title={row.exercise.name} onClose={() => setOpen(null)}>
-          <OwnImages id={row.exercise.id} name={row.exercise.name} onOpen={showImages} />
-          <p class="soft small">{row.exercise.cue}</p>
+          <GuidePicture exercise={row.exercise} />
           <ul class="list">
             <li class="row between"><span>Mål</span><span class="soft">{goalText(row.goal, row.exercise.type, row.exercise.perSide)}</span></li>
             <li class="row between"><span>Hvile</span><span class="soft">{row.template.restSec} sekunder</span></li>
             {row.exercise.type !== 'kroppsvekt' && <li class="row between"><span>Vektsteg</span><span class="soft">{'step' in scale ? `${num(scale.step)} kg` : 'Regnes ut fra skivene dine'}</span></li>}
-            <li><button class="item" onClick={showImages}><span>Egne bilder</span><Icon name="hoyre" small /></button></li>
           </ul>
           {row.exercise.type !== 'kroppsvekt' && 'step' in scale && (
             <>
@@ -78,6 +77,7 @@ export function Program() {
               </div>
             </>
           )}
+          <GuideText exercise={row.exercise} onImages={showImages} />
         </Sheet>
       )}
     </>

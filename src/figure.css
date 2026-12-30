@@ -1,0 +1,46 @@
+/* Tegninger av øvelsene */
+.figur { display: block; width: 100%; height: auto; }
+.figur * { stroke-linecap: round; stroke-linejoin: round; }
+.f-gulv { stroke: var(--edge); stroke-width: 1.5; }
+.f-utstyr { stroke: var(--low); stroke-width: 3; fill: none; }
+.f-tynn { stroke: var(--edge); stroke-width: 1.4; fill: none; }
+.f-vekt { stroke: var(--accent); stroke-width: 3; fill: none; }
+.f-pil { stroke: var(--accent); stroke-width: 2.4; fill: none; }
+.f-utstyr.f-flate { fill: var(--low); stroke: none; }
+.f-vekt.f-flate { fill: var(--accent); stroke: none; }
+.f-ring { fill: none; }
+.f-arm, .f-bein, .f-kropp, .f-hals { fill: none; stroke: var(--soft); }
+.f-kant { fill: none; stroke: var(--card); stroke-width: 9; }
+.f-arm { stroke-width: 5.5; }
+.f-bein { stroke-width: 7; }
+.f-kropp { stroke-width: 12; }
+.f-hals { stroke-width: 5; }
+.f-bak { stroke: var(--edge); }
+.f-strekk { fill: none; stroke: var(--accent); stroke-width: 7; }
+.f-strekk.bred { stroke-width: 11; }
+.f-strekk.smal { stroke-width: 5; }
+.f-arm.f-gronn { stroke: var(--accent); }
+.f-hånd { fill: none; stroke: var(--soft); }
+.f-hånd.kant { stroke: var(--card); }
+.f-bryst { fill: var(--soft); stroke: var(--soft); stroke-width: 7; }
+.f-hode { fill: var(--soft); }
+
+/* Rammen rundt tegningene. Kantene rundt armene har kortfargen, så bakgrunnen må være den samme. */
+.art { width: 100%; padding: .4rem .5rem; border-radius: 18px; background: var(--card); gap: 4px; justify-content: center; align-items: flex-start; font-weight: 400; }
+.figure { display: block; min-width: 0; text-align: center; }
+.art .figure { flex: 1 1 0; }
+.art .figur { height: 6.5rem; }
+.caption { display: block; font-size: .875rem; line-height: 1.25; color: var(--muted); }
+.caption b { display: block; color: var(--accent); font-weight: 600; }
+.large .figur { height: auto; max-height: min(20rem, 42dvh); }
+.how { justify-self: start; align-self: flex-start; padding-left: 0; gap: .25rem; }
+.guide .how { align-self: center; justify-self: center; }
+/* Lave skjermer: tegningen står under navnet, men mindre, så vekt, reps og «Fullfør sett» får plass. */
+@media (max-height: 48rem) { .exercise .art .figur { height: 4rem; } .exercise .own-images img { height: 5.5rem; } }
+@media (max-height: 43.5rem) { .exercise .art { padding: .2rem .5rem; } .exercise .art .figur { height: 2.75rem; } .exercise .own-images img { height: 3.75rem; } }
+@media (max-height: 48rem) {
+  main.exercise { gap: .6rem; padding-top: calc(.75rem + env(safe-area-inset-top)); }
+  .exercise h1 { font-size: 1.625rem; }
+  .exercise .facts { gap: .1rem; }
+  .exercise .active-set { padding: .5rem 1rem .75rem; gap: 6px; }
+}

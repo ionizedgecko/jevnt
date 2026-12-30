@@ -117,6 +117,8 @@ export interface Settings extends Row {
   switchSec?: number; theme: 'mørk' | 'lys';
   /** Om egne bilder skal være med i sikkerhetskopien. Mangler den, er de med. */
   backupImages?: boolean;
+  /** Skjuler tegninger og egne bilder under økten. Forklaringen kan fortsatt åpnes. */
+  hideArt?: boolean;
   sessionsAtBackup: number; lastBackupAt: number | null; seedVersion: number;
 }
 

@@ -1,13 +1,18 @@
 import { render } from 'preact';
 import { App } from './app';
+import { loadArt } from './components/ExerciseArt';
 import { ensureSeed } from './db/seed';
 import { purgeDiscarded } from './db/sessions';
 import '@fontsource-variable/figtree/index.css';
 import './styles.css';
+import './figure.css';
 
 const root = document.getElementById('app')!;
 ensureSeed().then(purgeDiscarded).then(
-  () => render(<App />, root),
+  () => {
+    render(<App />, root);
+    setTimeout(() => void loadArt(), 1500);
+  },
   (e: unknown) => {
     console.error(e);
     render(

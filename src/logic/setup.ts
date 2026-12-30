@@ -1,10 +1,9 @@
 import { EXERCISES } from '../data/exercises';
 import { extraOf } from '../data/extras';
-import { GUIDES } from '../data/guides';
-import { BODY_TIPS, JOINT_LOAD, JOINT_TIPS } from '../data/joints';
 import { LADDERS, PULL_AFTER } from '../data/ladders';
-import type { Move } from '../data/moves';
-import type { Answers, Exercise, FocusArea, HomeGear, Joint, Location, Phase, RoutinePart, Targets } from '../types';
+import { MARCH, type Move, MOVES } from '../data/moves';
+import type { Answers, Exercise, FocusArea, HomeGear, Location, Phase, RoutinePart, Targets } from '../types';
+import { asGood, better, LAST, level, loadOn, muchOn, NEVER, type Part, partOf, sameKind, samePart } from './joints';
 import { estimateMinutes } from './estimate';
 import { equipmentAt, hasGear } from './place';
 import { goalFor } from './plan';
@@ -15,39 +14,17 @@ import { LIGHT, lightMode } from './suggest';
 export interface BaseWorkout { id: string; name: string; items: ({ exerciseId: string } & Targets)[]; routines: { part: RoutinePart; moves: Move[] }[] }
 export interface BasePlace { id: string; workouts: BaseWorkout[]; /** Runder med tøying som standard. */ rounds: number; stretch?: { sec?: number; rounds?: number } }
 export interface PlanRow { key: string; exerciseId: string; targets: Targets; /** Øvelsen som sto der før. */ from: string; why?: string; focus?: boolean; afterEasy?: boolean }
-export interface PlanWorkout { id: string; name: string; rows: PlanRow[]; /** Det som er tatt ut eller kortet ned. */ out: string[]; /** Deler av kroppen som ikke er med. */ missing: string[]; spin: boolean; stretch: Stretch }
+export interface PlanWorkout { id: string; name: string; rows: PlanRow[]; /** Det som er tatt ut eller kortet ned. */ out: string[]; /** Deler av kroppen som ikke er med. */ missing: string[]; spin: boolean; /** Oppvarming med marsj, fordi tredemølle mangler. */ march?: boolean; stretch: Stretch }
 export type Stretch = { sec?: number; rounds?: number } | null;
 export interface PlacePlan { id: string; workouts: PlanWorkout[] }
-export interface Proposal { places: PlacePlan[]; main: string; days: number; start: 'rolig' | 'vanlig'; cardio: number; notes: string[] }
+export interface Proposal { places: PlacePlan[]; main: string; days: number; start: 'rolig' | 'vanlig' | 'fortsett'; cardio: number; notes: string[] }
 
 const KNOWN = new Map(EXERCISES.map((e) => [e.id, e]));
 const ex = (id: string) => KNOWN.get(id)!;
 const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const and = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} og ${l.at(-1)}`);
 
-export type Part = 'Knebøy eller beinpress' | 'Hofteøvelse' | 'Press' | 'Trekk';
-const PART: Partial<Record<Exercise['primary'], Part>> = { 'forside lår': 'Knebøy eller beinpress', 'bakside lår': 'Hofteøvelse', sete: 'Hofteøvelse', bryst: 'Press', rygg: 'Trekk' };
-export const partOf = (id: string): Part | null => PART[ex(id).primary] ?? null;
-
-/** Bare en del av bevegelsen, eller trinn som er for lette eller for tunge. Foreslås bare når alt annet er valgt bort. */
-const LAST = new Set(['larcurl', 'beinspark', 'hofte-ut-maskin', 'beinloft-side', 'puteklem', 'heng', 'skulderblad-heng', 'senkefase', 'pullup', 'pushup', 'pushup-lav-benk', 'steg-opp', 'skulderbladtrekk']);
-/** Foreslås aldri i stedet for en annen. */
-const NEVER = new Set(['utrotasjon-kabel', 'utrotasjon-side', 'omvendt-flyes', 'ett-bein', 'handklem']);
-/** Omtrent hvor krevende øvelsen er, fra 1 til 5. Brukes når to øvelser belaster leddene like mye. */
-const LEVEL: Record<string, number> = { 'pushup-vegg': 1, puteklem: 1, 'pushup-hoy-benk': 2, 'pushup-lav-benk': 4, pushup: 5, 'kneboy-stol': 2, 'glute-bridge-gulv': 1, 'glute-bridge-ett-bein': 2, 'hoftehinge-ett-bein': 2, 'kabel-pull-through': 2, 'beinloft-side': 1, 'hofte-ut-maskin': 2, larcurl: 2, beinspark: 2, skulderbladtrekk: 1, 'handkle-roing': 2, 'strikk-roing': 2, 'dead-bug': 2, pallof: 2, 'sideplanke-kne': 2, 'tahev-sittende': 1, tahev: 2, sidehev: 2, heng: 3, pullup: 5, senkefase: 4 };
-const level = (id: string) => LEVEL[id] ?? 3;
 const isPush = (id: string) => LADDERS.push.steps.some((s) => s.id === id), isPull = (id: string) => LADDERS.pull.steps.some((s) => s.id === id);
-
-/** Samlet belastning på leddene: 1 for litt og 2 for mye. */
-export const loadOn = (id: string, joints: Joint[]): number => joints.reduce((n, j) => n + ({ litt: 1, mye: 2, ingen: 0 }[JOINT_LOAD[id]?.[j] ?? 'ingen']), 0);
-export const jointsHit = (id: string, joints: Joint[]): Joint[] => joints.filter((j) => JOINT_LOAD[id]?.[j]);
-
-const NAMES: Record<Joint, RegExp> = { kne: /kn[æe]/i, hofte: /hofte/i, ankel: /ankl/i, fot: /føtter/i, rygg: /rygg/i, nakke: /nakke/i, skulder: /skuldre/i, albue: /albue/i, håndledd: /håndledd|hender/i, fingre: /fingre|hender/i };
-/** Hva som kan tilpasses for leddene. Bruker rådet i forklaringen til øvelsen når det finnes. */
-export function careTips(id: string, joints: Joint[]): { joint: Joint; grade: 'litt' | 'mye'; tip: string }[] {
-  const said = [...(GUIDES[id]?.joints ?? '').matchAll(/([A-ZÆØÅ][a-zæøå ]*): (.*?)(?= [A-ZÆØÅ][a-zæøå ]*: |$)/g)];
-  return jointsHit(id, joints).map((joint) => ({ joint, grade: JOINT_LOAD[id]![joint]!, tip: said.find((m) => NAMES[joint].test(m[1]!))?.[2] ?? (ex(id).equipment === 'kropp' ? BODY_TIPS[joint] : undefined) ?? JOINT_TIPS[joint] }));
-}
 
 const EXTRA: Record<FocusArea, string[]> = {
   bein: ['larcurl', 'beinspark', 'steg-opp', 'kneboy-stol'], sete: ['hofte-ut-maskin', 'beinloft-side', 'glute-bridge-gulv'], rygg: ['roing-bryststotte', 'enarms-roing', 'skulderbladtrekk'],
@@ -69,14 +46,15 @@ export function targetsAs(id: string, t: Targets): Targets {
 }
 
 export interface Here { id: string; answers: Pick<Answers, 'joints' | 'avoid'>; loc: Pick<Location, 'id'> & Partial<Pick<Location, 'has' | 'dumbbells' | 'band'>> }
-/** Øvelser som kan stå i stedet, den beste først: minst belastning, så nærmest i vanskelighet. */
+/** Øvelser som kan stå i stedet, den beste først. */
 export function options(id: string, inWorkout: string[], h: Here, o: { all?: boolean; other?: string[] } = {}): string[] {
-  const { joints = [], avoid = [] } = h.answers, part = partOf(id), others = inWorkout.filter((x) => x !== id), gear = equipmentAt(h.loc);
+  const { joints = [], avoid = [] } = h.answers, others = inWorkout.filter((x) => x !== id), gear = equipmentAt(h.loc);
   const fits = (c: string) => c !== id && !NEVER.has(c) && !others.includes(c) && !avoid.includes(c) && gear.includes(ex(c).equipment) && hasGear(c, h.loc)
-    && !(isPush(c) && others.some(isPush)) && (part ? partOf(c) === part : ex(c).primary === ex(id).primary);
+    && !(isPush(c) && others.some(isPush)) && samePart(c, id);
   const found = EXERCISES.map((e) => e.id).filter(fits), first = found.filter((c) => !LAST.has(c));
   const place = (c: string) => { const n = ex(id).alternatives.indexOf(c); return n < 0 ? 99 : n; };
-  const score = (c: string) => [loadOn(c, joints), Math.abs(level(c) - level(id)), Number(!!o.other?.includes(c)), Number(ex(c).primary !== ex(id).primary), place(c)];
+  // I listen jeg velger fra, kommer minst belastning øverst. Når appen velger, går en like god øvelse av samme type foran.
+  const score = (c: string) => [...(o.all ? [loadOn(c, joints)] : [Number(!asGood(id, c)), Number(!sameKind(id, c)), muchOn(c, joints).length, loadOn(c, joints)]), Math.abs(level(c) - level(id)), Number(!!o.other?.includes(c)), Number(ex(c).primary !== ex(id).primary), place(c)];
   const sort = (l: string[]) => l.sort((a, b) => { const x = score(a), y = score(b), i = x.findIndex((n, k) => n !== y[k]); return i < 0 ? 0 : x[i]! - y[i]!; });
   return o.all ? [...sort(first), ...sort(found.filter((c) => LAST.has(c)))] : first.length ? sort(first) : sort(found);
 }
@@ -91,7 +69,7 @@ export function stretchFor(size: Answers['stretch'], rounds: number): Stretch {
 export function minutesOf(w: PlanWorkout, base: BasePlace, phase: Phase, switchSec?: number): number {
   const b = base.workouts.find((x) => x.id === w.id)!, rows = w.rows.filter((r) => phase === 'styrke' || !r.afterEasy);
   return estimateMinutes(rows.map((r, n) => ({ targets: r.targets, perSide: ex(r.exerciseId).perSide, lightSets: LIGHT[lightMode(n, ex(r.exerciseId).equipment, base.id !== 'senter')], ...(ex(r.exerciseId).type === 'tid' && extraOf(r.exerciseId) ? { setSec: goalFor(r.targets, phase).max * 2 + 15 } : {}) })),
-    b.routines.filter((r) => r.part !== 'kondisjon' || w.spin).map((r) => ({ part: r.part, minutes: routineMinutes(r.moves, r.part === 'toying' ? w.stretch ?? base.stretch : undefined, base.rounds, switchSec) })), phase).total;
+    b.routines.filter((r) => r.part !== 'kondisjon' || w.spin).map((r) => ({ part: r.part, minutes: routineMinutes(w.march && r.part === 'oppvarming' ? MARCH.map((id) => MOVES.find((m) => m.id === id)!) : r.moves, r.part === 'toying' ? w.stretch ?? base.stretch : undefined, base.rounds, switchSec) })), phase).total;
 }
 
 /** Delene av kroppen økten skulle hatt med, men som mangler. */
@@ -116,13 +94,13 @@ export function removeRow(w: PlanWorkout, row: PlanRow, base: BasePlace, avoid: 
   return { ...out, missing: missingNow(out, base, avoid, partOf(row.exerciseId)) };
 }
 
-export interface Known { /** Push-up-trinnet jeg er på. */ push?: string; pull?: string; places: string[]; main: string; days: number; locations: Here['loc'][]; switchSec?: number }
+export interface Known { /** Push-up-trinnet jeg er på. */ push?: string; pull?: string; places: string[]; main: string; days: number; locations: Here['loc'][]; /** Appen er i bruk fra før. */ used?: boolean; switchSec?: number }
 
 /** Spørsmålene i rekkefølge. Utstyr spørres det bare om når svaret betyr noe. */
 export const STEPS = ['sted', 'dager', 'start', 'ledd', 'mal', 'fokus', 'tid', 'erfaring', 'utstyr', 'toying', 'kondisjon'] as const;
 export type Step = (typeof STEPS)[number];
 export function stepsFor(a: Answers): Step[] {
-  return STEPS.filter((s, n) => n < 4 || (a.mode === 'tilpasset' && (s !== 'utstyr' || !!a.places?.some((p) => p === 'hjemme' || p === 'uten'))));
+  return STEPS.filter((s, n) => n < 4 || (a.mode === 'tilpasset' && (s !== 'utstyr' || !!a.places?.includes('hjemme'))));
 }
 /** Bare svarene som gjelder nå. Det jeg svarte før jeg ombestemte meg, tas ikke med. */
 export function cleanAnswers(a: Answers): Answers {
@@ -150,14 +128,14 @@ const NAME: Record<string, string> = { senter: 'Treningssenter', hjemme: 'Hjemme
 
 /** Lager forslaget. Starter alltid med standardøktene for stedet, og endrer ingenting i databasen. */
 export function propose(a: Answers, bases: BasePlace[], known: Known): Proposal {
-  const { ids, main, bare } = placesFor(a, known), days = a.days ?? known.days, start = a.start ?? 'rolig', cardio = a.cardio ? { ingen: 0, litt: 1, mer: 2 }[a.cardio] : a.goal === 'kondisjon' ? 2 : 0;
+  const { ids, main, bare } = placesFor(a, known), days = a.days ?? known.days, start = a.start ?? (known.used ? 'fortsett' : 'rolig'), cardio = a.cardio ? { ingen: 0, litt: 1, mer: 2 }[a.cardio] : a.goal === 'kondisjon' ? 2 : 0;
   const push = a.experience === 'ny' && !known.push ? 'pushup-hoy-benk' : known.push, notes: string[] = [];
   if (!a.places?.length) notes.push(`Sted er ikke valgt: ${NAME[main]}.`);
   if (!a.days) notes.push(`Dager er ikke valgt: ${days} i uka.`);
   if (bare) notes.push('Du har verken stang eller manualer hjemme, så programmet uten utstyr brukes.');
   if (days === 1) notes.push('Én dag: økt A den ene uka og økt B den neste.');
   if (days === 4) notes.push('Fire dager: 2 sett per øvelse, så uka ikke blir for tung. Tren gjerne høyst to dager på rad.');
-  if (cardio) notes.push(`Kondisjon: ${cardio === 1 ? 'én egen, rolig økt' : 'to egne, rolige økter'} på 20 minutter i uka. De teller ikke som styrkeøkter.`);
+  if (cardio) notes.push(`Kondisjon: ${cardio === 1 ? 'én egen, rolig økt' : 'to egne, rolige økter'} på 20 minutter i uka. ${cardio === 1 ? 'Den teller ikke som styrkeøkt' : 'De teller ikke som styrkeøkter'}.`);
   const places = ids.flatMap((id) => { const base = bases.find((b) => b.id === id); return base ? [placePlan(a, base, placeWith(a, known.locations.find((l) => l.id === id) ?? { id }), { ...known, push, days, cardio })] : []; });
   return { places, main, days, start, cardio, notes };
 }
@@ -165,7 +143,7 @@ export function propose(a: Answers, bases: BasePlace[], known: Known): Proposal 
 function placePlan(a: Answers, base: BasePlace, loc: Here['loc'], k: Known & { cardio: number }): PlacePlan {
   const joints = a.joints ?? [], avoid = a.avoid ?? [], here: Here = { id: base.id, answers: { joints, avoid }, loc }, gear = equipmentAt(loc), used: string[] = [];
   const workouts = base.workouts.map((b): PlanWorkout => {
-    const out: string[] = [], w: PlanWorkout = { id: b.id, name: b.name, out, missing: [], spin: b.routines.some((r) => r.part === 'kondisjon' && r.moves.length > 0) && loc.has?.sykkel !== false && a.cardio !== 'ingen', stretch: stretchFor(a.stretch ?? (a.goal === 'bevegelighet' ? 'lang' : undefined), base.rounds),
+    const out: string[] = [], w: PlanWorkout = { id: b.id, name: b.name, out, missing: [], spin: b.routines.some((r) => r.part === 'kondisjon' && r.moves.length > 0) && loc.has?.sykkel !== false && a.cardio !== 'ingen', ...(loc.has?.['tredemølle'] === false && b.routines.some((r) => r.part === 'oppvarming' && r.moves.some((m) => m.id === 'tredemolle')) ? { march: true } : {}), stretch: stretchFor(a.stretch ?? (a.goal === 'bevegelighet' ? 'lang' : undefined), base.rounds),
       rows: b.items.map(({ exerciseId, ...targets }, n) => ({ key: `${b.id}-${n}`, exerciseId, from: exerciseId, targets: { ...targets } })) };
     const ids = () => w.rows.map((r) => r.exerciseId), drop = (r: PlanRow) => { w.rows = w.rows.filter((x) => x !== r); };
     const swap = (r: PlanRow, to: string, why: string) => { r.targets = targetsAs(to, r.targets); r.exerciseId = to; r.why = `I stedet for ${low(ex(r.from).name)}: ${why}`; };
@@ -194,15 +172,15 @@ function placePlan(a: Answers, base: BasePlace, loc: Here['loc'], k: Known & { c
       }
     }
     for (const r of [...w.rows]) {
-      const now = loadOn(r.exerciseId, joints);
-      if (!now) continue;
-      const hit = jointsHit(r.exerciseId, joints), to = options(r.exerciseId, ids(), here, { other: used })[0];
-      if (to && loadOn(to, joints) < now) swap(r, to, `belaster ${and(hit)} mindre.`);
-      else if (!isMain(r)) { out.push(`${ex(r.from).name}: belaster ${and(hit)}. Den er en tilleggsøvelse, og ingen annen for samme del av kroppen belaster mindre.`); drop(r); }
+      const much = muchOn(r.exerciseId, joints);
+      if (!much.length) continue;
+      const to = options(r.exerciseId, ids(), here, { other: used }).find((c) => better(r.exerciseId, c, joints));
+      if (to) swap(r, to, `belaster ${and(much.filter((j) => loadOn(to, [j]) < 2))} mindre.`);
+      else if (!isMain(r)) { out.push(`${ex(r.from).name}: belaster ${and(much)} mye. Den er en tilleggsøvelse, og ingen like god øvelse for samme del av kroppen belaster mindre.`); drop(r); }
     }
-    // En tilleggsøvelse som fortsatt belaster leddet litt etter byttet, kan stå. Rådet vises i forslaget.
+    // Belastes leddet litt, blir øvelsen stående. Rådet vises i forslaget.
     if (a.focus) {
-      const f = EXTRA[a.focus].filter((id) => gear.includes(ex(id).equipment) && hasGear(id, loc) && !ids().includes(id) && !avoid.includes(id) && !(isPush(id) && ids().some(isPush)) && !jointsHit(id, joints).some((j) => JOINT_LOAD[id]![j] === 'mye')).sort((x, y) => loadOn(x, joints) - loadOn(y, joints))[0];
+      const f = EXTRA[a.focus].filter((id) => gear.includes(ex(id).equipment) && hasGear(id, loc) && !ids().includes(id) && !avoid.includes(id) && !(isPush(id) && ids().some(isPush)) && !muchOn(id, joints).length)[0];
       if (f) w.rows.push({ key: `${b.id}-fokus`, exerciseId: f, from: f, targets: targetsAs(f, { sets: 2, min: 10, max: 15, restSec: 60, easySets: 2, easyMin: 10, easyMax: 15 }), focus: true, afterEasy: true, why: `Ekstra fokus på ${a.focus}. Kommer etter rolig start.` });
       else {
         const r = w.rows.find((x) => AREA[a.focus!].includes(ex(x.exerciseId).primary));

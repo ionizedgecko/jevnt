@@ -72,3 +72,6 @@ export const DEFAULT_MOVES: Record<string, Lists> = {
 };
 /** Så mange ganger hver tøyning gjøres som standard. */
 export const DEFAULT_ROUNDS: Record<string, number> = { senter: 2 };
+
+/** Oppvarmingen hjemme uten tredemølle. */
+export const MARCH = ['marsj', 'kneboy-fri', 'hoftehinge', 'armsirkler'];

@@ -1,7 +1,7 @@
 import { STEADY } from '../data/extras';
 import { LADDERS, type LadderId, PULL_AFTER } from '../data/ladders';
 import { BAND, TOWEL } from '../data/programs';
-import { LOADS } from '../data/joints';
+import { gentler } from '../logic/joints';
 import { alternativesFor } from '../logic/form';
 import { ladderPlan, type LadderPlan, ladderReady, stepsAt } from '../logic/ladder';
 import { type Focus, FOCUS, focusOf, focusTargets, periodNumber, periodsOf } from '../logic/periods';
@@ -88,7 +88,7 @@ export async function swapOptions(r: Review) {
     const exercise = known.get(id), mine = r.rows.find((x) => x.exercise.id === id && (x.locationId === r.place.id || x.exercise.equipment === 'kropp'));
     if (!exercise) return [];
     const joints: Joint[] = mine?.joints ?? [];
-    const options = alternativesFor(exercise, all.filter((e) => hasGear(e.id, r.place)), { available: equipmentAt(r.place), inSession: ids, hurting, joints, loads: LOADS });
+    const options = alternativesFor(gentler(exercise, joints), all.filter((e) => hasGear(e.id, r.place)), { available: equipmentAt(r.place), inSession: ids, hurting });
     return options.length ? [{ exercise, stuck: !!mine?.stuck, pain: mine?.pain ?? 0, options }] : [];
   }).sort((a, b) => Number(!!b.pain) - Number(!!a.pain) || Number(b.stuck) - Number(a.stuck));
 }

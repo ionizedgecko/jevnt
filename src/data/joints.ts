@@ -5,26 +5,26 @@ export type JointLoad = Partial<Record<Joint, Grade>>;
 /** Ledd som belastes mye, og ledd som belastes litt. */
 const l = (much: string, little = ''): JointLoad => Object.fromEntries([...much.split(' ').filter(Boolean).map((j) => [j, 'mye']), ...little.split(' ').filter(Boolean).map((j) => [j, 'litt'])]) as JointLoad;
 
-/** Hvor mye øvelsene belaster leddene. Brukes bare til å velge mellom øvelser. Det er et treningsforslag, ikke et medisinsk råd. */
+/** Hvor mye øvelsene belaster leddene. «Litt» gir bare et råd. «Mye» kan gi et bytte, se `src/logic/joints.ts`. Det er et treningsforslag, ikke et medisinsk råd. */
 export const JOINT_LOAD: Record<string, JointLoad> = {
   // Bein og hofte
-  beinpress: l('kne', 'hofte ankel fot'), 'goblet-squat': l('kne', 'hofte ankel fot rygg håndledd fingre'), beinspark: l('kne'), larcurl: l('', 'kne'),
+  beinpress: l('kne', 'hofte ankel fot rygg'), 'goblet-squat': l('kne', 'hofte ankel fot rygg albue håndledd fingre'), beinspark: l('kne'), larcurl: l('', 'kne'),
   'kneboy-stol': l('', 'kne hofte ankel fot'), 'utfall-stotte': l('kne ankel fot', 'hofte'), 'steg-opp': l('kne', 'hofte ankel fot'),
   'rdl-manualer': l('rygg hofte fingre', 'håndledd albue'), 'rdl-stang': l('rygg hofte fingre', 'håndledd albue'), 'hoftehinge-ett-bein': l('hofte ankel fot', 'rygg kne'),
-  'hip-thrust': l('hofte', 'rygg'), 'glute-drive': l('hofte'), 'glute-bridge-stang': l('hofte', 'rygg'), 'glute-bridge': l('', 'hofte'), 'glute-bridge-gulv': l('', 'hofte'),
+  'hip-thrust': l('hofte', 'rygg'), 'glute-drive': l('hofte', 'rygg'), 'glute-bridge-stang': l('hofte', 'rygg'), 'glute-bridge': l('', 'hofte'), 'glute-bridge-gulv': l('', 'hofte'),
   'glute-bridge-ett-bein': l('hofte', 'rygg'), 'kabel-pull-through': l('hofte', 'rygg fingre håndledd'), 'hofte-ut-maskin': l('hofte'), 'beinloft-side': l('', 'hofte'),
-  tahev: l('ankel fot'), 'tahev-sittende': l('', 'ankel fot'), 'ett-bein': l('ankel fot', 'kne'),
+  tahev: l('ankel fot'), 'tahev-sittende': l('', 'ankel fot'), 'ett-bein': l('ankel fot', 'kne hofte'),
   // Press
   brystpress: l('skulder albue', 'håndledd'), 'skra-brystpress': l('skulder albue', 'håndledd'), manualpress: l('skulder albue håndledd', 'fingre'), 'floor-press': l('albue håndledd', 'skulder fingre'),
-  'pushup-vegg': l('', 'håndledd skulder albue'), 'pushup-hoy-benk': l('', 'håndledd skulder albue'), 'pushup-knestaende': l('håndledd skulder albue', 'kne'), 'pushup-lav-benk': l('håndledd skulder albue'), pushup: l('håndledd skulder albue'), puteklem: l(''),
-  'skulderpress-maskin': l('skulder albue', 'nakke'), skulderpress: l('skulder albue håndledd', 'nakke fingre'), sidehev: l('skulder', 'nakke fingre'),
+  'pushup-vegg': l('', 'håndledd skulder albue'), 'pushup-hoy-benk': l('', 'håndledd skulder albue'), 'pushup-knestaende': l('håndledd skulder albue kne'), 'pushup-lav-benk': l('håndledd skulder albue'), pushup: l('håndledd skulder albue'), puteklem: l(''),
+  'skulderpress-maskin': l('skulder albue', 'nakke'), skulderpress: l('skulder albue håndledd', 'nakke fingre rygg'), sidehev: l('skulder', 'nakke fingre'),
   'omvendt-flyes': l('', 'skulder nakke'), 'utrotasjon-kabel': l('', 'skulder håndledd fingre'), 'utrotasjon-side': l('', 'skulder'),
   // Trekk
-  kabelroing: l('albue fingre', 'håndledd rygg'), 'roing-bryststotte': l('albue fingre', 'håndledd'), 'enarms-roing': l('albue fingre', 'håndledd rygg'), 'strikk-roing': l('fingre', 'albue håndledd'),
+  kabelroing: l('albue fingre', 'håndledd rygg skulder'), 'roing-bryststotte': l('albue fingre', 'håndledd skulder'), 'enarms-roing': l('albue fingre', 'håndledd rygg skulder'), 'strikk-roing': l('fingre', 'albue håndledd'),
   'handkle-roing': l('albue fingre håndledd', 'rygg'), skulderbladtrekk: l('', 'skulder nakke rygg'), nedtrekk: l('skulder albue fingre', 'håndledd'), 'assistert-pullup': l('skulder albue fingre', 'håndledd'),
   heng: l('skulder fingre', 'håndledd albue'), 'skulderblad-heng': l('skulder fingre', 'håndledd albue'), senkefase: l('skulder albue fingre', 'håndledd'), pullup: l('skulder albue fingre', 'håndledd'),
   // Mage og grep
-  'farmers-carry': l('fingre håndledd fot', 'albue ankel rygg nakke'), 'statisk-hold': l('fingre håndledd', 'albue nakke'), pallof: l('', 'fingre håndledd'), 'dead-bug': l('', 'rygg'), 'sideplanke-kne': l('skulder', 'kne albue'), handklem: l('fingre', 'håndledd'),
+  'farmers-carry': l('fingre håndledd fot', 'albue ankel rygg nakke skulder'), 'statisk-hold': l('fingre håndledd', 'albue nakke'), pallof: l('', 'fingre håndledd'), 'dead-bug': l('', 'rygg'), 'sideplanke-kne': l('skulder kne', 'albue'), handklem: l('fingre', 'håndledd'),
 };
 
 /** Alle leddene øvelsen belaster, enten litt eller mye. */

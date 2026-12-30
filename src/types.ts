@@ -173,7 +173,7 @@ export type HomeGear = 'stang' | 'manualer' | 'strikk' | 'pullupstang' | 'tredem
 export type FocusArea = 'bein' | 'sete' | 'rygg' | 'bryst' | 'skuldre' | 'mage';
 export interface Answers {
   mode: 'standard' | 'tilpasset';
-  places?: string[]; main?: string; days?: 1 | 2 | 3 | 4; start?: 'rolig' | 'vanlig'; joints?: Joint[]; avoid?: string[];
+  places?: string[]; main?: string; days?: 1 | 2 | 3 | 4; start?: 'rolig' | 'vanlig' | 'fortsett'; joints?: Joint[]; avoid?: string[];
   goal?: 'styrke' | 'armer' | 'kondisjon' | 'bevegelighet'; focus?: FocusArea; time?: number; experience?: 'ny' | 'litt' | 'vant';
   gear?: HomeGear[]; stretch?: 'kort' | 'vanlig' | 'lang'; cardio?: 'ingen' | 'litt' | 'mer';
 }

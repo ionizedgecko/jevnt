@@ -59,26 +59,26 @@ export function Oppsett({ step }: { step?: string }) {
 
   if (!step || !a) {
     const begin = (mode: Answers['mode']) => { setA(firstAnswers(v, mode)); go('oppsett/sted'); };
-    const close = async () => { await closeSetup(); go(v.used ? 'mer' : 'idag', true); };
+    const close = async () => { await closeSetup(); go(v.old ? 'mer' : 'idag', true); };
     return (
       <>
         <main>
-          <div><h1>{v.used ? 'Oppsett' : 'Velkommen til Jevnt'}</h1><p class="soft body">Svar på noen spørsmål, så lager appen et forslag til program. Alt kan hoppes over.</p></div>
+          <div><h1>{v.old ? 'Oppsett' : 'Velkommen til Jevnt'}</h1><p class="soft body">Svar på noen spørsmål, så lager appen et forslag til program. Alt kan hoppes over.</p></div>
           <p class="notice small">{ABOUT}</p>
           <ul class="list end">
             <li><button class="item" onClick={() => begin('standard')}><span>Standard<small>4 spørsmål: sted, dager, start og hensyn</small></span><Icon name="hoyre" small /></button></li>
             <li><button class="item" onClick={() => begin('tilpasset')}><span>Tilpasset<small>Også mål, fokus, tid, utstyr, tøying og kondisjon</small></span><Icon name="hoyre" small /></button></li>
           </ul>
-          <p class="small muted">{v.used ? 'Ingenting endres før du trykker «Bruk programmet». Økter, vekter og rekorder beholdes uansett.' : 'Du kan kjøre oppsettet senere, under Mer.'}</p>
-          {!v.used && <button class="item notice" onClick={() => go('mer')}><span>Jeg har en sikkerhetskopi<span class="sub">Hent den inn under Mer</span></span><Icon name="hoyre" small /></button>}
+          <p class="small muted">{v.old ? 'Ingenting endres før du trykker «Bruk programmet». Økter, vekter og rekorder beholdes uansett.' : 'Du kan kjøre oppsettet senere, under Mer.'}</p>
+          {!v.old && <button class="item notice" onClick={() => go('mer')}><span>Jeg har en sikkerhetskopi<span class="sub">Hent den inn under Mer</span></span><Icon name="hoyre" small /></button>}
         </main>
-        <div class="foot last"><button class="wide" onClick={close}>{v.used ? 'Avbryt' : 'Ikke nå'}</button></div>
+        <div class="foot last"><button class="wide" onClick={close}>{v.old ? 'Avbryt' : 'Ikke nå'}</button></div>
       </>
     );
   }
 
   const steps = stepsFor(a), set = (p: Partial<Answers>) => setA({ ...a, ...p });
-  const cancel = (depth: number) => { leave(depth, v.used ? 'mer' : 'oppsett'); if (!v.used) setA(null); };
+  const cancel = (depth: number) => { leave(depth, v.old ? 'mer' : 'oppsett'); if (!v.old) setA(null); };
   if (step === 'forslag') return plan && <Forslag key={key} view={v} answers={cleanAnswers(a)} plan={plan} depth={steps.length + 1} onCancel={() => cancel(steps.length + 1)} />;
 
   const at = Math.max(0, steps.indexOf(step as Step)), now = steps[at]!, next = () => go(`oppsett/${steps[at + 1] ?? 'forslag'}`);
@@ -112,10 +112,10 @@ export function Oppsett({ step }: { step?: string }) {
       { id: 1, name: '1 dag', sub: 'Økt A den ene uka, økt B den neste' }, { id: 2, name: '2 dager', sub: 'Økt A og økt B hver uke' }, { id: 3, name: '3 dager', sub: 'Økt A og B på skift' }, { id: 4, name: '4 dager', sub: '2 sett per øvelse, så uka ikke blir for tung' },
     ]), { days: undefined });
     case 'start': return page('Hvordan vil du starte?', null, <>
-      <Choice label="Start" options={[{ id: 'rolig', name: 'Rolig start', sub: '4 økter med 2 lette sett per øvelse' }, { id: 'vanlig', name: 'Vanlig start', sub: 'Alle settene fra første økt' }]} value={[a.start ?? 'rolig']} onChange={(id) => set({ start: id as 'rolig' | 'vanlig' })} />
-      <p class="small muted">Rolig start er valgt for alle, også når du har trent før. Den gir kroppen tid til å bli vant til øvelsene.</p>
+      <Choice label="Start" options={[...(v.used ? [{ id: 'fortsett', name: 'Fortsett der jeg er', sub: v.easy ? 'Resten av de rolige øktene, og samme plass i perioden' : 'Ingen ny rolig start, og samme plass i perioden' }] : []), { id: 'rolig', name: 'Rolig start', sub: '4 økter med 2 lette sett per øvelse' }, { id: 'vanlig', name: 'Vanlig start', sub: 'Alle settene fra første økt' }]} value={[a.start ?? (v.used ? 'fortsett' : 'rolig')]} onChange={(id) => set({ start: id as Answers['start'] })} />
+      <p class="small muted">{v.used ? 'Velg rolig start hvis du vil ha fire rolige økter på nytt. Perioden og historikken beholdes uansett.' : 'Rolig start er valgt for alle, også når du har trent før. Den gir kroppen tid til å bli vant til øvelsene.'}</p>
     </>, { start: undefined });
-    case 'ledd': return page('Noe å ta hensyn til?', 'Appen velger øvelser som belaster mindre der det går.', <>
+    case 'ledd': return page('Noe å ta hensyn til?', 'Appen velger like gode øvelser som belaster mindre der det går.', <>
       <h2>Ledd</h2>
       <div class="chips" role="group" aria-label="Ledd">{JOINTS.map((j) => <button key={j} aria-pressed={!!a.joints?.includes(j)} onClick={() => set({ joints: toggle(a.joints, j) })}>{j[0]!.toUpperCase() + j.slice(1)}</button>)}</div>
       <h2>Øvelser du ikke vil ha</h2>
@@ -132,14 +132,14 @@ export function Oppsett({ step }: { step?: string }) {
     case 'tid': return page('Hvor lang skal økten være?', 'Med oppvarming og tøying. Hovedøvelsene er alltid med.', one('time', 'Tid', [30, 45, 60, 75, 90].map((n) => ({ id: n, name: `Omtrent ${n} minutter` }))), { time: undefined });
     case 'erfaring': return page('Hvor mye har du trent?', null, one('experience', 'Erfaring', [{ id: 'ny', name: 'Ny', sub: 'Starter med en lettere push-up' }, { id: 'litt', name: 'Litt erfaring' }, { id: 'vant', name: 'Vant til å trene' }]), { experience: undefined });
     case 'utstyr': {
-      const home = a.places?.includes('hjemme'), has = v.known.locations.find((l) => l.id === 'hjemme')?.has;
+      const has = v.known.locations.find((l) => l.id === 'hjemme')?.has;
       const value = a.gear ?? (has ? GEAR.filter((g) => has[g.id]).map((g) => g.id) : []);
-      return page(home ? 'Hva har du hjemme?' : 'Har du strikk?', home ? 'Vektene legger du inn senere, under Mer.' : 'Alt annet gjøres uten utstyr.', <>
-        <Choice label="Utstyr" options={GEAR.filter((g) => home || g.id === 'strikk')} value={value} onChange={(id) => set({ gear: toggle(value, id as HomeGear) })} />
-        {home && <button class="wide" aria-pressed={a.gear?.length === 0} onClick={() => set({ gear: [] })}>Ingenting av dette</button>}
+      return page('Hva har du hjemme?', 'Vektene legger du inn senere, under Mer.', <>
+        <Choice label="Utstyr" options={GEAR} value={value} onChange={(id) => set({ gear: toggle(value, id as HomeGear) })} />
+        <button class="wide" aria-pressed={a.gear?.length === 0} onClick={() => set({ gear: [] })}>Ingenting av dette</button>
       </>, { gear: undefined });
     }
     case 'toying': return page('Hvor mye tøying?', null, one('stretch', 'Tøying', [{ id: 'kort', name: 'Kort' }, { id: 'vanlig', name: 'Vanlig' }, { id: 'lang', name: 'Lang', sub: 'Én runde ekstra' }]), { stretch: undefined });
-    default: return page('Kondisjon i tillegg?', 'Rolige økter på 20 minutter. De teller ikke som styrkeøkter.', one('cardio', 'Kondisjon', [{ id: 'ingen', name: 'Ingen' }, { id: 'litt', name: 'Litt', sub: 'Én rolig økt i uka' }, { id: 'mer', name: 'Mer', sub: 'To rolige økter i uka' }]), { cardio: undefined });
+    default: return page('Kondisjon i tillegg?', 'Rolige økter på 20 minutter. De teller ikke som styrkeøkter.', <Choice label="Kondisjon" value={[a.cardio ?? (a.goal === 'kondisjon' ? 'mer' : '')]} onChange={(id) => set({ cardio: a.cardio === id ? undefined : id as Answers['cardio'] })} options={[{ id: 'ingen', name: 'Ingen' }, { id: 'litt', name: 'Litt', sub: 'Én rolig økt i uka' }, { id: 'mer', name: 'Mer', sub: 'To rolige økter i uka' }]} />, { cardio: undefined });
   }
 }

@@ -5,9 +5,10 @@ import { JOINT_LOAD, JOINTS } from '../data/joints';
 import { DEFAULT_MOVES, DEFAULT_ROUNDS, MOVES } from '../data/moves';
 import { PROGRAMS } from '../data/programs';
 import type { Answers } from '../types';
-import { extrasAt, pickExtras } from './extras';
+import { extrasAt, pickExtras, standardExtras } from './extras';
 import { cardioThisWeek, easyLeft, strengthRun } from './plan';
-import { type BasePlace, careTips, type Known, loadOn, minutesOf, options, partOf, placesFor, placeWith, propose, stretchFor } from './setup';
+import { type BasePlace, type Known, minutesOf, options, placesFor, placeWith, propose, stepsFor, stretchFor } from './setup';
+import { better, careTips, gentler, loadOn, muchOn, partOf } from './joints';
 import { buildLoads } from './weights';
 
 const bases: BasePlace[] = PROGRAMS.map((p) => ({ id: p.id, rounds: DEFAULT_ROUNDS[p.id] ?? 1, workouts: p.workouts.map((w) => ({ id: w.id, name: w.name, items: w.items, routines: w.routines.map((r) => ({ part: r.part, moves: (DEFAULT_MOVES[w.id]?.[r.part] ?? []).map((id) => MOVES.find((m) => m.id === id)!) })) })) }));
@@ -29,7 +30,39 @@ test('rolig start er standard for alle, også vant', () => {
   expect(plan({ experience: 'vant' }).start).toBe('rolig');
   expect(plan({ experience: 'vant', start: 'vanlig' }).start).toBe('vanlig');
 });
+test('i en app som er i bruk, er «Fortsett der jeg er» standard', () => {
+  expect(plan({}, { used: true }).start).toBe('fortsett'); expect(plan({ start: 'rolig' }, { used: true }).start).toBe('rolig');
+});
+test('utstyr spørres det bare om når «Hjemme» er valgt', () => {
+  expect(stepsFor({ mode: 'tilpasset', places: ['uten', 'senter'] })).not.toContain('utstyr'); expect(stepsFor({ mode: 'tilpasset', places: ['hjemme'] })).toContain('utstyr');
+});
+const byId = (id: string) => EXERCISES.find((e) => e.id === id)!;
 describe('ledd', () => {
+  it('«litt» gir aldri bytte og tar aldri ut noe', () => {
+    for (const places of [['senter'], ['hjemme'], ['uten']]) for (const j of JOINTS) {
+      const usual = plan({ places }).places[0]!.workouts, now = plan({ places, joints: [j] }).places[0]!.workouts;
+      usual.forEach((w, n) => w.rows.forEach((r) => { if (!muchOn(r.exerciseId, [j]).length) expect(now[n]!.rows.some((x) => x.exerciseId === r.exerciseId), `${places} ${j} ${r.exerciseId}`).toBe(true); }));
+    }
+  });
+  it('vekt byttes aldri til en øvelse uten vekt, og beinpress og brystpress blir stående', () => {
+    for (const places of [['senter'], ['hjemme']]) for (const j of JOINTS) for (const w of plan({ places, joints: [j] }).places[0]!.workouts) for (const r of w.rows) if (r.why) expect(byId(r.exerciseId).equipment === 'kropp' && byId(r.from).equipment !== 'kropp', `${j} ${r.from}`).toBe(false);
+    expect(ids(plan({ places: ['senter'], joints: ['kne'] }), 0)).toEqual(ids(plan({ places: ['senter'] }), 0));
+    expect(ids(plan({ places: ['senter'], joints: ['kne'] }), 1)).toEqual(ids(plan({ places: ['senter'] }), 1));
+    expect(ids(plan({ places: ['senter'], joints: ['albue'] }), 0)).toContain('brystpress');
+    // De lettere ligger fortsatt under «Bytt», med minst belastning øverst.
+    expect(options('beinpress', [], { id: 'senter', answers: { joints: ['kne'] }, loc: { id: 'senter' } }, { all: true })[0]).toBe('kneboy-stol');
+  });
+  it('markløft byttes helst til en annen med bøy i hoften', () => {
+    for (const j of ['rygg', 'fingre'] as const) expect(ids(plan({ places: ['senter'], joints: [j] }), 0)[1], j).toBe('kabel-pull-through');
+    expect(ids(plan({ places: ['senter'], avoid: ['rdl-manualer'] }), 0)[1]).toMatch(/rdl-stang|kabel-pull-through/);
+  });
+  it('ved vondt kommer minst belastning øverst, også uten vekt', () => {
+    const l = gentler(byId('brystpress'), ['albue']);
+    expect(l.length).toBeGreaterThan(0); expect(l.map((x) => loadOn(x, ['albue']))).toEqual([...l].map((x) => loadOn(x, ['albue'])).sort());
+    expect(gentler(byId('beinpress'), ['kne'])).toEqual(['glute-bridge', 'kneboy-stol']);
+    expect(gentler(byId('beinpress'), [])).toEqual(['goblet-squat', 'glute-bridge']);
+    expect([better('beinpress', 'kneboy-stol', ['kne']), better('utfall-stotte', 'kneboy-stol', ['kne']), better('kneboy-stol', 'glute-bridge-gulv', ['kne'])]).toEqual([false, true, false]);
+  });
   it('velger den som belaster minst, og så den nærmeste i vanskelighet', () => {
     const p = plan({ joints: ['kne'] });
     expect(ids(p, 1)[0]).toBe('kneboy-stol');
@@ -39,7 +72,7 @@ describe('ledd', () => {
     const p = plan({ places: ['senter'], joints: ['albue'] }), a = p.places[0]!.workouts[0]!;
     expect(ids(p, 0)).toContain('kabelroing');
     expect(ids(p, 0)).not.toContain('nedtrekk');
-    expect(a.out.some((t) => t.startsWith('Nedtrekk: belaster albue'))).toBe(true);
+    expect(a.out.some((t) => t.startsWith('Nedtrekk: belaster albue mye'))).toBe(true);
     expect(loadOn('kabelroing', ['albue'])).toBe(2);
   });
   it('sier hva som kan tilpasses for hvert ledd', () => {
@@ -72,6 +105,8 @@ test('hele kroppen er med, uten samme øvelse to ganger, uansett svar', () => {
 });
 describe('mål', () => {
   it('kondisjon gir to økter, litt kondisjon gir én', () => {
+    expect(plan({ goal: 'kondisjon' }).notes.at(-1)).toContain('De teller ikke som styrkeøkter'); expect(plan({ cardio: 'litt' }).notes.at(-1)).toContain('Den teller ikke som styrkeøkt.');
+    expect(plan({ goal: 'kondisjon', cardio: 'litt' }).cardio).toBe(1);
     expect([plan({ goal: 'kondisjon' }).cardio, plan({ cardio: 'litt' }).cardio, plan({ cardio: 'mer' }).cardio, plan({ goal: 'kondisjon', cardio: 'ingen' }).cardio]).toEqual([2, 1, 2, 0]);
   });
   it('nedtrekk er den siste tilleggsøvelsen som ryker på tid når målet er pull-ups', () => {
@@ -119,8 +154,11 @@ test('tøyingen følger standarden for stedet', () => expect([stretchFor(undefin
 test('lang økt: aldri samme øvelse to ganger, og ledd og bortvalgte gjelder', () => {
   const pool = extrasAt(EXTRAS.map((e) => e.exerciseId), EXERCISES, { id: 'senter' }, INSTEAD);
   expect(pickExtras({ chosen: undefined, standard: LONG['senter-b']!, pool, taken: ['roing-bryststotte'], exact: true })).toEqual(['tahev', 'larcurl']);
-  const load = (id: string) => loadOn(id, ['kne', 'skulder']);
-  expect(pickExtras({ chosen: undefined, standard: LONG['senter-a']!, pool, taken: [], exact: true, load }).every((id) => load(id) === 0)).toBe(true);
+  const load = (id: string) => muchOn(id, ['kne', 'skulder']).length;
+  // Sidehev belaster skulderen mye og viker for en annen for skuldrene. Lårcurl belaster kneet litt og står.
+  const std = standardExtras(LONG['senter-a']!, pool, EXERCISES, ['kne', 'skulder']);
+  expect(pickExtras({ chosen: undefined, standard: std, pool, taken: [], exact: true, load })).toEqual(['larcurl', 'omvendt-flyes']);
+  expect(standardExtras(LONG['senter-a']!, pool, EXERCISES, ['kne'])).toEqual(LONG['senter-a']);
   expect(pickExtras({ chosen: ['sidehev'], standard: LONG['senter-a']!, pool, taken: [], exact: true, load })[0]).toBe('sidehev');
 });
 test('byttelisten er sortert og uten det som alt er i økten', () => {

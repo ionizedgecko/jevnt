@@ -6,8 +6,8 @@ import { dateKey } from '../logic/week';
 import { doNow, exerciseDone, type Item, moveBy, takeLater } from '../logic/order';
 import { goalFor, isBonus, isStrength, nextIndex, phaseFor, undoLeft, workDone } from '../logic/plan';
 import { EXTRAS, extraOf, INSTEAD, LONG, STEADY } from '../data/extras';
-import { extrasAt, pickExtras } from '../logic/extras';
-import { loadOn } from '../logic/setup';
+import { standardExtras, extrasAt, pickExtras } from '../logic/extras';
+import { muchOn } from '../logic/joints';
 import { SHORT, SHORT_REST_MAX, SHORT_REST_SEC, SHORT_SAME, SHORT_SETS } from '../data/programs';
 import { closeCardio, hasCardio } from '../logic/cardio';
 import { easySets, easyWeekLeft } from '../logic/periods';
@@ -45,7 +45,7 @@ export type Size = 'kort' | 'vanlig' | 'lang';
 export function longExtras(w: Pick<WorkoutTemplate, 'id'>, items: Pick<TemplateExercise, 'exerciseId'>[], easy: boolean, loc: Location, exercises: Exercise[], profile?: Pick<Answers, 'joints' | 'avoid'>) {
   const taken = items.map((t) => t.exerciseId), exact = loc.id === 'senter';
   const pool = easy ? [] : extrasAt(EXTRAS.map((e) => e.exerciseId), exercises, loc, INSTEAD).filter((id) => !taken.includes(id) && !profile?.avoid?.includes(id));
-  const chosen = loc.extras?.[w.id], ids = pickExtras({ chosen, standard: LONG[w.id] ?? [], pool, taken, exact, load: (id) => loadOn(id, profile?.joints ?? []) });
+  const joints = profile?.joints ?? [], chosen = loc.extras?.[w.id], ids = pickExtras({ chosen, standard: standardExtras(LONG[w.id] ?? [], pool, exercises, joints), pool, taken, exact, load: (id) => muchOn(id, joints).length });
   return { ids, pool, exact, own: !!chosen, rows: ids.map((id, n): TemplateExercise => ({ ...row(`${w.id}-lang-${n}`), workoutId: w.id, order: items.length + n, ...extraOf(id)! })) };
 }
 /** Husker valget for denne økten på dette stedet. Null henter tilbake standarden. */

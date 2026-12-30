@@ -4,12 +4,12 @@ import type { Exercise } from '../types';
 import { useLive } from './hooks';
 import { Sheet } from './Sheet';
 
-export function ExercisePicker({ title, current, onPick, onClose }: { title: string; current?: Exercise; onPick: (id: string) => void; onClose: () => void }) {
+export function ExercisePicker({ title, current, first, onPick, onClose }: { title: string; current?: Exercise; /** Alternativene som vises øverst, i denne rekkefølgen. Ellers brukes de som står på øvelsen. */ first?: string[]; onPick: (id: string) => void; onClose: () => void }) {
   const [query, setQuery] = useState('');
   const all = useLive(() => db.exercises.orderBy('name').toArray(), []) ?? [];
   const q = query.trim().toLowerCase();
   const rest = all.filter((e) => e.id !== current?.id && (!q || e.name.toLowerCase().includes(q) || e.en?.toLowerCase().includes(q) || e.primary.includes(q)));
-  const suggested = q ? [] : rest.filter((e) => current?.alternatives.includes(e.id));
+  const suggested = q ? [] : (first ?? current?.alternatives ?? []).flatMap((id) => rest.find((e) => e.id === id) ?? []);
   const button = (e: Exercise) => (
     <li key={e.id}><button class="item" onClick={() => onPick(e.id)}><span>{e.name}{e.en && <small>{e.en}</small>}</span><span class="muted small nowrap">{e.primary}</span></button></li>
   );

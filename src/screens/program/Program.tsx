@@ -17,7 +17,7 @@ import { currentLocationId, workoutView } from '../../db/queries';
 import { RestTime } from '../../components/RestTime';
 import { setRest, setStep } from '../../db/sessions';
 import { num } from '../../logic/format';
-import { careTips } from '../../logic/setup';
+import { careTips } from '../../logic/joints';
 import { bareAt, byPlace } from '../../logic/place';
 import { restartState } from '../../logic/plan';
 import { scaleFor } from '../../logic/weights';

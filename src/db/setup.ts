@@ -1,12 +1,12 @@
 import { LADDERS } from '../data/ladders';
-import { DEFAULT_MOVES, DEFAULT_ROUNDS } from '../data/moves';
+import { DEFAULT_MOVES, DEFAULT_ROUNDS, MARCH } from '../data/moves';
 import { PROGRAMS } from '../data/programs';
 import { isStrength, easyLeft } from '../logic/plan';
 import { type BasePlace, type Known, placesFor, placeWith, type Proposal } from '../logic/setup';
 import type { Kit, KitForm } from '../logic/kit';
 import type { Answers, Location, Previous, Routine, Settings, TemplateExercise } from '../types';
 import { db, row } from './db';
-import { programRows, restoreRows } from './periods';
+import { currentPeriod, programRows, restoreRows } from './periods';
 import { currentLocationId } from './queries';
 import { known as movesOf, listFor } from './routine';
 import { pushStep } from './seed';
@@ -24,14 +24,18 @@ export async function setupView() {
   });
   const push = await pushStep(s.locationId), pull = LADDERS.pull.steps.slice(2).findLast((x) => rows.some((r) => r.exerciseId === x.id))?.id;
   // Knestående er standarden, og sier ikke noe om hva jeg har valgt.
-  const k: Known = { ...(push && (used || push !== 'pushup-knestaende') ? { push } : {}), ...(pull ? { pull } : {}), places: [s.locationId], main: used || s.profile ? currentLocationId({ ...s, today: null }) : 'uten', days: used || s.profile ? s.weeklyGoal : 2, locations, switchSec: s.switchSec };
-  return { settings: s, known: k, bases, used, active: sessions.some((x) => x.status === 'aktiv') };
+  const k: Known = { ...(push && (used || push !== 'pushup-knestaende') ? { push } : {}), ...(pull ? { pull } : {}), places: [s.locationId], main: used || s.profile ? currentLocationId({ ...s, today: null }) : 'uten', days: used || s.profile ? s.weeklyGoal : 2, locations, used, switchSec: s.switchSec };
+  return { settings: s, known: k, bases, used, /** Appen har alt et program som er valgt. */ old: used || s.setup !== 'ny', easy: easyLeft(sessions, s.easySessions, s.easyRestart?.at, s.easySkipped) > 0, focus: (await currentPeriod(sessions)).focus, active: sessions.some((x) => x.status === 'aktiv') };
 }
 export type SetupView = Awaited<ReturnType<typeof setupView>>;
 
 /** Svarene fra forrige gang. Uten dem fylles sted, dager og utstyr ut fra det jeg bruker nå. */
 export function firstAnswers(v: SetupView, mode: Answers['mode']): Answers {
-  if (v.settings.profile) { const { at: _at, ...a } = v.settings.profile; return { ...a, mode }; }
+  if (v.settings.profile) {
+    const { at: _at, start, ...a } = v.settings.profile;
+    // Starten gjaldt den gangen. Er appen i bruk, foreslås «Fortsett der jeg er».
+    return { ...a, ...(v.used ? {} : { start }), mode };
+  }
   if (!v.used) return { mode };
   return { mode, places: [v.known.main], main: v.known.main, days: Math.min(4, Math.max(1, v.known.days)) as 1 | 2 | 3 | 4 };
 }
@@ -43,8 +47,6 @@ function standardList(workoutId: string, r: Routine, loc?: Location): string[] {
   if (r.part === 'oppvarming' && isMarch(r)) return loc?.has?.['tredemølle'] === false ? MARCH : all;
   return listFor({ id: workoutId, routines: [] }, r);
 }
-/** Oppvarmingen hjemme uten tredemølle. */
-const MARCH = ['marsj', 'kneboy-fri', 'hoftehinge', 'armsirkler'];
 const isMarch = (r: Routine) => JSON.stringify(r.moves) === JSON.stringify(MARCH);
 
 function routinesWith(workoutId: string, routines: Routine[], loc: Pick<Location, 'has'>, spin: boolean): Routine[] {
@@ -102,7 +104,8 @@ export async function useProgram(answers: Answers, plan: Proposal): Promise<void
     const { at: _old, ...rest } = { at: 0, ...answers };
     const patch: Partial<Settings> = {
       locationId: main, today: null, weeklyGoal: plan.days, cardioGoal: plan.cardio || undefined, profile: { ...rest, at: now }, previous, setup: undefined,
-      ...(plan.start === 'vanlig' ? { easySkipped: true, easyRestart: null } : !used ? { easySkipped: undefined, easyRestart: null } : easyNow > 0 ? {} : { easyRestart: { at: now, before: s.easyRestart ? { at: s.easyRestart.at } : null } }),
+      // «Fortsett der jeg er» rører verken rolig start eller perioden.
+      ...(plan.start === 'fortsett' ? {} : plan.start === 'vanlig' ? { easySkipped: true, easyRestart: null } : !used ? { easySkipped: undefined, easyRestart: null } : easyNow > 0 ? {} : { easyRestart: { at: now, before: s.easyRestart ? { at: s.easyRestart.at } : null } }),
       updatedAt: now,
     };
     await db.settings.update('app', patch);

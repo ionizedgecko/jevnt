@@ -1,4 +1,5 @@
-import type { Exercise, Location } from '../types';
+import type { Exercise, Joint, Location } from '../types';
+import { muchOn } from './joints';
 import { equipmentAt, hasGear } from './place';
 
 export const MOST_EXTRAS = 2;
@@ -18,4 +19,10 @@ export function pickExtras(o: { chosen: string[] | undefined; standard: string[]
   const least = (ids: string[]) => (o.load ? [...ids].sort((a, b) => o.load!(a) - o.load!(b)) : ids);
   const all = o.exact ? [...(o.chosen ?? []), ...least([...o.standard, ...o.pool])] : o.chosen ?? o.standard;
   return [...new Set(all)].filter((id) => o.pool.includes(id) && !o.taken.includes(id)).slice(0, MOST_EXTRAS);
+}
+
+/** Standardvalget. En øvelse som belaster et av leddene mye, viker for en for samme muskel når den finnes. «Litt» endrer ingenting. */
+export function standardExtras(standard: string[], pool: string[], exercises: Pick<Exercise, 'id' | 'primary'>[], joints: Joint[]): string[] {
+  const muscle = (id: string) => exercises.find((e) => e.id === id)?.primary;
+  return standard.flatMap((id) => (muchOn(id, joints).length ? [...pool.filter((p) => muscle(p) === muscle(id) && !muchOn(p, joints).length), id] : [id]));
 }

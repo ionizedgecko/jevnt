@@ -4,7 +4,8 @@ import { Sheet } from '../../components/Sheet';
 import { goalText, lower, muscleText } from '../../components/text';
 import { EXERCISES } from '../../data/exercises';
 import { closeSetup, type SetupView, useProgram } from '../../db/setup';
-import { careTips, type Here, jointsHit, loadOn, minutesOf, options, placeWith, type PlanRow, type PlanWorkout, type Proposal, removeRow, swapRow } from '../../logic/setup';
+import { careTips, jointsHit, loadOn } from '../../logic/joints';
+import { type Here, minutesOf, options, placeWith, type PlanRow, type PlanWorkout, type Proposal, removeRow, swapRow } from '../../logic/setup';
 import type { Answers } from '../../types';
 import { leave } from './Oppsett';
 
@@ -26,16 +27,17 @@ export function Forslag({ view, answers, plan, depth, onCancel }: { view: SetupV
   const care = (id: string) => careTips(id, joints);
   const list = swap ? options(swap.exerciseId, w.rows.map((r) => r.exerciseId), here, { all: true }) : [];
   const use = async () => { setBusy(true); await useProgram(answers, mine); leave(depth, 'idag'); };
-  const keep = async () => { await closeSetup(); leave(depth, view.used ? 'mer' : 'idag'); };
+  const keep = async () => { await closeSetup(); leave(depth, view.old ? 'mer' : 'idag'); };
   return (
     <>
       <main>
         <div class="row between"><button class="plain back" onClick={() => history.back()}><Icon name="venstre" />Tilbake</button><button class="icon" aria-label="Avbryt oppsettet" onClick={onCancel}><Icon name="lukk" /></button></div>
-        <div><h1>Forslaget ditt</h1><p class="soft body">{mine.days} {mine.days === 1 ? 'dag' : 'dager'} i uka, {mine.start === 'rolig' ? 'rolig start i 4 økter' : 'vanlig start'}. Du kan bytte øvelser før du bestemmer deg.</p></div>
+        <div><h1>Forslaget ditt</h1><p class="soft body">{mine.days} {mine.days === 1 ? 'dag' : 'dager'} i uka, {mine.start === 'rolig' ? 'rolig start i 4 økter' : mine.start === 'vanlig' ? 'vanlig start' : 'og du fortsetter der du er'}. Du kan bytte øvelser før du bestemmer deg.</p></div>
+        {view.focus !== 'grunnstyrke' && <p class="small soft">Fokus i perioden er {view.focus}. Det justerer reps og sett i økten, som før.</p>}
         {mine.notes.length > 0 && <ul class="routine small soft">{mine.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
         {mine.places.length > 1 && <div class="segments wrap" role="group" aria-label="Sted">{mine.places.map((x, n) => <button key={x.id} aria-pressed={x === p} onClick={() => { setPlace(n); setTab(0); }}>{NAME[x.id] ?? x.id}</button>)}</div>}
         <div class="tabline" role="tablist" aria-label="Økter">{p.workouts.map((x, n) => <button key={x.id} role="tab" aria-selected={x === w} onClick={() => setTab(n)}>{x.name}</button>)}</div>
-        <p class="muted small">{mine.places.length === 1 ? `${NAME[p.id] ?? p.id}. ` : ''}Anslått tid: {min} min.{mine.start === 'rolig' && easy < min ? ` I rolig start: ${easy} min.` : ''}</p>
+        <p class="muted small">{mine.places.length === 1 ? `${NAME[p.id] ?? p.id}. ` : ''}Anslått tid: {min} min.{(mine.start === 'rolig' || (mine.start === 'fortsett' && view.easy)) && easy < min ? ` I rolig start: ${easy} min.` : ''}</p>
         {w.missing.map((t) => <p key={t} class="notice warn" role="status">{t}</p>)}
         <ul class="list end flush">
           {w.rows.map((r) => {
@@ -52,12 +54,12 @@ export function Forslag({ view, answers, plan, depth, onCancel }: { view: SetupV
         </ul>
         {w.out.length > 0 && <section class="group"><h3>Tatt ut eller kortet ned</h3><ul class="routine small soft">{w.out.map((t) => <li key={t}>{t}</li>)}</ul></section>}
         {mine !== plan && <button class="plain" onClick={() => setMine(plan)}>Tilbake til forslaget</button>}
-        <p class="small muted">Appen gjetter ingen startvekter. Du finner dem selv første gang.{view.used ? ' Økter, vekter og rekorder beholdes, og du kan hente tilbake det gamle programmet under Mer.' : ''}{view.active ? ' Økten som pågår, endres ikke.' : ''}</p>
+        <p class="small muted">Appen gjetter ingen startvekter. Du finner dem selv første gang.{view.old ? ' Økter, vekter og rekorder beholdes, og du kan hente tilbake det gamle programmet under Mer.' : ''}{view.active ? ' Økten som pågår, endres ikke.' : ''}</p>
       </main>
       <div class="foot last">
         {empty && <p class="small warn">En økt er tom. Gå tilbake og endre svarene, eller ta med minst én øvelse.</p>}
         <button class="primary" disabled={busy || empty} onClick={use}>Bruk programmet</button>
-        <button class="plain wide" onClick={keep}>{view.used ? 'Behold det jeg har' : 'Ikke nå'}</button>
+        <button class="plain wide" onClick={keep}>{view.old ? 'Behold det jeg har' : 'Ikke nå'}</button>
       </div>
       {swap && (
         <Sheet title={`Bytt ${lower(EX.get(swap.exerciseId)!.name)}`} onClose={() => setSwap(null)}>

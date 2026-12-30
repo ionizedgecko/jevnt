@@ -7,6 +7,7 @@ import { BAND, PROGRAMS, SHORT } from '../data/programs';
 import { VARIANTS } from '../data/variants';
 import type { Joint } from '../types';
 import { alternativesFor } from './form';
+import { gentler } from './joints';
 import { bareAt, byPlace, equipmentAt, hasGear } from './place';
 
 const bare = { id: 'uten' }, band = { id: 'uten', band: true };
@@ -40,7 +41,7 @@ test('det finnes et alternativ for vonde knær, føtter, håndledd og skuldre', 
   for (const joint of ['kne', 'fot', 'håndledd', 'skulder'] as Joint[]) for (const { exerciseId } of items) {
     if (!LOADS[exerciseId]!.includes(joint)) continue;
     const e = EXERCISES.find((x) => x.id === exerciseId)!;
-    expect(alternativesFor(e, EXERCISES.filter((x) => hasGear(x.id, bare)), { available: equipmentAt('uten'), inSession: inSession(exerciseId), hurting: [], joints: [joint], loads: LOADS }).length, `${exerciseId}, ${joint}`).toBeGreaterThan(0);
+    expect(alternativesFor(gentler(e, [joint]), EXERCISES.filter((x) => hasGear(x.id, bare)), { available: equipmentAt('uten'), inSession: inSession(exerciseId), hurting: [] }).length, `${exerciseId}, ${joint}`).toBeGreaterThan(0);
   }
 });
 test('tyngre varianter i programmet uten utstyr er forklart, og kan velges når de er egne øvelser', () => {

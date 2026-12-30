@@ -10,17 +10,20 @@ export function readinessOf(form: Form | null | undefined): Readiness | null {
 /** Høyst 2 sett på en dårlig dag. */
 export const setsToday = (sets: number, r: Readiness | null): number => (r === 'dårlig' ? Math.min(2, sets) : sets);
 
-/** Leddene som er vonde i dag og som øvelsen belaster. Er de hovne eller tydelig verre, skal de ikke belastes. */
-export function soreJoints(form: Form | null | undefined, loads: Joint[]): { joints: Joint[]; rest: boolean } | null {
-  const joints = form && form.body !== 'god' ? form.joints.filter((j) => loads.includes(j)) : [];
-  return joints.length ? { joints, rest: !!form!.swollen } : null;
+/**
+ * Leddene som er vonde i dag og som øvelsen belaster. `much` er de som belastes mye. Bare de kan gi et bytte.
+ * Er et slikt ledd hovent eller tydelig verre, foreslås ikke øvelsen i dag.
+ */
+export function soreJoints(form: Form | null | undefined, load: Partial<Record<Joint, 'litt' | 'mye'>>): { joints: Joint[]; much: Joint[]; rest: boolean } | null {
+  const joints = form && form.body !== 'god' ? form.joints.filter((j) => load[j]) : [], much = joints.filter((j) => load[j] === 'mye');
+  return joints.length ? { joints, much, rest: !!form!.swollen && much.length > 0 } : null;
 }
 
-/** Alternativer som finnes på stedet, ikke alt er i økten og ikke belaster et vondt ledd. */
-export function alternativesFor(current: Pick<Exercise, 'id' | 'alternatives'>, all: Pick<Exercise, 'id' | 'name' | 'equipment'>[], o: { available: Equipment[]; inSession: string[]; hurting: string[]; joints: Joint[]; loads: Record<string, Joint[]> }): { id: string; name: string }[] {
-  return current.alternatives.flatMap((id) => {
+/** De av `ids` som finnes på stedet, ikke alt er i økten og ikke gjør vondt. Rekkefølgen beholdes. */
+export function alternativesFor(ids: string[], all: Pick<Exercise, 'id' | 'name' | 'equipment'>[], o: { available: Equipment[]; inSession: string[]; hurting: string[] }): { id: string; name: string }[] {
+  return ids.flatMap((id) => {
     const e = all.find((x) => x.id === id);
-    const ok = e && o.available.includes(e.equipment) && !o.inSession.includes(id) && !o.hurting.includes(id) && !(o.loads[id] ?? []).some((j) => o.joints.includes(j));
+    const ok = e && o.available.includes(e.equipment) && !o.inSession.includes(id) && !o.hurting.includes(id);
     return ok ? [{ id, name: e.name }] : [];
   });
 }

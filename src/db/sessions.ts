@@ -1,4 +1,4 @@
-import type { Cardio, Exercise, Form, Joint, Location, Phase, RoutinePart, Session, SessionExercise, SetRow, SetType, Settings, Targets, TemplateExercise, WorkoutTemplate } from '../types';
+import type { Answers, Cardio, Exercise, Form, Joint, Location, Phase, RoutinePart, Session, SessionExercise, SetRow, SetType, Settings, Targets, TemplateExercise, WorkoutTemplate } from '../types';
 import type { Table } from 'dexie';
 import { readinessOf, setsToday } from '../logic/form';
 import { adjustRest } from '../logic/rest';
@@ -7,6 +7,7 @@ import { doNow, exerciseDone, type Item, moveBy, takeLater } from '../logic/orde
 import { goalFor, isBonus, isStrength, nextIndex, phaseFor, undoLeft, workDone } from '../logic/plan';
 import { EXTRAS, extraOf, INSTEAD, LONG, STEADY } from '../data/extras';
 import { extrasAt, pickExtras } from '../logic/extras';
+import { loadOn } from '../logic/setup';
 import { SHORT, SHORT_REST_MAX, SHORT_REST_SEC, SHORT_SAME, SHORT_SETS } from '../data/programs';
 import { closeCardio, hasCardio } from '../logic/cardio';
 import { easySets, easyWeekLeft } from '../logic/periods';
@@ -22,10 +23,14 @@ export async function sessionExercises(sessionId: string): Promise<SessionExerci
   return db.sessionExercises.where('sessionId').equals(sessionId).sortBy('order');
 }
 
+/** Øvelsene i programmet. Ekstra fokus fra oppsettet venter til rolig start er over. */
+export const itemsOf = async (workoutId: string, phase: Phase): Promise<TemplateExercise[]> =>
+  (await db.templateExercises.where('workoutId').equals(workoutId).sortBy('order')).filter((t) => phase === 'styrke' || !t.afterEasy);
+
 /** Øvelsene i «Bare 20 min». Mangler noen i programmet på stedet, brukes de tre første i økten. */
-export async function shortItems(w: Pick<WorkoutTemplate, 'id' | 'programId'>): Promise<TemplateExercise[]> {
+export async function shortItems(w: Pick<WorkoutTemplate, 'id' | 'programId'>, phase: Phase = 'styrke'): Promise<TemplateExercise[]> {
   const workouts = await db.workoutTemplates.where('programId').equals(w.programId).primaryKeys();
-  const all = (await db.templateExercises.where('workoutId').anyOf(workouts).sortBy('order')).sort((a, b) => Number(b.workoutId === w.id) - Number(a.workoutId === w.id));
+  const all = (await db.templateExercises.where('workoutId').anyOf(workouts).sortBy('order')).filter((t) => phase === 'styrke' || !t.afterEasy).sort((a, b) => Number(b.workoutId === w.id) - Number(a.workoutId === w.id));
   const found = (SHORT[w.id]?.exercises ?? []).map((id) => {
     const same = SHORT_SAME.find((s) => s.includes(id));
     return all.find((t) => t.exerciseId === id && t.workoutId === w.id) ?? (same && all.find((t) => same.includes(t.exerciseId) && t.workoutId === w.id)) ?? all.find((t) => t.exerciseId === id);
@@ -37,10 +42,10 @@ export async function shortItems(w: Pick<WorkoutTemplate, 'id' | 'programId'>): 
 /** Øktens lengde: «Bare 20 min», vanlig eller «Lang økt». */
 export type Size = 'kort' | 'vanlig' | 'lang';
 /** De ekstra øvelsene i «Lang økt», og alle jeg kan velge mellom. Ingen i rolig start eller lettere uke. */
-export function longExtras(w: Pick<WorkoutTemplate, 'id'>, items: Pick<TemplateExercise, 'exerciseId'>[], easy: boolean, loc: Location, exercises: Exercise[]) {
+export function longExtras(w: Pick<WorkoutTemplate, 'id'>, items: Pick<TemplateExercise, 'exerciseId'>[], easy: boolean, loc: Location, exercises: Exercise[], profile?: Pick<Answers, 'joints' | 'avoid'>) {
   const taken = items.map((t) => t.exerciseId), exact = loc.id === 'senter';
-  const pool = easy ? [] : extrasAt(EXTRAS.map((e) => e.exerciseId), exercises, loc, INSTEAD).filter((id) => !taken.includes(id));
-  const chosen = loc.extras?.[w.id], ids = pickExtras({ chosen, standard: LONG[w.id] ?? [], pool, taken, exact });
+  const pool = easy ? [] : extrasAt(EXTRAS.map((e) => e.exerciseId), exercises, loc, INSTEAD).filter((id) => !taken.includes(id) && !profile?.avoid?.includes(id));
+  const chosen = loc.extras?.[w.id], ids = pickExtras({ chosen, standard: LONG[w.id] ?? [], pool, taken, exact, load: (id) => loadOn(id, profile?.joints ?? []) });
   return { ids, pool, exact, own: !!chosen, rows: ids.map((id, n): TemplateExercise => ({ ...row(`${w.id}-lang-${n}`), workoutId: w.id, order: items.length + n, ...extraOf(id)! })) };
 }
 /** Husker valget for denne økten på dette stedet. Null henter tilbake standarden. */
@@ -60,7 +65,7 @@ export async function startSession(locationId: string, workoutId: string | null,
     const settings = (await db.settings.get('app'))!;
     const all = await db.sessions.toArray();
     const now = Date.now();
-    const phase: Phase = phaseFor(all, settings.easySessions, settings.easyRestart?.at);
+    const phase: Phase = phaseFor(all, settings.easySessions, settings.easyRestart?.at, settings.easySkipped);
     const workout = workoutId ? await db.workoutTemplates.get(workoutId) : undefined;
     const { block, focus } = await currentPeriod(all);
     const form = formToday(settings), short = size === 'kort', long = size === 'lang' && !!workout && readinessOf(form) !== 'dårlig';
@@ -73,9 +78,9 @@ export async function startSession(locationId: string, workoutId: string | null,
     };
     await db.sessions.add(session);
     if (workout) {
-      const usual = await withFocus(short ? await shortItems(workout) : await db.templateExercises.where('workoutId').equals(workout.id).sortBy('order'), locationId, focus);
+      const usual = await withFocus(short ? await shortItems(workout, phase) : await itemsOf(workout.id, phase), locationId, focus);
       const loc = (await db.locations.get(locationId))!;
-      const items = long ? [...usual, ...longExtras(workout, usual, phase === 'rolig' || easyWeek, loc, await db.exercises.toArray()).rows] : usual;
+      const items = long ? [...usual, ...longExtras(workout, usual, phase === 'rolig' || easyWeek, loc, await db.exercises.toArray(), settings.profile).rows] : usual;
       const rest = short ? undefined : loc.rest;
       await db.sessionExercises.bulkAdd(await Promise.all(items.map((t, order) => withPrior(session, newExercise(session, t.exerciseId, order, { ...t, restSec: rest?.[t.exerciseId] ?? t.restSec }, order >= usual.length)))));
     }

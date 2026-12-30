@@ -52,7 +52,7 @@ async function load() {
   return {
     periods: periodsOf(sessions, length).filter((p) => p.finished).reverse(),
     cardio: cardio.some((w) => w.minutes > 0) ? cardio : null, drafts: all.filter((s) => s.status === 'utkast'), now, length, lines, done: periodPosition(sessions, length) - 1, count: strength.length, start: periodStart(sessions, length),
-    easy: strength.length < length ? settings?.easySessions ?? 4 : 0, streak: weekStreak(sessions, goal, now),
+    easy: strength.length < length && !settings?.easySkipped ? settings?.easySessions ?? 4 : 0, streak: weekStreak(sessions, goal, now),
     muscles: muscleSets(sets.filter((s) => byId.has(s.sessionId)), known, now), recent: sessions.reverse(), places: new Map(locations.map((l) => [l.id, l.name])),
   };
 }

@@ -54,7 +54,7 @@ export function missingParts(preset: Preset, question: string, on: ReadonlySet<P
 
 export interface PromptInput {
   now: number; question: string; parts: ReadonlySet<Part>; weeks: Weeks; exerciseId: string | null;
-  settings: Pick<Settings, 'weeklyGoal' | 'easySessions' | 'easyRestart' | 'goals'>; period: { length: number; focus: string };
+  settings: Pick<Settings, 'weeklyGoal' | 'easySessions' | 'easyRestart' | 'easySkipped' | 'goals'>; period: { length: number; focus: string };
   /** Stedet programmet og utstyret hentes fra. */
   place: Location; places: Pick<Location, 'id' | 'name'>[];
   sessions: Session[]; exs: SessionExercise[]; sets: SetRow[]; exercises: Exercise[];
@@ -148,13 +148,13 @@ export function buildPrompt(i: PromptInput): Prompt {
 
   /** Plan, periode og neste økt er alltid med. Målene mine kan slås av. */
   const plan = () => {
-    const easyNow = easyLeft(i.sessions, i.settings.easySessions, i.settings.easyRestart?.at);
+    const easyNow = easyLeft(i.sessions, i.settings.easySessions, i.settings.easyRestart?.at, i.settings.easySkipped);
     const position = periodPosition(i.sessions, i.period.length);
     const own = has('mål') ? clean(i.settings.goals ?? '', GOALS_MAX) : '';
     return ['## Mål og plan', ...(own ? [`Målene mine: ${own}`] : []),
       `Ukeplan: ${i.settings.weeklyGoal} styrkeøkter i uka. Gjort denne uka: ${sessionsThisWeek(i.sessions, i.now)}.${i.next ? ` Neste økt: ${i.next.name}, ${i.next.place}.` : ''}`,
       `Perioden har ${i.period.length} økter med fokus på ${i.period.focus}, og neste er nummer ${position}.`,
-      ...(easyNow ? [easyNow > easyLeft(i.sessions, i.settings.easySessions) ? `Jeg er i rolig start på nytt: ${easyNow} økter igjen som skal kjennes lette.` : `Jeg er i rolig start: de første ${i.settings.easySessions} øktene skal kjennes lette.`] : [])].join('\n');
+      ...(easyNow ? [easyNow > easyLeft(i.sessions, i.settings.easySessions, null, i.settings.easySkipped) ? `Jeg er i rolig start på nytt: ${easyNow} økter igjen som skal kjennes lette.` : `Jeg er i rolig start: de første ${i.settings.easySessions} øktene skal kjennes lette.`] : [])].join('\n');
   };
   const program = () => ['## Program', `Sted: ${i.place.name}. Øktene går på skift.`, ...[...i.workouts].sort((a, b) => a.order - b.order).map((w) => {
     const items = i.templates.filter((t) => t.workoutId === w.id).sort((a, b) => a.order - b.order);
@@ -190,7 +190,7 @@ export function buildPrompt(i: PromptInput): Prompt {
   const equipment = () => {
     const { barbell, dumbbells } = i.place;
     const max = (q: Equipment) => num(loadsFor(i.place, q)?.at(-1)?.kg ?? 0), plates = (p: { kg: number; count: number }[]) => p.map((x) => `${x.count} × ${num(x.kg)} kg`).join(', ');
-    return ['## Utstyr', bareAt(i.place.id) ? `${i.place.name}: gulv, vegg og stødig stol${i.place.band ? ', og treningsstrikk' : ''}.` : `${i.place.name}: ${[...new Set(equipmentAt(i.place.id).map((q) => EQUIPMENT[q]))].join(', ')}.`,
+    return ['## Utstyr', bareAt(i.place.id) ? `${i.place.name}: gulv, vegg og stødig stol${i.place.band ? ', og treningsstrikk' : ''}.` : `${i.place.name}: ${[...new Set(equipmentAt(i.place).map((q) => EQUIPMENT[q]))].join(', ')}.`,
       ...(barbell ? [`Stang ${num(barbell.bar)} kg og låser ${num(barbell.collars)} kg. Skiver: ${plates(barbell.plates)}. Høyest ${max('stang')} kg.`] : []),
       ...(dumbbells ? [`Manualhåndtak ${num(dumbbells.handle)} kg. Skiver: ${plates(dumbbells.plates)}. Høyest ${max('to manualer')} kg per manual med to, ${max('en manual')} kg med én.`] : [])].join('\n');
   };

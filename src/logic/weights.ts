@@ -21,7 +21,13 @@ export function buildLoads(empty: number, plates: Plate[], implementsCount: numb
   let combos: number[][] = [[]];
   for (const p of [...plates].sort((a, b) => b.kg - a.kg)) {
     const max = Math.floor(p.count / (2 * implementsCount));
-    combos = combos.flatMap((c) => Array.from({ length: max + 1 }, (_, n) => [...c, ...Array<number>(n).fill(p.kg)]));
+    // Samme sum med flere skiver trengs aldri. Uten dette vokser listen seg enorm med mange slags skiver.
+    const sums = new Map<number, number[]>();
+    for (const c of combos) for (let n = 0; n <= max; n++) {
+      const next = [...c, ...Array<number>(n).fill(p.kg)], sum = round(next.reduce((a, b) => a + b, 0), 3), old = sums.get(sum);
+      if (!old || next.length < old.length) sums.set(sum, next);
+    }
+    combos = [...sums.values()];
   }
   const best = new Map<number, Load>();
   for (const perSide of combos) {
@@ -41,6 +47,7 @@ export function loadsFor(gear: Kit, equipment: Equipment): Load[] | null {
   }
   const d = gear.dumbbells;
   if (!d) return null;
+  if (equipment === 'to manualer' && d.count === 1) return null;
   if (equipment === 'to manualer') return buildLoads(d.handle, d.plates, 2);
   if (equipment === 'en manual') {
     const all = buildLoads(d.handle, d.plates, 1);

@@ -7,10 +7,10 @@ import { db, row } from './db';
 import { activeSession, markRoutine, patchSession } from './sessions';
 
 const BY_ID = new Map(MOVES.map((m) => [m.id, m]));
-const known = (ids: string[]): Move[] => ids.flatMap((id) => BY_ID.get(id) ?? []);
+export const known = (ids: string[]): Move[] => ids.flatMap((id) => BY_ID.get(id) ?? []);
 type Workout = Pick<WorkoutTemplate, 'id' | 'routines'>;
 
-function listFor(w: Workout, r: Routine): string[] {
+export function listFor(w: Workout, r: Routine): string[] {
   return r.moves ?? DEFAULT_MOVES[w.id]?.[r.part] ?? [];
 }
 
@@ -49,7 +49,7 @@ export function shortRoutines(w: Workout | undefined, loc: Location, switchSec =
     return { part, title, steps, note: null, sec, rounds: 1, minutes: Math.round(secondsOf(steps, switchSec) / 60),
       speeds: Object.fromEntries(moves.filter((m) => m.speed).map((m) => [m.id, loc.speeds?.[m.id] ?? speedIn(text)])) };
   };
-  return [view('oppvarming', 'Oppvarming', known([s.warm]), SHORT_WARM_SEC), view('toying', 'Tøying', known(s.stretch), SHORT_STRETCH_SEC)];
+  return [view('oppvarming', 'Oppvarming', known([s.warm === 'tredemolle' && loc.has?.['tredemølle'] === false ? 'marsj' : s.warm]), SHORT_WARM_SEC), view('toying', 'Tøying', known(s.stretch), SHORT_STRETCH_SEC)];
 }
 
 export function stretchView(s: Session, switchSec = SWITCH_SEC): RoutineView[] {
@@ -75,7 +75,7 @@ export async function startStretch(locationId: string, minutes: number): Promise
     const { plan } = stretchPlan(loc, workouts, minutes, settings.switchSec);
     await db.sessions.add({
       ...row(), kind: 'tøying', locationId, workoutId: null, name: 'Tøying', startedAt: Date.now(), endedAt: null, status: 'aktiv',
-      phase: phaseFor(await db.sessions.toArray(), settings.easySessions, settings.easyRestart?.at), bonus: false, short: false, light: false, blockId: null, rating: null, note: '',
+      phase: phaseFor(await db.sessions.toArray(), settings.easySessions, settings.easyRestart?.at, settings.easySkipped), bonus: false, short: false, light: false, blockId: null, rating: null, note: '',
       currentIndex: 0, restEndsAt: null, part: 'toying', run: null,
       stretch: { minutes, moves: savedPlan(plan) },
     });

@@ -17,6 +17,7 @@ import { currentLocationId, workoutView } from '../../db/queries';
 import { RestTime } from '../../components/RestTime';
 import { setRest, setStep } from '../../db/sessions';
 import { num } from '../../logic/format';
+import { careTips } from '../../logic/setup';
 import { bareAt, byPlace } from '../../logic/place';
 import { restartState } from '../../logic/plan';
 import { scaleFor } from '../../logic/weights';
@@ -35,7 +36,7 @@ export function Program() {
     const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
     const sessions = await db.sessions.toArray(), { focus } = await currentPeriod(sessions);
     return {
-      locations, loc, easy: restartState(sessions, settings, Date.now()), active: sessions.some((s) => s.status === 'aktiv'), focus,
+      joints: settings.profile?.joints ?? [], locations, loc, easy: restartState(sessions, settings, Date.now()), active: sessions.some((s) => s.status === 'aktiv'), focus,
       workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc, settings.switchSec, null, 'vanlig', { focus }))),
     };
   }, [place]);
@@ -57,7 +58,7 @@ export function Program() {
           {w.rows.map((r, i) => (
             <li key={r.template.id}>
               <button class="item" onClick={() => setOpen(i)}>
-                <span>{r.exercise.name}<small>{muscleText(r.exercise)}{r.template.slow ? ', rolig tempo' : ''}</small></span>
+                <span>{r.exercise.name}<small>{muscleText(r.exercise)}{r.template.slow ? ', rolig tempo' : ''}</small>{careTips(r.exercise.id, v.joints).length > 0 && <small>Ta hensyn: {careTips(r.exercise.id, v.joints).map((t) => t.joint).join(', ')}</small>}</span>
                 <span class="soft nowrap">{goalText(r.goal, r.exercise.type)}</span><Icon name="hoyre" small />
               </button>
             </li>
@@ -83,6 +84,7 @@ export function Program() {
             {row.template.slow && <li class="row between"><span>Tempo</span><span class="soft">3 sekunder ned, hold i 1</span></li>}
             {row.exercise.equipment !== 'kropp' && <li class="row between"><span>Vektsteg</span><span class="soft">{'step' in scale ? `${num(scale.step)} kg` : 'Regnes ut fra skivene dine'}</span></li>}
           </ul>
+          {careTips(row.exercise.id, v.joints).map((t) => <p key={t.joint} class="small soft"><strong>Ta hensyn.</strong> {t.joint[0]!.toUpperCase() + t.joint.slice(1)} belastes {t.grade}: {t.tip}</p>)}
           <h3>Hvile mellom settene</h3>
           <RestTime value={row.template.restSec} standard={row.standardRest} onChange={(sec, standard) => setRest(loc.id, row.exercise.id, standard ? null : sec)} />
           <p class="muted small">Gjelder denne øvelsen {atPlace(loc)}, fra neste økt.</p>

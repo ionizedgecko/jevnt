@@ -1,0 +1,72 @@
+import { useState } from 'preact/hooks';
+import { Icon } from '../../components/Icon';
+import { Sheet } from '../../components/Sheet';
+import { goalText, lower, muscleText } from '../../components/text';
+import { EXERCISES } from '../../data/exercises';
+import { closeSetup, type SetupView, useProgram } from '../../db/setup';
+import { careTips, type Here, jointsHit, loadOn, minutesOf, options, placeWith, type PlanRow, type PlanWorkout, type Proposal, removeRow, swapRow } from '../../logic/setup';
+import type { Answers } from '../../types';
+import { leave } from './Oppsett';
+
+const EX = new Map(EXERCISES.map((e) => [e.id, e]));
+const NAME: Record<string, string> = { senter: 'Treningssenter', hjemme: 'Hjemme', uten: 'Uten utstyr' };
+
+/** Forslaget. Jeg kan bytte og ta ut øvelser, og ingenting lagres før «Bruk programmet». */
+export function Forslag({ view, answers, plan, depth, onCancel }: { view: SetupView; answers: Answers; plan: Proposal; depth: number; onCancel: () => void }) {
+  const [mine, setMine] = useState(plan);
+  const [place, setPlace] = useState(0);
+  const [tab, setTab] = useState(0);
+  const [swap, setSwap] = useState<PlanRow | null>(null);
+  const [busy, setBusy] = useState(false);
+  const p = mine.places[place] ?? mine.places[0]!, w = p.workouts[tab] ?? p.workouts[0]!, base = view.bases.find((b) => b.id === p.id)!, joints = answers.joints ?? [], avoid = answers.avoid ?? [];
+  const here: Here = { id: p.id, answers: { joints, avoid }, loc: placeWith(answers, view.known.locations.find((l) => l.id === p.id) ?? { id: p.id }) };
+  const change = (next: PlanWorkout) => setMine({ ...mine, places: mine.places.map((x) => (x === p ? { ...p, workouts: p.workouts.map((y) => (y === w ? next : y)) } : x)) });
+  const min = minutesOf(w, base, 'styrke', view.known.switchSec), easy = minutesOf(w, base, 'rolig', view.known.switchSec);
+  const empty = mine.places.some((x) => x.workouts.some((y) => y.rows.length === 0));
+  const care = (id: string) => careTips(id, joints);
+  const list = swap ? options(swap.exerciseId, w.rows.map((r) => r.exerciseId), here, { all: true }) : [];
+  const use = async () => { setBusy(true); await useProgram(answers, mine); leave(depth, 'idag'); };
+  const keep = async () => { await closeSetup(); leave(depth, view.used ? 'mer' : 'idag'); };
+  return (
+    <>
+      <main>
+        <div class="row between"><button class="plain back" onClick={() => history.back()}><Icon name="venstre" />Tilbake</button><button class="icon" aria-label="Avbryt oppsettet" onClick={onCancel}><Icon name="lukk" /></button></div>
+        <div><h1>Forslaget ditt</h1><p class="soft body">{mine.days} {mine.days === 1 ? 'dag' : 'dager'} i uka, {mine.start === 'rolig' ? 'rolig start i 4 økter' : 'vanlig start'}. Du kan bytte øvelser før du bestemmer deg.</p></div>
+        {mine.notes.length > 0 && <ul class="routine small soft">{mine.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+        {mine.places.length > 1 && <div class="segments wrap" role="group" aria-label="Sted">{mine.places.map((x, n) => <button key={x.id} aria-pressed={x === p} onClick={() => { setPlace(n); setTab(0); }}>{NAME[x.id] ?? x.id}</button>)}</div>}
+        <div class="tabline" role="tablist" aria-label="Økter">{p.workouts.map((x, n) => <button key={x.id} role="tab" aria-selected={x === w} onClick={() => setTab(n)}>{x.name}</button>)}</div>
+        <p class="muted small">{mine.places.length === 1 ? `${NAME[p.id] ?? p.id}. ` : ''}Anslått tid: {min} min.{mine.start === 'rolig' && easy < min ? ` I rolig start: ${easy} min.` : ''}</p>
+        {w.missing.map((t) => <p key={t} class="notice warn" role="status">{t}</p>)}
+        <ul class="list end flush">
+          {w.rows.map((r) => {
+            const e = EX.get(r.exerciseId)!, tips = care(e.id);
+            return (
+              <li key={r.key} class="plan-row">
+                <div class="row between"><span class="grow">{e.name}<span class="sub">{goalText(r.targets, e.type, e.perSide)}{r.targets.slow ? ', rolig tempo' : ''}</span></span>{!tips.length && <button class="small" aria-label={`Bytt ${lower(e.name)}`} onClick={() => setSwap(r)}>Bytt</button>}</div>
+                {r.why && <p class="small soft">{r.why}</p>}
+                {tips.length > 0 && <div class="care"><p class="small"><strong class="warn">Ta hensyn</strong></p>{tips.map((t) => <p key={t.joint} class="small soft">{t.joint[0]!.toUpperCase() + t.joint.slice(1)} belastes {t.grade}: {lower(t.tip)}</p>)}
+                  <div class="row"><button class="small grow" aria-label={`Bytt ${lower(e.name)}`} onClick={() => setSwap(r)}>Bytt</button><button class="small grow" aria-label={`Ta ut ${lower(e.name)}`} onClick={() => change(removeRow(w, r, base, avoid))}>Ta ut</button></div></div>}
+              </li>
+            );
+          })}
+        </ul>
+        {w.out.length > 0 && <section class="group"><h3>Tatt ut eller kortet ned</h3><ul class="routine small soft">{w.out.map((t) => <li key={t}>{t}</li>)}</ul></section>}
+        {mine !== plan && <button class="plain" onClick={() => setMine(plan)}>Tilbake til forslaget</button>}
+        <p class="small muted">Appen gjetter ingen startvekter. Du finner dem selv første gang.{view.used ? ' Økter, vekter og rekorder beholdes, og du kan hente tilbake det gamle programmet under Mer.' : ''}{view.active ? ' Økten som pågår, endres ikke.' : ''}</p>
+      </main>
+      <div class="foot last">
+        {empty && <p class="small warn">En økt er tom. Gå tilbake og endre svarene, eller ta med minst én øvelse.</p>}
+        <button class="primary" disabled={busy || empty} onClick={use}>Bruk programmet</button>
+        <button class="plain wide" onClick={keep}>{view.used ? 'Behold det jeg har' : 'Ikke nå'}</button>
+      </div>
+      {swap && (
+        <Sheet title={`Bytt ${lower(EX.get(swap.exerciseId)!.name)}`} onClose={() => setSwap(null)}>
+          {list.length ? <ul class="list">{list.map((id) => { const e = EX.get(id)!, hit = jointsHit(id, joints); return (
+            <li key={id}><button class="item" onClick={() => { change(swapRow(w, swap, id, base, avoid)); setSwap(null); }}><span>{e.name}<small>{muscleText(e)}</small>{hit.length > 0 && <small>{care(id).map((t) => `${t.joint} belastes ${t.grade}`).join(', ')}</small>}</span>{joints.length > 0 && loadOn(id, joints) < loadOn(swap.exerciseId, joints) && <span class="tag">Mindre</span>}<Icon name="hoyre" small /></button></li>
+          ); })}</ul> : <p>Ingen andre øvelser for samme del av kroppen passer her.</p>}
+          <button class="wide" onClick={() => { change(removeRow(w, swap, base, avoid)); setSwap(null); }}>Ta ut øvelsen</button>
+        </Sheet>
+      )}
+    </>
+  );
+}

@@ -340,3 +340,10 @@ main.exercise h1.long { font-size: min(1.3rem, 5.8vw); }
   .report tr { break-inside: avoid; }
   .report h2, .report h3 { break-after: avoid; }
 }
+
+/* Oppsett og utstyr hjemme */
+.choices .item[aria-pressed="true"] small { color: var(--soft); }
+.plan-row { display: grid; gap: .35rem; }
+.plan-row button.small { min-height: 44px; font-size: 1rem; }
+.care { display: grid; gap: .35rem; border-left: 3px solid var(--warn); padding-left: .75rem; }
+.plate-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 10px; align-items: end; }

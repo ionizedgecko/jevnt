@@ -25,7 +25,7 @@ export function LongSheet({ v, onClose }: { v: Awaited<ReturnType<typeof todayVi
     return <Sheet title="Lang økt" onClose={onClose}><p>Dagsformen er satt til dårlig i dag. Da passer en vanlig, lett økt eller hvile bedre enn en lang økt.</p></Sheet>;
   }
   const w = v.long.find((x) => x.workout.id === id) ?? v.long[0]!, x = w.extras!, act = (activity ?? advice?.advice.activity ?? 'sykkel').trim();
-  const chosen = x.ids.map((e) => x.pool.find((p) => p.id === e)!), spinning = loc.id === 'hjemme';
+  const chosen = x.ids.map((e) => x.pool.find((p) => p.id === e)!), spinning = w.workout.routines.some((r) => r.part === 'kondisjon' && r.moves?.length !== 0);
   const goal = (e: Exercise) => goalText(extraOf(e.id)!, e.type, e.perSide);
   const save = (ids: string[]) => setExtras(loc.id, w.workout.id, ids);
 

@@ -10,7 +10,7 @@ import { currentPeriod, withFocus } from './periods';
 
 /** Det samme forslaget som neste økt ville vist nå, og hvor mange sett det blir. */
 export async function proposalFor(exercise: Exercise, place: Location, targets: Targets, sessions: Session[], settings: Settings, readiness: Readiness | null) {
-  const phase = phaseFor(sessions, settings.easySessions, settings.easyRestart?.at), goal = goalFor(targets, phase), easyWeek = easyWeekLeft(settings.easyWeek, sessions) > 0;
+  const phase = phaseFor(sessions, settings.easySessions, settings.easyRestart?.at, settings.easySkipped), goal = goalFor(targets, phase), easyWeek = easyWeekLeft(settings.easyWeek, sessions) > 0;
   const history = await exerciseHistory({ id: '', locationId: place.id }, exercise);
   return {
     sets: easyWeek ? easySets(goal.sets) : goal.sets,

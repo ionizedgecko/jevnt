@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { EndDateSheet } from '../../components/EndDate';
-import { useLive } from '../../components/hooks';
+import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { Switch } from '../../components/Switch';
 import { atPlace, goalText } from '../../components/text';
@@ -53,9 +53,9 @@ export function Klargjor({ id }: { id: string }) {
                 {loc.dumbbells && <li><span>Manualer, opp til {top('to manualer')} kg hver</span><div class="muted small">Håndtak {num(loc.dumbbells.handle)} kg. Skiver: {plates(loc.dumbbells.plates)}. Én manual: opp til {top('en manual')} kg</div></li>}
                 {loc.dumbbells && <li class="flat"><Switch checked={loc.dumbbells.singleConfirmed} onChange={(on) => db.locations.update(loc.id, { dumbbells: { ...loc.dumbbells!, singleConfirmed: on }, updatedAt: Date.now() })}>Alle skivene får plass på én manual<span class="sub">Slå på når du har sjekket det</span></Switch></li>}
               </ul>
-              <p class="small muted">Stemmer ikke tallene? Si fra, så lages en ny startfil. Den leses inn under Mer.</p>
+              <button class="wide" onClick={() => go('utstyr')}>Endre utstyr hjemme</button>
             </>
-          ) : <p class="soft">Utstyret er ikke lagt inn. Les inn startfilen under Mer, så foreslår appen bare vekter du kan bygge.</p>}
+          ) : <><p class="soft">Utstyret er ikke lagt inn. Legg inn stang, manualer og skiver, så foreslår appen bare vekter du kan bygge.</p><button class="wide" onClick={() => go('utstyr')}>Legg inn utstyr hjemme</button></>}
           {!bareAt(loc.id) && <p class="small muted">Vekter fra maskinene brukes ikke her. Tidligere vekter starter minst 20 % lavere, og appen spør ekstra tydelig hvordan settene kjennes de første gangene.</p>}
         </section>
         {from?.endDate && <section class="group"><h2>Siste dag {atPlace(from)}</h2><button class="item notice" onClick={() => setEdit(true)}><span>{dateText(from.endDate, Date.now())}</span><span class="soft">Endre dato</span><Icon name="hoyre" small /></button></section>}

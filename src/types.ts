@@ -49,7 +49,9 @@ export interface Targets {
   /** Gjøres alltid i rolig tempo. Har egen fremgang, atskilt fra samme øvelse i vanlig tempo. */
   slow?: boolean;
 }
-export interface TemplateExercise extends Row, Targets { workoutId: string; exerciseId: string; order: number }
+export interface TemplateExercise extends Row, Targets { workoutId: string; exerciseId: string; order: number;
+  /** Ekstra fokus fra oppsettet. Er ikke med i rolig start. */
+  afterEasy?: boolean }
 
 export type Phase = 'rolig' | 'styrke';
 export type Readiness = 'god' | 'middels' | 'dårlig';
@@ -160,9 +162,25 @@ export interface RoutineStep extends Row {
 
 export interface Plate { kg: number; count: number }
 export interface Barbell { bar: number; collars: number; plates: Plate[] }
-export interface Dumbbells { handle: number; plates: Plate[]; singleConfirmed: boolean; singleUnconfirmedMax: number }
+/** `count` er antall håndtak. Mangler det, er det to. */
+export interface Dumbbells { count?: 1 | 2; handle: number; plates: Plate[]; singleConfirmed: boolean; singleUnconfirmedMax: number }
 /** Vekt fra før appen ble tatt i bruk. Merkes «tidligere». */
 export interface Reference { kg: number; text: string; unconfirmed?: boolean }
+
+export type HomeGear = 'stang' | 'manualer' | 'strikk' | 'pullupstang' | 'tredemølle' | 'sykkel';
+
+/** Svarene fra oppsettet. Et felt som mangler, er hoppet over. */
+export type FocusArea = 'bein' | 'sete' | 'rygg' | 'bryst' | 'skuldre' | 'mage';
+export interface Answers {
+  mode: 'standard' | 'tilpasset';
+  places?: string[]; main?: string; days?: 1 | 2 | 3 | 4; start?: 'rolig' | 'vanlig'; joints?: Joint[]; avoid?: string[];
+  goal?: 'styrke' | 'armer' | 'kondisjon' | 'bevegelighet'; focus?: FocusArea; time?: number; experience?: 'ny' | 'litt' | 'vant';
+  gear?: HomeGear[]; stretch?: 'kort' | 'vanlig' | 'lang'; cardio?: 'ingen' | 'litt' | 'mer';
+}
+export interface Profile extends Answers { at: number }
+/** Alt oppsettet endret, slik det var før. */
+export interface Previous { at: number; settings: Partial<Settings>; programs: { programId: string; list: TemplateExercise[] }[]; routines: { id: string; routines: Routine[] }[];
+  locations: { id: string; before: Partial<Location>; after: Partial<Location> }[] }
 
 export interface Location extends Row {
   name: string; programId: string; nextIndex: number; endDate: string | null;
@@ -188,6 +206,10 @@ export interface Location extends Row {
   endEdited?: boolean;
   /** Småutstyr jeg har svart på, for eksempel «stropp» → «handkle». Forklaringene følger svaret. */
   gear?: Record<string, string>;
+  /** Hva som finnes hjemme. Et felt som mangler, er ikke besvart. */
+  has?: Partial<Record<HomeGear, boolean>>;
+  /** Jeg har sett gjennom vektene under «Utstyr hjemme». */
+  kitSeen?: boolean;
   /** Jeg har treningsstrikk. Brukes bare på steder uten annet utstyr. */
   band?: boolean;
   /** Ekstra øvelser jeg har valgt i «Lang økt», per økt. Mangler økten, brukes standarden. */
@@ -216,6 +238,15 @@ export interface Settings extends Row {
   easyRestart?: { at: number; before: { at: number } | null } | null;
   /** Starten på siste styrkeøkt da jeg takket nei til rolig start på nytt. */
   easyDeclined?: number;
+  /** Startet rett på vanlige økter. Gjelder ikke rolig start på nytt. */
+  easySkipped?: boolean;
+  /** «ny» til oppsettet er gjort eller lukket. Finnes aldri på en app som alt var i bruk. */
+  setup?: 'ny';
+  profile?: Profile;
+  /** Det gamle programmet, så det kan hentes tilbake. */
+  previous?: Previous;
+  /** Rolige kondisjonsøkter i uka som jeg har valgt i oppsettet. */
+  cardioGoal?: number;
   /** Målene mine med egne ord. Brukes bare i «Spør Claude». */
   goals?: string;
   /** Lettere uke: så mange styrkeøkter fra dette tidspunktet. */

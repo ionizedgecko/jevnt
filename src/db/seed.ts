@@ -14,7 +14,7 @@ const location = (id: string, name: string): Location => ({
 });
 
 /** Push-up-trinnet jeg er på: først der jeg vanligvis trener, ellers det høyeste i et annet program. */
-async function pushStep(usual: string | undefined): Promise<string | undefined> {
+export async function pushStep(usual: string | undefined): Promise<string | undefined> {
   const workouts = await db.workoutTemplates.toArray(), rows = await db.templateExercises.toArray();
   const usualProgram = usual && (await db.locations.get(usual))?.programId, first = new Set(workouts.filter((w) => w.programId === usualProgram).map((w) => w.id));
   const best = (list: typeof rows) => LADDERS.push.steps.findLast((s) => list.some((r) => r.exerciseId === s.id && !r.slow))?.id;
@@ -53,7 +53,7 @@ export async function ensureSeed(): Promise<void> {
     if (current) await db.settings.update('app', { seedVersion: SEED_VERSION, updatedAt: Date.now() });
     else {
       await db.settings.add({
-        ...row('app'), locationId: 'senter', today: null, weeklyGoal: 2, easySessions: 4, sound: true, vibration: true, theme: 'mørk',
+        ...row('app'), locationId: 'senter', today: null, weeklyGoal: 2, easySessions: 4, sound: true, vibration: true, theme: 'mørk', setup: 'ny',
         sessionsAtBackup: 0, lastBackupAt: null, seedVersion: SEED_VERSION,
       });
     }

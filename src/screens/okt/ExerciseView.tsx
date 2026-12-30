@@ -60,7 +60,8 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   const found = useLive(async () => (ready ? null : exerciseHistory(session, exercise)), [session.id, exercise.id, ready]);
   const history = ready ? ex.prior : found;
   const others = useLive(async () => {
-    const list = await db.exercises.bulkGet(exercise.alternatives);
+    const avoid = (await db.settings.get('app'))?.profile?.avoid ?? [];
+    const list = await db.exercises.bulkGet(exercise.alternatives.filter((id) => !avoid.includes(id)));
     const inSession = (await db.sessionExercises.where('sessionId').equals(session.id).toArray()).filter((e) => e.plannedSets > 0).map((e) => e.exerciseId);
     const all = list.filter((e) => e !== undefined);
     const hurting = await Promise.all(all.map(async (e) => ((await exerciseHistory(session, e)).pain ? [e.id] : [])));
@@ -85,7 +86,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   const sore = soreJoints(session.form, LOADS[exercise.id] ?? []);
   const hurting = ex.pain ?? marked;
   const choices = alternativesFor(exercise, others.all.filter((e) => hasGear(e.id, loc)), {
-    available: equipmentAt(loc.id), inSession: others.inSession, hurting: others.hurting, loads: LOADS,
+    available: equipmentAt(loc), inSession: others.inSession, hurting: others.hurting, loads: LOADS,
     joints: [...(session.form && session.form.body !== 'god' ? session.form.joints : []), ...(hurting?.joint ? [hurting.joint] : [])],
   });
   /** Jeg hoppet over resten i dag, og har ikke lagt til sett igjen. */

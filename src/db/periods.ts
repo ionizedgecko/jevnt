@@ -32,7 +32,7 @@ export async function withFocus(items: TemplateExercise[], locationId: string, f
   }));
 }
 
-const programRows = async (programId: string): Promise<TemplateExercise[]> =>
+export const programRows = async (programId: string): Promise<TemplateExercise[]> =>
   db.templateExercises.where('workoutId').anyOf(await db.workoutTemplates.where('programId').equals(programId).primaryKeys()).sortBy('order');
 
 /** Alt gjennomgangen viser for en ferdig periode. Null når perioden ikke finnes eller ikke er ferdig. */
@@ -69,6 +69,8 @@ export async function periodReview(number: number) {
   return {
     period, rows: rows.filter((r) => r.times || r.pain).sort((a, b) => b.times - a.times), manyPlaces: new Set(period.sessions.map((s) => s.locationId)).size > 1,
     extra: { bonus: count((s) => s.bonus), short: count((s) => s.short), easy: count((s) => !!s.easyWeek) },
+    /** Etter et nytt oppsett kan ikke eldre valg angres, for de ville hentet tilbake det gamle programmet. */
+    canUndo: !settings.profile || (now.choices.at(-1)?.at ?? 0) > settings.profile.at,
     /** Bare den siste ferdige perioden gir valg. */
     open: now.number === number + 1, focus: now.focus, choices: now.number === number + 1 ? now.choices : [], place: places.find((p) => p.id === settings.locationId) ?? places[0]!, weeklyGoal: settings.weeklyGoal,
   };
@@ -77,7 +79,8 @@ export type Review = NonNullable<Awaited<ReturnType<typeof periodReview>>>;
 
 /** Øvelsene i programmet med alternativer, de som sto stille eller gjorde vondt først. */
 export async function swapOptions(r: Review) {
-  const [rows, all] = await Promise.all([programRows(r.place.programId), db.exercises.toArray()]);
+  const [rows, everything, settings] = await Promise.all([programRows(r.place.programId), db.exercises.toArray(), db.settings.get('app')]);
+  const all = everything.filter((e) => !settings?.profile?.avoid?.includes(e.id) || rows.some((t) => t.exerciseId === e.id));
   const ids = [...new Set(rows.map((t) => t.exerciseId))], known = new Map(all.map((e) => [e.id, e]));
   const marks = new Map(await Promise.all(all.map(async (e) => [e.id, !!(await exerciseHistory({ id: '', locationId: r.place.id }, e)).pain] as const)));
   const hurting = [...marks].flatMap(([id, on]) => (on ? [id] : []));
@@ -85,7 +88,7 @@ export async function swapOptions(r: Review) {
     const exercise = known.get(id), mine = r.rows.find((x) => x.exercise.id === id && (x.locationId === r.place.id || x.exercise.equipment === 'kropp'));
     if (!exercise) return [];
     const joints: Joint[] = mine?.joints ?? [];
-    const options = alternativesFor(exercise, all.filter((e) => hasGear(e.id, r.place)), { available: equipmentAt(r.place.id), inSession: ids, hurting, joints, loads: LOADS });
+    const options = alternativesFor(exercise, all.filter((e) => hasGear(e.id, r.place)), { available: equipmentAt(r.place), inSession: ids, hurting, joints, loads: LOADS });
     return options.length ? [{ exercise, stuck: !!mine?.stuck, pain: mine?.pain ?? 0, options }] : [];
   }).sort((a, b) => Number(!!b.pain) - Number(!!a.pain) || Number(b.stuck) - Number(a.stuck));
 }
@@ -119,7 +122,7 @@ export const chooseSwaps = (programId: string, swaps: { from: Exercise; to: { id
     return { before: { rows: { programId, list } } };
   }));
 
-async function restoreRows(programId: string, list: TemplateExercise[]): Promise<void> {
+export async function restoreRows(programId: string, list: TemplateExercise[]): Promise<void> {
   await db.templateExercises.bulkDelete((await programRows(programId)).map((t) => t.id));
   await db.templateExercises.bulkAdd(list);
 }
@@ -127,7 +130,7 @@ async function restoreRows(programId: string, list: TemplateExercise[]): Promise
 export const undoChoice = () => inOne(async () => {
   const { block, choices } = await currentPeriod(await db.sessions.toArray());
   const last = choices.at(-1);
-  if (!block || !last) return;
+  if (!block || !last || ((await db.settings.get('app'))?.profile?.at ?? 0) > last.at) return;
   const { focus, rows, more, easyWeek } = last.before;
   for (const r of [...(rows ? [rows] : []), ...(more ?? [])]) await restoreRows(r.programId, r.list);
   if (easyWeek !== undefined) await db.settings.update('app', { easyWeek, updatedAt: Date.now() });
@@ -149,7 +152,7 @@ export const declineRestart = (last: number) => db.settings.update('app', { easy
 export async function ladderView(loc: Location) {
   const [rows, exercises, workouts, places] = await Promise.all([programRows(loc.programId), db.exercises.toArray(), db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order'), db.locations.toArray()]);
   const others = await Promise.all(places.filter((p) => p.id !== loc.id).sort(byPlace).map(async (p) => ({ loc: p, rows: await programRows(p.programId) })));
-  const known = new Map(exercises.map((e) => [e.id, e])), available = equipmentAt(loc.id);
+  const known = new Map(exercises.map((e) => [e.id, e])), available = equipmentAt(loc);
   const list = await Promise.all((Object.keys(LADDERS) as LadderId[]).map(async (id) => {
     const steps = stepsAt(LADDERS[id].steps, known, available).filter((s) => hasGear(s.id, loc));
     // Er flere trinn med, gjelder det øverste.

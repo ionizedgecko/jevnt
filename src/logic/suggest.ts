@@ -53,3 +53,5 @@ export function lightMode(position: number, equipment: string, home: boolean, sh
   if (home) return position < 2 ? 'ett' : 'ingen';
   return position < 2 ? 'full' : 'ett';
 }
+/** Antall lette sett for hver måte å varme opp på. */
+export const LIGHT = { full: 2, ett: 1, ingen: 0 } as const;

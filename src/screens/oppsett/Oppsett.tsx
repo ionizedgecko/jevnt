@@ -1,0 +1,145 @@
+import type { ComponentChildren } from 'preact';
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { go, useLive } from '../../components/hooks';
+import { Icon } from '../../components/Icon';
+import { Sheet } from '../../components/Sheet';
+import { lower } from '../../components/text';
+import { ABOUT } from '../../data/about';
+import { EXERCISES } from '../../data/exercises';
+import { JOINTS } from '../../data/joints';
+import { closeSetup, firstAnswers, setupView } from '../../db/setup';
+import { byPlace } from '../../logic/place';
+import { cleanAnswers, propose, type Step, stepsFor } from '../../logic/setup';
+import type { Answers, HomeGear } from '../../types';
+import { GEAR } from '../utstyr/Utstyr';
+import { Forslag } from './Forslag';
+
+/** Går tilbake til starten av oppsettet i nettleserens historikk, så tilbakeknappen ikke åpner gamle steg igjen. */
+export function leave(depth: number, to: string): void {
+  if (depth <= 0) return go(to, true);
+  addEventListener('popstate', () => go(to, true), { once: true });
+  history.go(-depth);
+}
+
+type Option<T> = { id: T; name: string; sub?: string };
+function Choice<T extends string | number>({ label, options, value, onChange }: { label: string; options: Option<T>[]; value: T[]; onChange: (id: T) => void }) {
+  return (
+    <ul class="list end choices" role="group" aria-label={label}>
+      {options.map((o) => <li key={o.id}><button class="item" aria-pressed={value.includes(o.id)} onClick={() => onChange(o.id)}><span>{o.name}{o.sub && <small>{o.sub}</small>}</span>{value.includes(o.id) && <Icon name="hake" />}</button></li>)}
+    </ul>
+  );
+}
+const toggle = <T,>(list: T[] | undefined, x: T): T[] => (list?.includes(x) ? list.filter((y) => y !== x) : [...(list ?? []), x]);
+
+function AvoidSheet({ value, onChange, onClose }: { value: string[]; onChange: (l: string[]) => void; onClose: () => void }) {
+  const [query, setQuery] = useState(''), q = query.trim().toLowerCase();
+  const list = EXERCISES.filter((e) => !q || `${e.name} ${e.en ?? ''} ${e.primary}`.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'nb'));
+  return (
+    <Sheet title="Øvelser du ikke vil ha" onClose={onClose}>
+      <input type="search" placeholder="Søk etter øvelse eller muskel" aria-label="Søk" value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
+      <Choice label="Øvelser" options={list.map((e) => ({ id: e.id, name: e.name, sub: e.primary }))} value={value} onChange={(id) => onChange(toggle(value, id))} />
+      {list.length === 0 && <p class="muted">Ingen treff.</p>}
+      <div class="stick"><button class="primary" onClick={onClose}>Ferdig{value.length ? ` (${value.length})` : ''}</button></div>
+    </Sheet>
+  );
+}
+
+const PLACE_SUB: Record<string, string> = { senter: 'Maskiner, kabler og vekter', hjemme: 'Det utstyret du har', uten: 'Gulv, vegg og en stødig stol' };
+
+/** Oppsettet. Svarene ligger bare i minnet til jeg trykker «Bruk programmet». */
+export function Oppsett({ step }: { step?: string }) {
+  const v = useLive(setupView, []);
+  const [a, setA] = useState<Answers | null>(null);
+  const [avoiding, setAvoiding] = useState(false);
+  const clean = a && cleanAnswers(a), key = JSON.stringify(clean);
+  const plan = useMemo(() => (v && clean ? propose(clean, v.bases, v.known) : null), [v?.known.main, v?.bases, key]);
+  // Et steg uten svar i minnet betyr at appen er åpnet på nytt midt i. Da starter oppsettet forfra, og ingenting er endret.
+  useEffect(() => { if (step && !a) go('oppsett', true); }, [step, !a]);
+  if (!v) return <main />;
+
+  if (!step || !a) {
+    const begin = (mode: Answers['mode']) => { setA(firstAnswers(v, mode)); go('oppsett/sted'); };
+    const close = async () => { await closeSetup(); go(v.used ? 'mer' : 'idag', true); };
+    return (
+      <>
+        <main>
+          <div><h1>{v.used ? 'Oppsett' : 'Velkommen til Jevnt'}</h1><p class="soft body">Svar på noen spørsmål, så lager appen et forslag til program. Alt kan hoppes over.</p></div>
+          <p class="notice small">{ABOUT}</p>
+          <ul class="list end">
+            <li><button class="item" onClick={() => begin('standard')}><span>Standard<small>4 spørsmål: sted, dager, start og hensyn</small></span><Icon name="hoyre" small /></button></li>
+            <li><button class="item" onClick={() => begin('tilpasset')}><span>Tilpasset<small>Også mål, fokus, tid, utstyr, tøying og kondisjon</small></span><Icon name="hoyre" small /></button></li>
+          </ul>
+          <p class="small muted">{v.used ? 'Ingenting endres før du trykker «Bruk programmet». Økter, vekter og rekorder beholdes uansett.' : 'Du kan kjøre oppsettet senere, under Mer.'}</p>
+          {!v.used && <button class="item notice" onClick={() => go('mer')}><span>Jeg har en sikkerhetskopi<span class="sub">Hent den inn under Mer</span></span><Icon name="hoyre" small /></button>}
+        </main>
+        <div class="foot last"><button class="wide" onClick={close}>{v.used ? 'Avbryt' : 'Ikke nå'}</button></div>
+      </>
+    );
+  }
+
+  const steps = stepsFor(a), set = (p: Partial<Answers>) => setA({ ...a, ...p });
+  const cancel = (depth: number) => { leave(depth, v.used ? 'mer' : 'oppsett'); if (!v.used) setA(null); };
+  if (step === 'forslag') return plan && <Forslag key={key} view={v} answers={cleanAnswers(a)} plan={plan} depth={steps.length + 1} onCancel={() => cancel(steps.length + 1)} />;
+
+  const at = Math.max(0, steps.indexOf(step as Step)), now = steps[at]!, next = () => go(`oppsett/${steps[at + 1] ?? 'forslag'}`);
+  const page = (title: string, sub: string | null, body: ComponentChildren, skip: Partial<Answers>) => (
+    <>
+      <main key={now}>
+        <div class="row between"><button class="plain back" onClick={() => history.back()}><Icon name="venstre" />Tilbake</button><button class="icon" aria-label="Avbryt oppsettet" onClick={() => cancel(at + 1)}><Icon name="lukk" /></button></div>
+        <div class="stack"><div class="steps" aria-hidden="true">{steps.map((s, n) => <i key={s} class={n < at ? 'done' : n === at ? 'now' : ''} />)}</div><span class="small muted">Spørsmål {at + 1} av {steps.length}</span></div>
+        <div><h1>{title}</h1>{sub && <p class="soft body">{sub}</p>}</div>
+        {body}
+      </main>
+      <div class="foot last">
+        <button class="primary" onClick={next}>{at + 1 < steps.length ? 'Neste' : 'Se forslaget'}</button>
+        <button class="plain wide" onClick={() => { set(skip); next(); }}>Hopp over</button>
+      </div>
+      {avoiding && <AvoidSheet value={a.avoid ?? []} onChange={(avoid) => set({ avoid })} onClose={() => setAvoiding(false)} />}
+    </>
+  );
+  /** Ett svar. Et nytt trykk tar det bort. */
+  const one = <K extends keyof Answers>(k: K, label: string, options: Option<NonNullable<Answers[K]> & (string | number)>[]) => <Choice label={label} options={options} value={a[k] === undefined ? [] : [a[k] as never]} onChange={(id) => set({ [k]: a[k] === id ? undefined : id })} />;
+
+  switch (now) {
+    case 'sted': {
+      const places = [...v.known.locations].sort(byPlace), name = (id: string) => ({ senter: 'Treningssenter', hjemme: 'Hjemme', uten: 'Uten utstyr' })[id] ?? id;
+      return page('Hvor trener du?', 'Du kan velge flere steder.', <>
+        <Choice label="Steder" options={places.map((l) => ({ id: l.id, name: name(l.id), sub: PLACE_SUB[l.id] }))} value={a.places ?? []} onChange={(id) => { const list = toggle(a.places, id); set({ places: list, main: a.main && list.includes(a.main) ? a.main : list[0] }); }} />
+        {(a.places?.length ?? 0) > 1 && <><h2>Hvor trener du mest?</h2><div class="segments wrap" role="group" aria-label="Hovedsted">{a.places!.map((id) => <button key={id} aria-pressed={a.main === id} onClick={() => set({ main: id })}>{name(id)}</button>)}</div></>}
+      </>, { places: undefined, main: undefined });
+    }
+    case 'dager': return page('Hvor mange dager i uka?', 'Bare styrke. Kondisjon kommer utenom.', one('days', 'Dager', [
+      { id: 1, name: '1 dag', sub: 'Økt A den ene uka, økt B den neste' }, { id: 2, name: '2 dager', sub: 'Økt A og økt B hver uke' }, { id: 3, name: '3 dager', sub: 'Økt A og B på skift' }, { id: 4, name: '4 dager', sub: '2 sett per øvelse, så uka ikke blir for tung' },
+    ]), { days: undefined });
+    case 'start': return page('Hvordan vil du starte?', null, <>
+      <Choice label="Start" options={[{ id: 'rolig', name: 'Rolig start', sub: '4 økter med 2 lette sett per øvelse' }, { id: 'vanlig', name: 'Vanlig start', sub: 'Alle settene fra første økt' }]} value={[a.start ?? 'rolig']} onChange={(id) => set({ start: id as 'rolig' | 'vanlig' })} />
+      <p class="small muted">Rolig start er valgt for alle, også når du har trent før. Den gir kroppen tid til å bli vant til øvelsene.</p>
+    </>, { start: undefined });
+    case 'ledd': return page('Noe å ta hensyn til?', 'Appen velger øvelser som belaster mindre der det går.', <>
+      <h2>Ledd</h2>
+      <div class="chips" role="group" aria-label="Ledd">{JOINTS.map((j) => <button key={j} aria-pressed={!!a.joints?.includes(j)} onClick={() => set({ joints: toggle(a.joints, j) })}>{j[0]!.toUpperCase() + j.slice(1)}</button>)}</div>
+      <h2>Øvelser du ikke vil ha</h2>
+      {!!a.avoid?.length && <p class="soft">{a.avoid.map((id, n) => { const t = EXERCISES.find((e) => e.id === id)?.name ?? id; return n ? lower(t) : t; }).join(', ')}</p>}
+      <button class="wide" onClick={() => setAvoiding(true)}>{a.avoid?.length ? 'Endre øvelsene' : 'Velg øvelser'}</button>
+      <p class="small muted">Svarene ligger bare på telefonen, og i sikkerhetskopien din. De er ikke med i «Eksport» eller «Spør Claude».</p>
+    </>, { joints: undefined, avoid: undefined });
+    case 'mal': return page('Hva er målet ditt?', null, one('goal', 'Mål', [
+      { id: 'styrke', name: 'Bli sterkere' }, { id: 'armer', name: 'Klare push-ups og pull-ups', sub: 'Egne trinn i øktene' }, { id: 'kondisjon', name: 'Bedre kondisjon', sub: 'To rolige økter på 20 minutter i uka, i tillegg' }, { id: 'bevegelighet', name: 'Mer bevegelighet', sub: 'Lengre tøying' },
+    ]), { goal: undefined });
+    case 'fokus': return page('Hele kroppen, eller litt ekstra?', 'Hele kroppen er alltid med. Fokus gir én ekstra øvelse i hver økt.', <>
+      <Choice label="Fokus" options={[{ id: 'hele', name: 'Hele kroppen likt' }, ...(['bein', 'sete', 'rygg', 'bryst', 'skuldre', 'mage'] as const).map((id) => ({ id, name: `Ekstra ${id}` }))]} value={[a.focus ?? 'hele']} onChange={(id) => set({ focus: id === 'hele' ? undefined : id as Answers['focus'] })} />
+    </>, { focus: undefined });
+    case 'tid': return page('Hvor lang skal økten være?', 'Med oppvarming og tøying. Hovedøvelsene er alltid med.', one('time', 'Tid', [30, 45, 60, 75, 90].map((n) => ({ id: n, name: `Omtrent ${n} minutter` }))), { time: undefined });
+    case 'erfaring': return page('Hvor mye har du trent?', null, one('experience', 'Erfaring', [{ id: 'ny', name: 'Ny', sub: 'Starter med en lettere push-up' }, { id: 'litt', name: 'Litt erfaring' }, { id: 'vant', name: 'Vant til å trene' }]), { experience: undefined });
+    case 'utstyr': {
+      const home = a.places?.includes('hjemme'), has = v.known.locations.find((l) => l.id === 'hjemme')?.has;
+      const value = a.gear ?? (has ? GEAR.filter((g) => has[g.id]).map((g) => g.id) : []);
+      return page(home ? 'Hva har du hjemme?' : 'Har du strikk?', home ? 'Vektene legger du inn senere, under Mer.' : 'Alt annet gjøres uten utstyr.', <>
+        <Choice label="Utstyr" options={GEAR.filter((g) => home || g.id === 'strikk')} value={value} onChange={(id) => set({ gear: toggle(value, id as HomeGear) })} />
+        {home && <button class="wide" aria-pressed={a.gear?.length === 0} onClick={() => set({ gear: [] })}>Ingenting av dette</button>}
+      </>, { gear: undefined });
+    }
+    case 'toying': return page('Hvor mye tøying?', null, one('stretch', 'Tøying', [{ id: 'kort', name: 'Kort' }, { id: 'vanlig', name: 'Vanlig' }, { id: 'lang', name: 'Lang', sub: 'Én runde ekstra' }]), { stretch: undefined });
+    default: return page('Kondisjon i tillegg?', 'Rolige økter på 20 minutter. De teller ikke som styrkeøkter.', one('cardio', 'Kondisjon', [{ id: 'ingen', name: 'Ingen' }, { id: 'litt', name: 'Litt', sub: 'Én rolig økt i uka' }, { id: 'mer', name: 'Mer', sub: 'To rolige økter i uka' }]), { cardio: undefined });
+  }
+}

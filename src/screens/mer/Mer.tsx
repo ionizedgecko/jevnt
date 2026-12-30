@@ -10,6 +10,7 @@ import { download } from '../../components/share';
 import { signal, unlockAudio, type VibrationResult } from '../../components/signal';
 import { exportBackup, markBackedUp, restoreBackup } from '../../db/backup';
 import { db } from '../../db/db';
+import { usePrevious } from '../../db/setup';
 import { imageSummary } from '../../db/images';
 import { importStartFile } from '../../db/seed';
 import { describeBackup, parseBackup, type Backup } from '../../logic/backup';
@@ -36,6 +37,7 @@ export function Mer() {
   const [test, setTest] = useState<VibrationResult | null>(null);
   const [about, setAbout] = useState(false);
   const [ending, setEnding] = useState<Location | null>(null);
+  const [undoing, setUndoing] = useState(false);
   const [pending, setPending] = useState<Backup | null>(null);
   if (!v) return <main />;
   const { settings, home, snapshot } = v;
@@ -83,6 +85,14 @@ export function Mer() {
       </section>
 
       <section class="group">
+        <h2>Programmet</h2>
+        <ul class="list end">
+          <li><button class="item" onClick={() => go('oppsett')}><span>Kjør oppsettet<small>Svar på noen spørsmål, og få et forslag</small></span><Icon name="hoyre" small /></button></li>
+          {settings.previous && <li><button class="item" onClick={() => setUndoing(true)}><span>Forrige program<small>Fra før oppsettet {dateTime(settings.previous.at)}</small></span><Icon name="hoyre" small /></button></li>}
+        </ul>
+      </section>
+
+      <section class="group">
         <h2>Under økten</h2>
         <ul class="list end">
           <li class="flat"><Switch checked={!settings.hideArt} onChange={(on) => set({ hideArt: !on })}>Vis bilder av øvelsene</Switch></li>
@@ -103,10 +113,11 @@ export function Mer() {
 
       <section class="group">
         <h2>Utstyr hjemme</h2>
-        <p class="small muted">{home?.barbell
-          ? `Stang opp til ${num(loadsFor(home, 'stang')!.at(-1)!.kg)} kg.${home.dumbbells ? ` To manualer opp til ${num(loadsFor(home, 'to manualer')!.at(-1)!.kg)} kg hver. Én manual opp til ${num(single!)} kg.` : ''}`
-          : 'Ikke lagt inn ennå. Velg den private startfilen fra telefonen.'}</p>
+        <p class="small muted">{home?.barbell && home.has?.stang !== false
+          ? `Stang opp til ${num(loadsFor(home, 'stang')!.at(-1)!.kg)} kg.${home.dumbbells && home.has?.manualer !== false ? `${home.dumbbells.count === 1 ? '' : ` To manualer opp til ${num(loadsFor(home, 'to manualer')!.at(-1)!.kg)} kg hver.`} Én manual opp til ${num(single!)} kg.` : ''}`
+          : home?.dumbbells && home.has?.manualer !== false ? `${home.dumbbells.count === 1 ? '' : `To manualer opp til ${num(loadsFor(home, 'to manualer')!.at(-1)!.kg)} kg hver. `}Én manual opp til ${num(single!)} kg.` : home?.kitSeen ? 'Uten løse skiver. Du velger vektene selv.' : 'Ikke lagt inn ennå.'}</p>
         <ul class="list end">
+          <li><button class="item" onClick={() => go('utstyr')}><span>Endre utstyr hjemme<small>Stang, manualer, skiver og annet</small></span><Icon name="hoyre" small /></button></li>
           {home?.dumbbells && (
             <li class="flat"><Switch checked={home.dumbbells.singleConfirmed} onChange={(on) => db.locations.update('hjemme', { dumbbells: { ...home.dumbbells!, singleConfirmed: on }, updatedAt: Date.now() })}>
               Alle skivene får plass på én manual<span class="sub">Slå på når du har sjekket det</span>
@@ -147,6 +158,14 @@ export function Mer() {
           )}
           <p class="small muted">Signalet virker når appen er åpen. Er skjermen låst eller en annen app åpen, kan det utebli. Tiden er likevel riktig når du kommer tilbake.</p>
           <button class="main-button" onClick={() => { unlockAudio(); setTest(signal(true, true)); }}>Test igjen</button>
+        </Sheet>
+      )}
+      {undoing && settings.previous && (
+        <Sheet title="Hente tilbake forrige program?" onClose={() => setUndoing(false)}>
+          <p>Øvelsene, dagene i uka, stedet og valgene fra før oppsettet {dateTime(settings.previous.at)} kommer tilbake. Endringer du har gjort i programmet etterpå, forsvinner.</p>
+          <p class="soft">Økter, vekter og rekorder røres ikke.{v.active ? ' Økten som pågår, endres ikke.' : ''}</p>
+          <button class="primary" onClick={() => { setUndoing(false); void guard(async () => { await usePrevious(); return 'Det forrige programmet er tilbake.'; }); }}>Hent tilbake</button>
+          <button class="plain wide" onClick={() => setUndoing(false)}>Avbryt</button>
         </Sheet>
       )}
       {ending && <EndDateSheet loc={ending} onClose={() => setEnding(null)} />}

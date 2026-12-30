@@ -61,7 +61,7 @@ export function Gjennomgang({ number }: { number: number }) {
           <section class="group">
             <h2>Hva vil du nå?</h2>
             <p class="soft small">Programmet fortsetter av seg selv. Vektene og historikken beholdes uansett.</p>
-            {v.choices.length > 0 && <div class="notice stack"><p><b>Valgt:</b> {v.choices.map((c) => c.text).join('. ')}.</p><button class="plain" onClick={() => undoChoice()}>Angre siste valg</button></div>}
+            {v.choices.length > 0 && <div class="notice stack"><p><b>Valgt:</b> {v.choices.map((c) => c.text).join('. ')}.</p>{v.canUndo && <button class="plain" onClick={() => undoChoice()}>Angre siste valg</button>}</div>}
             <ul class="list end">
               <li><button class="item" onClick={() => setPanel('bytt')}><span>Bytt øvelser<small>Høyst to. Behold det som virker.</small></span><Icon name="hoyre" small /></button></li>
               <li><button class="item" onClick={() => setPanel('fokus')}><span>Endre fokus<small>Nå: {v.focus}</small></span><Icon name="hoyre" small /></button></li>

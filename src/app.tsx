@@ -14,9 +14,11 @@ import { Idag } from './screens/idag/Idag';
 import { Kondisjon } from './screens/kondisjon/Kondisjon';
 import { Mer } from './screens/mer/Mer';
 import { Okt } from './screens/okt/Okt';
+import { Oppsett } from './screens/oppsett/Oppsett';
 import { Oppsummering } from './screens/oppsummering/Oppsummering';
 import { Rediger } from './screens/rediger/Rediger';
 import { Program } from './screens/program/Program';
+import { Utstyr } from './screens/utstyr/Utstyr';
 
 const TABS = [
   { route: 'idag', name: 'I dag', icon: 'hjem' },
@@ -39,6 +41,8 @@ function Screen({ name, id }: { name: string; id?: string }) {
     case 'fremgang': return <Fremgang />;
     case 'ovelse': return <Ovelse key={id} id={id ?? ''} />;
     case 'mer': return <Mer />;
+    case 'oppsett': return <Oppsett step={id} />;
+    case 'utstyr': return <Utstyr />;
     case 'eksport': return <Eksport />;
     default: return <Idag />;
   }
@@ -47,19 +51,22 @@ function Screen({ name, id }: { name: string; id?: string }) {
 export function App() {
   const [name = 'idag', id] = useRoute().split('/');
   const settings = useLive(() => db.settings.get('app'), []);
+  // Oppsettet åpnes av seg selv bare i en helt ny app, og bare når appen startes.
+  const fresh = useLive(async () => (await db.settings.get('app'))?.setup === 'ny' && !(await db.sessions.count()), []);
+  const start = !location.hash.replace(/^#\/?/, ''), setup = name === 'oppsett' || (start && fresh === true);
   useEffect(() => { 
     if (!settings) return;
     document.documentElement.dataset.theme = settings.theme;
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', settings.theme === 'lys' ? '#f4f8f5' : '#0e1512');
   }, [settings?.theme]);
   const inSession = name === 'okt';
-  const tab = name === 'historikk' || name === 'ovelse' || name === 'rediger' || name === 'gjennomgang' ? 'fremgang' : name === 'eksport' ? 'mer' : name === 'oppsummering' || name === 'kondisjon' || name === 'claude' || name === 'klargjor' ? 'idag' : name;
+  const tab = name === 'historikk' || name === 'ovelse' || name === 'rediger' || name === 'gjennomgang' ? 'fremgang' : name === 'eksport' || name === 'utstyr' ? 'mer' : name === 'oppsummering' || name === 'kondisjon' || name === 'claude' || name === 'klargjor' ? 'idag' : name;
   return (
     <>
       <UpdateBanner hidden={inSession} />
-      <Screen name={name} id={id} />
+      {start && fresh === undefined ? <main /> : <Screen name={setup ? 'oppsett' : name} id={id} />}
       <UndoDiscard hidden={inSession} />
-      {!inSession && (
+      {!inSession && !setup && (
         <nav class="tabs" aria-label="Hovedmeny">
           {TABS.map((t) => (
             <a key={t.route} href={`#/${t.route}`} aria-current={tab === t.route ? 'page' : undefined}>

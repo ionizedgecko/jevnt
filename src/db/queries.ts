@@ -1,7 +1,7 @@
-import { goalFor, isBonus, isStrength, periodPosition, restartState, sessionsThisWeek } from '../logic/plan';
+import { cardioThisWeek, goalFor, isBonus, isStrength, periodPosition, restartState, sessionsThisWeek, strengthRun } from '../logic/plan';
 import { readinessOf, setsToday } from '../logic/form';
 import { estimateMinutes } from '../logic/estimate';
-import { lightMode } from '../logic/suggest';
+import { LIGHT, lightMode } from '../logic/suggest';
 import { STEADY } from '../data/extras';
 import { PULL_AFTER } from '../data/ladders';
 import { endState, moveTo } from '../logic/move';
@@ -12,9 +12,8 @@ import type { Exercise, Location, Phase, Readiness, Settings, WorkoutTemplate } 
 import { db } from './db';
 import { currentPeriod, ladderView, withFocus } from './periods';
 import { longRoutines, routinesOf, shortRoutines, stretchPlan } from './routine';
-import { activeSession, formToday, longExtras, sessionProgress, shortItems, type Size } from './sessions';
+import { activeSession, formToday, itemsOf, longExtras, sessionProgress, shortItems, type Size } from './sessions';
 
-const LIGHT = { full: 2, ett: 1, ingen: 0 } as const;
 
 export function currentLocationId(s: Settings): string {
   return s.today?.date === dateKey(Date.now()) ? s.today.locationId : s.locationId;
@@ -23,8 +22,8 @@ export function currentLocationId(s: Settings): string {
 export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Location, switchSec?: number, readiness: Readiness | null = null, size: Size = 'vanlig', plan: { focus: Focus; easyWeek?: boolean } = { focus: 'grunnstyrke' }) {
   const home = loc.id !== 'senter';
   const short = size === 'kort';
-  const usual = await withFocus(short ? await shortItems(w) : await db.templateExercises.where('workoutId').equals(w.id).sortBy('order'), loc.id, plan.focus);
-  const extras = size === 'lang' ? longExtras(w, usual, phase === 'rolig' || !!plan.easyWeek, loc, await db.exercises.toArray()) : null;
+  const usual = await withFocus(short ? await shortItems(w, phase) : await itemsOf(w.id, phase), loc.id, plan.focus);
+  const extras = size === 'lang' ? longExtras(w, usual, phase === 'rolig' || !!plan.easyWeek, loc, await db.exercises.toArray(), (await db.settings.get('app'))?.profile) : null;
   const items = [...usual, ...(extras?.rows ?? [])];
   const setsNow = (n: number) => setsToday(plan.easyWeek && !short ? easySets(n) : n, readiness);
   const exercises = await db.exercises.bulkGet(items.map((i) => i.exerciseId));
@@ -67,8 +66,11 @@ export async function todayView() {
     end: end && { ...end, from: usual, to: moveTo(locations, usual.id) }, pull,
     /** Perioden som nettopp er ferdig, til jeg har valgt noe eller gjort neste vanlige økt. */
     review: !active && number > 1 && period === 1 && choices.length === 0 ? number - 1 : null, easyLeft: active ? 0 : easyLeft,
+    cardio: settings.cardioGoal ? { done: cardioThisWeek(sessions, now), goal: settings.cardioGoal } : null,
+    /** Rådet om høyst to styrkedager på rad gjelder når jeg trener fire dager i uka. */
+    inRow: !active && settings.weeklyGoal >= 4 && strengthRun(sessions, now) >= 2 ? strengthRun(sessions, now) : 0,
     week: sessionsThisWeek(sessions, now), bonus: isBonus(sessions, now, settings.weeklyGoal),
-    period: { position: period, length, easy: number === 1 ? settings.easySessions : 0 },
+    period: { position: period, length, easy: number === 1 && !settings.easySkipped ? settings.easySessions : 0 },
     stretch: [10, 20].map((minutes) => ({ minutes, about: stretchPlan(loc, workouts, minutes, settings.switchSec).minutes })),
     backupDue: finished - settings.sessionsAtBackup >= 10,
   };

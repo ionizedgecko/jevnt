@@ -61,6 +61,8 @@ export function Idag() {
             <div class="row"><button class="grow" onClick={() => setStepTo(loc, 'pull', 'heng', false)}>Legg til</button><button class="grow" onClick={() => declinePull(loc.id)}>Nei takk</button></div>
           </section>
         )}
+        {!active && v.cardio && <p class="soft small">Kondisjon: {Math.min(v.cardio.done, v.cardio.goal)} av {v.cardio.goal} {v.cardio.goal === 1 ? 'rolig økt' : 'rolige økter'} denne uka.</p>}
+        {v.inRow > 0 && <p class="soft small">Du har trent styrke {v.inRow} dager på rad. En hviledag eller rolig kondisjon kan passe godt i dag. Du velger selv.</p>}
         {active?.kind === 'tøying' && <p class="soft">Tøyingen teller ikke som styrkeøkt. Neste styrkeøkt er {next.workout.name}.</p>}
         {active?.kind === 'kondisjon' && <p class="soft">Kondisjon teller ikke som styrkeøkt. Neste styrkeøkt er {next.workout.name}.</p>}
         {!active && (
@@ -76,8 +78,8 @@ export function Idag() {
             ))}
           </ul>
         )}
-        {loc.id === 'hjemme' && !loc.barbell && (
-          <button class="item notice" onClick={() => go('mer')}><span>Legg inn utstyret hjemme<span class="sub">Da foreslår appen bare vekter du kan bygge.</span></span><Icon name="hoyre" small /></button>
+        {loc.id === 'hjemme' && !loc.barbell && !loc.dumbbells && !loc.kitSeen && (loc.has?.stang !== false || loc.has?.manualer !== false) && (
+          <button class="item notice" onClick={() => go('utstyr')}><span>Legg inn utstyret hjemme<span class="sub">Da foreslår appen bare vekter du kan bygge.</span></span><Icon name="hoyre" small /></button>
         )}
         {v.backupDue && (
           <button class="item notice" onClick={() => go('mer')}><span>Ta en sikkerhetskopi<span class="sub">Det er gått ti økter eller mer siden sist.</span></span><Icon name="hoyre" small /></button>

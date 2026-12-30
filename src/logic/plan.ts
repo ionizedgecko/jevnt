@@ -22,20 +22,21 @@ export function isBonus(sessions: Done[], now: number, weeklyGoal: number): bool
 }
 
 /** Rolige økter igjen. Rolig start varer de første tellende øktene, uansett sted, og like mange fra `restart` når jeg har valgt den på nytt. */
-export function easyLeft(sessions: Done[], easySessions: number, restart?: number | null): number {
+export function easyLeft(sessions: Done[], easySessions: number, restart?: number | null, skipped = false): number {
   const done = sessions.filter(countsInPeriod);
   const left = (list: Done[]) => Math.max(0, easySessions - list.length);
-  return restart == null ? left(done) : Math.max(left(done), left(done.filter((s) => s.startedAt >= restart)));
+  const first = skipped ? 0 : left(done);
+  return restart == null ? first : Math.max(first, left(done.filter((s) => s.startedAt >= restart)));
 }
-export function phaseFor(sessions: Done[], easySessions: number, restart?: number | null): Phase {
-  return easyLeft(sessions, easySessions, restart) > 0 ? 'rolig' : 'styrke';
+export function phaseFor(sessions: Done[], easySessions: number, restart?: number | null, skipped = false): Phase {
+  return easyLeft(sessions, easySessions, restart, skipped) > 0 ? 'rolig' : 'styrke';
 }
 
 /** Så lenge uten styrkeøkt før appen foreslår rolig start på nytt. */
 export const LONG_BREAK = 28;
 /** Alt om rolig start på nytt: om jeg kan velge den, om valget kan angres, og dagene når appen bør foreslå den. */
-export function restartState(sessions: Done[], s: Pick<Settings, 'easySessions' | 'easyRestart' | 'easyDeclined'>, now: number) {
-  const at = s.easyRestart?.at, left = easyLeft(sessions, s.easySessions, at), again = left > easyLeft(sessions, s.easySessions);
+export function restartState(sessions: Done[], s: Pick<Settings, 'easySessions' | 'easyRestart' | 'easyDeclined' | 'easySkipped'>, now: number) {
+  const at = s.easyRestart?.at, left = easyLeft(sessions, s.easySessions, at, s.easySkipped), again = left > easyLeft(sessions, s.easySessions, null, s.easySkipped);
   const last = Math.max(0, ...sessions.filter((x) => isStrength(x) && x.status === 'fullført' && x.startedAt <= now).map((x) => x.startedAt));
   const can = left < s.easySessions, days = last ? daysBetween(last, now) : 0;
   return {
@@ -114,4 +115,18 @@ export function chainIndex(sessions: Kept[], workouts: { id: string; order: numb
     if (w && (!last || s.startedAt > last.at)) last = { at: s.startedAt, order: w.order };
   }
   return last ? nextIndex(last.order, workouts.length) : 0;
+}
+
+/** Dager på rad med styrke, frem til i går. Null når jeg alt har trent styrke i dag. */
+export function strengthRun(sessions: Done[], now: number): number {
+  const days = new Set(sessions.filter((s) => isStrength(s) && s.status === 'fullført' && s.startedAt <= now).map((s) => daysBetween(s.startedAt, now)));
+  if (days.has(0)) return 0;
+  let n = 0;
+  while (days.has(n + 1)) n++;
+  return n;
+}
+/** Rolige kondisjonsøkter denne uka. Kondisjon i en styrkeøkt er ikke med. */
+export function cardioThisWeek(sessions: Done[], now: number): number {
+  const from = weekStart(now);
+  return sessions.filter((s) => s.kind === 'kondisjon' && s.status === 'fullført' && s.startedAt >= from && s.startedAt <= now).length;
 }

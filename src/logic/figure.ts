@@ -33,6 +33,10 @@ export interface Pose {
   /** Hvor langt skuldrene er ført frem (negativt) eller bak, mens kroppen står stille. */
   slide?: number;
   nose?: boolean;
+  /** Ligger på siden med brystet mot den som ser, så begge armene og beina er like nær. */
+  side?: boolean;
+  /** Kortere underarm når den peker mot den som ser. */
+  fore?: number;
   /** Lengre eller kortere hals, for å vise senkede eller hevede skuldre. */
   neck?: number;
   mark?: Mark[];
@@ -73,7 +77,7 @@ export function joints(p: Pose): Joints {
   const hip: P = front ? [p.hip[0] - 5, p.hip[1]] : p.hip, hip2: P = front ? [p.hip[0] + 5, p.hip[1]] : p.hip;
   const e = p.elbow ?? 1, k = p.knee ?? (front ? 1 : -1);
   const th = p.thigh ?? L.thigh, sh = p.shin ?? L.shin;
-  const arm = bend(shoulder, p.hand, L.upper, L.fore, e), arm2 = bend(shoulder2, p.hand2 ?? p.hand, L.upper, L.fore, p.elbow2 ?? (front ? -e : e));
+  const arm = bend(shoulder, p.hand, L.upper, p.fore ?? L.fore, e), arm2 = bend(shoulder2, p.hand2 ?? p.hand, L.upper, L.fore, p.elbow2 ?? (front ? -e : e));
   const leg = bend(hip, p.foot, th, sh, k), leg2 = bend(hip2, p.foot2 ?? p.foot, th, sh, p.knee2 ?? (front ? -k : k));
   return {
     shoulder, shoulder2, hip, hip2, head: [top[0] + (L.head + (p.neck ?? 0)) * Math.sin(up), top[1] - (L.head + (p.neck ?? 0)) * Math.cos(up)],
@@ -142,7 +146,7 @@ export function figureSvg(d: Drawing, frame: 'a' | 'b'): string {
     out.push(dot('f-hode', j.head, 7.5));
   } else {
     const foot = (f: P, a: number): P => [f[0] + 7 * Math.cos(rad(a)), f[1] + 7 * Math.sin(rad(a))];
-    const far = front ? '' : ' f-bak';
+    const far = front || p.side ? '' : ' f-bak';
     const neck: P = [(j.shoulder[0] + j.shoulder2[0]) / 2, (j.shoulder[1] + j.shoulder2[1]) / 2];
     if (!front) out.push(poly(`f-arm${far}`, j.shoulder2, j.elbow2, j.hand2));
     out.push(poly(`f-bein${far}`, j.hip2, j.knee2, j.foot2, foot(j.foot2, p.toe2 ?? p.toe ?? (front ? 25 : 0))));

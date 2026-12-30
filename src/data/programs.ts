@@ -43,7 +43,7 @@ const bareRoutines: Routine[] = [
   { part: 'toying', title: 'Tøying', minutes: 4, items: ['Hofte eller lår, 30 sek per side', 'Legg mot vegg, 30 sek per side', 'Bryst og fremside skulder, 30 sek per side'] },
 ];
 /** Roing uten utstyr, og øvelsen som erstatter den når jeg har strikk. */
-export const TOWEL: Item = t('handkle-roing', 3, 20, 30, 30, [2, 20, 30]);
+export const TOWEL: Item = t('handkle-roing', 3, 20, 30, 45, [2, 20, 30]);
 export const BAND: Item = t('strikk-roing', 3, 10, 15, 45, [2, 10, 15]);
 
 /** «Bare 20 min»: øvelsene, 3 minutter på å bli varm og to tøyninger på 30 sekunder. */
@@ -97,12 +97,12 @@ export const PROGRAMS: ProgramDef[] = [
   {
     id: 'uten', name: 'Uten utstyr', locationId: 'uten', workouts: [
       { id: 'uten-a', name: 'Økt A', short: 'Knebøy først', routines: bareRoutines, items: [
-        t('kneboy-stol', 3, 8, 15, 45, [2, 8, 15]), t('pushup-knestaende', 3, 5, 12, 60, [2, 5, 12]), t('glute-bridge-gulv', 3, 10, 20, 30, [2, 10, 20]),
-        t('skulderbladtrekk', 3, 8, 12, 30, [2, 8, 12]), t('dead-bug', 2, 8, 12, 30, [2, 8, 12]), t('tahev', 2, 10, 20, 30, [2, 10, 20]),
+        t('kneboy-stol', 3, 8, 15, 60, [2, 8, 15]), t('pushup-knestaende', 3, 5, 12, 60, [2, 5, 12]), t('glute-bridge-gulv', 3, 10, 20, 45, [2, 10, 20]),
+        t('skulderbladtrekk', 3, 8, 12, 45, [2, 8, 12]), t('dead-bug', 2, 8, 12, 45, [2, 8, 12]), t('tahev', 2, 10, 20, 45, [2, 10, 20]),
       ] },
       { id: 'uten-b', name: 'Økt B', short: 'Ett bein om gangen', routines: bareRoutines, items: [
-        t('utfall-stotte', 3, 6, 12, 30, [2, 6, 12]), { ...t('pushup-hoy-benk', 3, 8, 12, 45, [2, 8, 12]), slow: true }, t('glute-bridge-ett-bein', 3, 6, 12, 30, [2, 6, 12]),
-        TOWEL, t('sideplanke-kne', 2, 15, 30, 30, [2, 15, 30]), t('hoftehinge-ett-bein', 2, 6, 10, 30, [2, 6, 10]),
+        t('utfall-stotte', 3, 6, 12, 60, [2, 6, 12]), { ...t('pushup-hoy-benk', 3, 8, 12, 60, [2, 8, 12]), slow: true }, t('glute-bridge-ett-bein', 3, 6, 12, 45, [2, 6, 12]),
+        TOWEL, t('sideplanke-kne', 2, 15, 30, 45, [2, 15, 30]), t('hoftehinge-ett-bein', 2, 6, 10, 45, [2, 6, 10]),
       ] },
     ],
   },

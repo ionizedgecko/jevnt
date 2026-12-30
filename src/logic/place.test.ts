@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { EXERCISES } from '../data/exercises';
 import { LOADS } from '../data/joints';
 import { DEFAULT_MOVES, MOVES } from '../data/moves';
-import { PROGRAMS, SHORT } from '../data/programs';
+import { LADDERS } from '../data/ladders';
+import { BAND, PROGRAMS, SHORT } from '../data/programs';
 import { VARIANTS } from '../data/variants';
 import type { Joint } from '../types';
 import { alternativesFor } from './form';
@@ -19,6 +20,14 @@ test('programmet uten utstyr bruker bare gulv, vegg og stol', () => {
     expect(hasGear(e.id, bare), e.id).toBe(true);
   }
   for (const id of ['uten-a', 'uten-b']) for (const m of [...Object.values(DEFAULT_MOVES[id]!).flat(), SHORT[id]!.warm, ...SHORT[id]!.stretch]) expect(MOVES.find((x) => x.id === m)?.gear, m).toBeUndefined();
+});
+test('hvilen er minst 45 sekunder, og 60–90 for push-ups, knebøy og utfall', () => {
+  for (const i of [...items, BAND]) {
+    const big = /^pushup|^kneboy|^utfall/.test(i.exerciseId);
+    expect(i.restSec, i.exerciseId).toBeGreaterThanOrEqual(big ? 60 : 45);
+    expect(i.restSec, i.exerciseId).toBeLessThanOrEqual(90);
+  }
+  for (const s of LADDERS.push.steps) expect(s.targets.restSec, s.id).toBeGreaterThanOrEqual(60);
 });
 test('pull-up-stang og strikk kreves bare der de finnes', () => {
   expect([hasGear('heng', bare), hasGear('heng', { id: 'hjemme' }), hasGear('strikk-roing', bare), hasGear('strikk-roing', band), hasGear('strikk-roing', { id: 'senter' })]).toEqual([false, true, false, true, false]);

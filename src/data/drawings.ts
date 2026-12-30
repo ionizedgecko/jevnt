@@ -37,10 +37,19 @@ const elliptical: Drawing = {
 };
 const seatBox = [r(30, 85, 22, 16)];
 
+/** Stol sett fra siden: sete, ryggstø til venstre og to bein. */
+const chair = (x: number): Prop[] => [r(x, 78, 24, 4), l(x + 2, 44, x + 2, 101, 4), l(x + 22, 82, x + 22, 101, 4)];
+/** Støttestol med ryggstøet mot figuren. */
+const support = (x: number): Prop[] => [l(x, 50, x, 101, 4), r(x, 76, 20, 4), l(x + 18, 80, x + 18, 101, 4)];
+const bar = [l(20, -7, 100, -7, 5)];
+const box = (y: number) => [r(44, y, 32, 101 - y)];
+const high = [l(20, 10, 100, 10, 5)];
+const grip = { view: 'foran', hand: [42, 10], hand2: [78, 10], elbow: -1 } as const;
+const top: Pose = { ...grip, hand: [42, 10], hand2: [78, 10], hip: [60, 42], foot: [55, 86], foot2: [65, 86] };
+const low: Pose = { ...grip, hand: [42, 10], hand2: [78, 10], hip: [60, 65], foot: [55, 88], foot2: [65, 88], shin: 2, toe: 90 };
+
 /** Øvelser der en tegning ble utydelig. De har bare tekst. */
-export const TEXT_ONLY = ['firetall', 'pushup-vegg', 'pushup-hoy-benk', 'pushup-lav-benk', 'pushup', 'heng', 'skulderblad-heng', 'senkefase', 'pullup',
-  // Tegningene er laget, men venter på godkjenning.
-  'kneboy-stol', 'glute-bridge-gulv', 'skulderbladtrekk', 'tahev', 'tahev-sittende', 'utfall-stotte', 'glute-bridge-ett-bein', 'handkle-roing', 'strikk-roing', 'sideplanke-kne', 'hoftehinge-ett-bein', 'puteklem', 'beinloft-side', 'marsj', 'marsj-sittende'];
+export const TEXT_ONLY = ['firetall'];
 
 /** Egne tegninger, laget for appen. Nøkkelen er øvelsens id. */
 export const DRAWINGS: Record<string, Drawing> = {
@@ -229,4 +238,29 @@ export const DRAWINGS: Record<string, Drawing> = {
     a: { hip: [62, 92], lean: -90, hand: [59, 85], foot: [86, 97], props: [pil(48, 72, 48, 56)] },
     b: { hip: [62, 92], lean: -90, hand: [59, 88], foot: [86, 97], props: [pil(48, 56, 48, 72)] },
   },
+
+  // Uten utstyr, og trinnene mot push-ups og pull-ups.
+  'kneboy-stol': { base: chair(20), a: { ...stand, hand: [66, 50] }, b: { hip: [38, 74], lean: 28, hand: [77, 50], foot: [58, 97], foot2: [55, 97], props: [pil(84, 66, 84, 84)] } },
+  'pushup-vegg': { base: wall, a: { hip: [60, 55], lean: 16, hand: [94, 34], foot: [48, 97], foot2: [46, 97] }, b: { hip: [66, 58], lean: 28, hand: [94, 38], foot: [48, 97], foot2: [46, 97], props: [pil(48, 14, 64, 18)] } },
+  'pushup-hoy-benk': { base: [r(84, 60, 32, 5), l(90, 65, 90, 101, 4), l(110, 65, 110, 101, 4)], a: { hip: [55, 62.4], lean: 38, hand: [90, 59], foot: [28, 97], toe: 40 }, b: { hip: [61.2, 68.3], lean: 49, hand: [90, 59], foot: [28, 97], toe: 40, props: [pil(68, 22, 76, 34)] } },
+  'pushup-lav-benk': { base: [r(76, 80, 38, 5), l(82, 85, 82, 101, 4), l(108, 85, 108, 101, 4)], a: { hip: [50.9, 71.2], lean: 57, hand: [84, 79], foot: [14, 95], toe: 50 }, b: { hip: [55.3, 80], lean: 70, hand: [84, 79], foot: [14, 95], toe: 50, props: [pil(64, 40, 64, 56)] } },
+  'pushup': { a: { hip: [55.3, 80], lean: 70, hand: [84, 97], foot: [14, 95], toe: 50 }, b: { hip: [57.5, 88.9], lean: 82, hand: [84, 97], foot: [14, 95], toe: 50, props: [pil(64, 54, 64, 70)] } },
+  'heng': { base: [...bar, ...box(88)], labels: ['Ta tak', 'Heng'], a: { ...front, hip: [60, 41], thigh: 21.5, shin: 21.5, hand: [47, -5.9], hand2: [73, -5.9], elbow: -1, foot: [54, 84], foot2: [66, 84] }, b: { ...front, hip: [60, 50], thigh: 18, shin: 17.5, hand: [47, -5.9], hand2: [73, -5.9], elbow: -1, foot: [54, 84], foot2: [66, 84], props: [pil(100, 30, 100, 48)] } },
+  'skulderblad-heng': { base: [...bar, ...box(94)], labels: ['Slapp', 'Skulderblad ned'], a: { ...front, hip: [60, 50.5], neck: -5, thigh: 20.5, shin: 20.5, hand: [47, -5.9], hand2: [73, -5.9], elbow: -1, foot: [54, 90], foot2: [66, 90] }, b: { ...front, hip: [60, 49.5], neck: 2, thigh: 20.5, shin: 20.5, hand: [47, -5.9], hand2: [73, -5.9], elbow: -1, foot: [54, 90], foot2: [66, 90], props: [pil(32, 14, 32, 32), pil(88, 14, 88, 32)] } },
+  'senkefase': { base: [...high, ...box(93)], labels: ['Oppe', 'Nede'], a: { ...top, hip: [60, 45], foot: [55, 89], foot2: [65, 89] }, b: { ...low, foot: [54, 86], foot2: [66, 86], thigh: 14, shin: 13, toe: 25, props: [pil(104, 34, 104, 56)] } },
+  'pullup': { base: high, a: low, b: { ...top, foot: [55, 65], foot2: [65, 65], shin: 2, toe: 90, props: [pil(104, 56, 104, 34)] } },
+  'glute-bridge-gulv': { a: { hip: [56, 92], lean: -90, hand: [57, 95], foot: [80, 97] }, b: { hip: [56, 77], lean: -121, head: -90, hand: [61, 95], foot: [80, 97], props: [pil(98, 86, 98, 68)] } },
+  'glute-bridge-ett-bein': { a: { hip: [56, 92], lean: -90, hand: [57, 95], foot: [80, 97], foot2: [84, 72], toe2: -60 }, b: { hip: [56, 77], lean: -121, head: -90, hand: [61, 95], foot: [80, 97], foot2: [86, 58], toe2: -60, props: [pil(104, 86, 104, 68)] } },
+  skulderbladtrekk: { a: { hip: [58, 93], lean: 90, hand: [57.5, 92], foot: [15, 95], foot2: [15, 95], toe: 170 }, b: { hip: [58, 93], lean: 76, head: 84, hand: [57, 76], elbow: 1, foot: [15, 95], foot2: [15, 95], toe: 170, props: [pil(66, 74, 66, 58)] } },
+  tahev: { base: wall, a: { ...stand, hip: [70, 53], hand: [94, 34], foot: [70, 97], foot2: [67, 97] }, b: { ...stand, hip: [72, 45], hand: [94, 30], foot: [70, 89], foot2: [67, 89], toe: 60, props: [pil(44, 90, 44, 74)] } },
+  'tahev-sittende': { base: chair(28), a: { hip: [44, 74], lean: 0, hand: [62, 72], foot: [66, 97], foot2: [63, 97] }, b: { hip: [44, 74], lean: 0, hand: [62, 68], foot: [65, 89], foot2: [62, 89], toe: 55, props: [pil(90, 92, 90, 76)] } },
+  'utfall-stotte': { base: support(92), a: { hip: [58, 57], lean: 2, hand: [90, 50], hand2: [58, 57], foot: [76, 97], foot2: [38, 94], toe2: 50 }, b: { hip: [57, 74], lean: 2, hand: [90, 51], hand2: [58, 78], foot: [76, 97], foot2: [31, 93], toe2: 50, props: [pil(20, 48, 20, 68)] } },
+  'hoftehinge-ett-bein': { base: support(92), a: { ...stand, hip: [66, 53], hand: [90, 49], hand2: [66, 53], foot: [66, 97], foot2: [62, 96] }, b: { hip: [56, 56], lean: 62, hand: [90, 52], hand2: [82, 74], foot: [64, 97], foot2: [16, 66], toe2: 100, props: [pil(48, 38, 32, 40)] } },
+  'handkle-roing': { labels: ['Klar', 'Trekk og hold'], a: { hip: [34, 91], lean: 4, hand: [58, 74], foot: [74, 93], toe: -80, over: [{ t: 'l', p: [58, 74, 78, 92], c: 'vekt', w: 2.5 }] }, b: { hip: [34, 91], lean: -6, hand: [42, 78], foot: [74, 93], toe: -80, over: [{ t: 'l', p: [42, 78, 78, 92], c: 'vekt', w: 2.5 }], props: [pil(66, 56, 48, 56)] } },
+  'strikk-roing': { a: { hip: [34, 91], lean: 6, hand: [62, 72], foot: [74, 93], toe: -80, over: [{ t: 'l', p: [62, 72, 79, 86], c: 'vekt', w: 2.5 }, { t: 'l', p: [62, 72, 78, 96], c: 'vekt', w: 2.5 }] }, b: { hip: [34, 91], lean: -2, hand: [42, 76], foot: [74, 93], toe: -80, over: [{ t: 'l', p: [42, 76, 79, 86], c: 'vekt', w: 2.5 }, { t: 'l', p: [42, 76, 78, 96], c: 'vekt', w: 2.5 }], props: [pil(66, 54, 48, 54)] } },
+  'sideplanke-kne': { labels: ['På siden, nede', 'På siden, oppe'], a: { side: true, hip: [51, 95], lean: 66, hand: [79, 99], fore: 4, elbow: 1, hand2: [77, 54], foot: [16, 97], shin: 13 }, b: { side: true, hip: [50, 89], lean: 74, hand: [79, 99], fore: 4, elbow: 1, hand2: [77, 52], foot: [16, 97], shin: 13, props: [pil(46, 78, 46, 62)] } },
+  'puteklem': { labels: ['Start, ovenfra', 'Press, ovenfra'], a: { view: 'ovenfra', hip: [60, 68], nose: true, hand: [50, 40], hand2: [70, 40], foot: [0, 0], props: [{ t: 'r', p: [54, 36, 12, 20] }] }, b: { view: 'ovenfra', hip: [60, 68], nose: true, hand: [53, 40], hand2: [67, 40], foot: [0, 0], props: [{ t: 'r', p: [57, 36, 6, 20] }, pil(26, 44, 38, 44), pil(94, 44, 82, 44)] } },
+  'beinloft-side': { a: { hip: [62, 92], lean: -90, hand: [51, 97], elbow: -1, hand2: [6, 96], foot: [106, 91], foot2: [88, 97], toe: -60, toe2: 0, knee: 1, knee2: -1 }, b: { hip: [62, 92], lean: -90, hand: [51, 97], elbow: -1, hand2: [6, 96], foot: [99, 68], foot2: [88, 97], toe: -80, toe2: 0, props: [pil(112, 88, 112, 70)] } },
+  marsj: { labels: ['Det ene beinet', 'Det andre beinet'], a: { hip: [60, 53], hand: [48, 44], elbow: 1, hand2: [74, 40], elbow2: -1, foot: [70, 76], foot2: [60, 97] }, b: { hip: [60, 53], hand: [74, 40], elbow: -1, hand2: [48, 44], elbow2: 1, foot: [60, 97], foot2: [70, 76] } },
+  'marsj-sittende': { base: chair(28), labels: ['Det ene beinet', 'Det andre beinet'], a: { hip: [44, 74], hand: [34, 62], hand2: [62, 56], foot: [68, 84], foot2: [64, 97] }, b: { hip: [44, 74], hand: [62, 56], hand2: [34, 62], foot: [64, 97], foot2: [68, 84] } },
 };

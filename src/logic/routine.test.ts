@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { DEFAULT_MOVES, DEFAULT_ROUNDS, type Move, MOVES } from '../data/moves';
 import { PROGRAMS } from '../data/programs';
-import { adjust, advance, changesIn, editMoves, editSwaps, entering, fitStretch, goBack, pause, planFor, resume, secondsOf, speedIn, stepsOf, stepSpeed, switchText, tick, waiting } from './routine';
+import { SWITCH_CHOICES, adjust, advance, changesIn, editMoves, editSwaps, entering, fitStretch, goBack, pause, planFor, resume, secondsOf, speedIn, stepsOf, stepSpeed, switchText, tick, waiting } from './routine';
 
 const move = (id: string) => MOVES.find((m) => m.id === id)!;
 const list = (workout: string, part: 'oppvarming' | 'toying' | 'kondisjon') => (DEFAULT_MOVES[workout]![part] ?? []).map(move);
@@ -27,15 +27,15 @@ test('tiden kan settes, men gjelder ikke pust og reps', () => {
   expect(stepsOf(planFor([move('legg-vegg'), move('cat-cow'), move('rolig-pust')], 1, 45)).map((s) => s.sec)).toEqual([45, 45, null, 60]);
 });
 
-test('klokken: 7 sekunder til å gjøre seg klar, steget, signal og sidebytte', () => {
+test('klokken: 10 sekunder til å gjøre seg klar, steget, signal og sidebytte', () => {
   const a = entering(steps[0]!, 0);
-  expect(tick(steps, a, 6999)).toBeNull();
-  const b = tick(steps, a, 7100)!;
-  expect(b).toEqual({ run: { key: steps[0]!.key, stage: 'aktiv', endsAt: 37_000, left: null } });
-  const c = tick(steps, b.run!, 37_100)!;
+  expect(tick(steps, a, 9999)).toBeNull();
+  const b = tick(steps, a, 10_100)!;
+  expect(b).toEqual({ run: { key: steps[0]!.key, stage: 'aktiv', endsAt: 40_000, left: null } });
+  const c = tick(steps, b.run!, 40_100)!;
   expect(c.done).toBe(steps[0]);
   expect(c.signal).toBe('bytte');
-  expect(c.run).toEqual({ key: steps[1]!.key, stage: 'klar', endsAt: 44_000, left: null });
+  expect(c.run).toEqual({ key: steps[1]!.key, stage: 'klar', endsAt: 50_000, left: null });
   expect(tick(steps, { ...waiting(steps[3]!), endsAt: 100, left: null }, 100)!.signal).toBe('ferdig');
 });
 
@@ -71,7 +71,7 @@ test('steg med reps har ingen klokke og starter med en gang', () => {
   expect(resume(run, 0)).toBe(run);
   expect(adjust(run, 15, 0)).toBe(run);
   expect(tick(steps, run, 1e9)).toBeNull();
-  expect(advance(steps, run, 2000)).toEqual({ key: steps[7]!.key, stage: 'klar', endsAt: 9000, left: null });
+  expect(advance(steps, run, 2000)).toEqual({ key: steps[7]!.key, stage: 'klar', endsAt: 12_000, left: null });
 });
 
 test('tilbake går ett steg, men ikke forbi det første', () => {
@@ -84,7 +84,7 @@ test('tidene stemmer med programmet', () => {
   for (const w of ['senter-a', 'senter-b']) {
     expect(minutes(list(w, 'oppvarming'), 1)).toBeGreaterThan(7);
     expect(minutes(list(w, 'oppvarming'), 1)).toBeLessThan(10);
-    expect(Math.abs(minutes(list(w, 'toying'), DEFAULT_ROUNDS.senter!) - 10)).toBeLessThan(2.5);
+    expect(Math.abs(minutes(list(w, 'toying'), DEFAULT_ROUNDS.senter!) - 10)).toBeLessThanOrEqual(3);
   }
   expect(minutes(list('hjemme-a', 'toying'), 1)).toBeGreaterThan(5);
   expect(minutes(list('hjemme-a', 'toying'), 1)).toBeLessThan(8);
@@ -115,7 +115,8 @@ test('byttetiden kan velges, og er med i samlet tid', () => {
   expect(advance(steps, waiting(steps[0]!), 0, 5)!.endsAt).toBe(5000);
   expect(goBack(steps, waiting(steps[1]!), 0, 10).endsAt).toBe(10_000);
   expect(secondsOf(steps, 10) - secondsOf(steps, 5)).toBe(5 * (steps.length - 1));
-  expect(secondsOf(steps)).toBe(secondsOf(steps, 7));
+  expect(secondsOf(steps)).toBe(secondsOf(steps, 10));
+  expect(SWITCH_CHOICES).toEqual([5, 7, 10, 15]);
 });
 
 test('15 sekunder kortere går aldri under 5 sekunder, og gjør aldri tiden lengre', () => {

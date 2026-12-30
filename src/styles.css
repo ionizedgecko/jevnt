@@ -306,3 +306,13 @@ h1 .tag { vertical-align: middle; margin-left: .5rem; }
 .actions.four { gap: 4px; justify-content: space-between; }
 .actions.four button { font-size: min(1rem, 4.6vw); line-height: 1.2; padding: .15rem .25rem; }
 .next-time { margin-top: .4rem; }
+
+/* Forklaringen under navn og tegning */
+.en { font-size: .9375rem; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.exercise .en { line-height: 1.2; }
+main.exercise h1.long { font-size: min(1.3rem, 5.8vw); }
+.guide .en { margin-top: -.5rem; }
+.cue { font-size: .9375rem; line-height: 1.35; color: var(--soft); }
+.cue .text-link { min-height: 0; padding: .9rem .4rem; margin: -.9rem -.4rem; display: inline; }
+.gear { display: grid; gap: .4rem; }
+.guide .gear .chips { justify-content: center; }

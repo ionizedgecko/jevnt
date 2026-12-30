@@ -8,10 +8,10 @@ export function ExercisePicker({ title, current, onPick, onClose }: { title: str
   const [query, setQuery] = useState('');
   const all = useLive(() => db.exercises.orderBy('name').toArray(), []) ?? [];
   const q = query.trim().toLowerCase();
-  const rest = all.filter((e) => e.id !== current?.id && (!q || e.name.toLowerCase().includes(q) || e.primary.includes(q)));
+  const rest = all.filter((e) => e.id !== current?.id && (!q || e.name.toLowerCase().includes(q) || e.en?.toLowerCase().includes(q) || e.primary.includes(q)));
   const suggested = q ? [] : rest.filter((e) => current?.alternatives.includes(e.id));
   const button = (e: Exercise) => (
-    <li key={e.id}><button class="item" onClick={() => onPick(e.id)}><span>{e.name}</span><span class="muted small nowrap">{e.primary}</span></button></li>
+    <li key={e.id}><button class="item" onClick={() => onPick(e.id)}><span>{e.name}{e.en && <small>{e.en}</small>}</span><span class="muted small nowrap">{e.primary}</span></button></li>
   );
   return (
     <Sheet title={title} onClose={onClose}>

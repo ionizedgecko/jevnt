@@ -124,7 +124,7 @@ function decide(i: Input): Proposal {
   const alternative = !!i.pain;
   /** Vondt i de to siste øktene: da skal øvelsen hvile. */
   const twice = !!i.pain && !!i.history[0]?.pain && !!i.history[1]?.pain;
-  const restText = 'Gjorde vondt to økter på rad. La øvelsen hvile, og kontakt behandleren din.';
+  const restText = 'Gjorde vondt to økter på rad. Velg gjerne noe annet, og spør lege eller fysioterapeut hvis det fortsetter.';
   const hurts = i.pain ? (i.history[0]?.pain ? 'Gjorde vondt sist. ' : 'Markert med «Gjør vondt». ') : '';
 
   if (!done) {

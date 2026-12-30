@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { imagesOf } from '../db/images';
+import { gearAnswer } from '../data/gear';
+import { db } from '../db/db';
 import type { Exercise } from '../types';
 import { useLive } from './hooks';
+import { GearChoice } from './GearChoice';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
 
@@ -21,7 +24,7 @@ function useArt(): Art | undefined {
 
 type Frame = 'a' | 'b';
 /** Øvelser har muskler i databasen. Oppvarming og tøying har dem i forklaringen. */
-type Subject = Pick<Exercise, 'id' | 'name'> & Partial<Pick<Exercise, 'primary' | 'secondary'>>;
+type Subject = Pick<Exercise, 'id' | 'name'> & Partial<Pick<Exercise, 'primary' | 'secondary' | 'en'>>;
 
 function Figure({ art, id, name, frame }: { art: Art; id: string; name: string; frame: Frame }) {
   const d = art.DRAWINGS[id]!;
@@ -77,27 +80,50 @@ export function GuidePicture({ exercise: x }: { exercise: Subject }) {
   );
 }
 
-/** Muskler, steg, vanlig feil og tilpasning. */
-export function GuideText({ exercise: x, onImages }: { exercise: Subject; onImages: () => void }) {
+interface TextProps { exercise: Subject; place: string; onImages: () => void; /** Viser resten av forklaringen med en gang. */ full?: boolean }
+/** Kort versjon først: muskler, steg, vanlig feil og tilpasning. Resten ligger bak «Les mer». */
+export function GuideText({ exercise: x, place, onImages, full }: TextProps) {
   const art = useArt();
-  if (!art) return null;
-  const g = art.GUIDES[x.id];
+  const [open, setOpen] = useState(!!full);
+  const loc = useLive(async () => (await db.locations.get(place)) ?? null, [place]);
+  if (!art || loc === undefined) return null;
+  const g = art.GUIDES[x.id], more = art.MORE[x.id];
+  const steps = gearAnswer(x.id, loc?.gear)?.steps ?? g?.steps ?? [];
   const muscles = g?.muscles ?? [x.primary, ...(x.secondary ?? [])].filter(Boolean).join(', ');
   return (
     <>
       {muscles && <p><span class="muted">Muskler: </span>{muscles.charAt(0).toUpperCase() + muscles.slice(1)}</p>}
+      {loc && <GearChoice id={x.id} loc={loc} />}
       {g && (
         <>
-          <ol class="routine">{g.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+          <ol class="routine">{steps.map((s) => <li key={s}>{s}</li>)}</ol>
           <div><h3>Vanlig feil</h3><p class="soft">{g.mistake}</p></div>
           {g.joints && <div><h3>Tilpasning</h3><p class="soft">{g.joints}</p></div>}
         </>
       )}
+      {more && (open ? (
+        <div class="stack more">
+          <div><h3>Utgangsstilling</h3><p class="soft">{more.start}</p></div>
+          <div><h3>Bevegelse</h3><p class="soft">{more.move}</p></div>
+          <div><h3>Pust</h3><p class="soft">{more.breath}</p></div>
+          <div><h3>Her skal det kjennes</h3><p class="soft">{more.feel}</p></div>
+          {more.tight && <div><h3>Når det er trangt</h3><p class="soft">{more.tight}</p></div>}
+          <div><h3>Når du bør stoppe</h3><p class="soft">{more.stop}</p><p class="soft">{art.ALWAYS_STOP}</p></div>
+        </div>
+      ) : <button class="wide" onClick={() => setOpen(true)}>Les mer</button>)}
       <button class="wide" onClick={onImages}>Egne bilder</button>
     </>
   );
 }
 
-export function GuideSheet({ exercise, onImages, onClose }: { exercise: Subject; onImages: () => void; onClose: () => void }) {
-  return <Sheet title={exercise.name} onClose={onClose}><GuidePicture exercise={exercise} /><GuideText exercise={exercise} onImages={onImages} /></Sheet>;
+export function GuideSheet({ onClose, ...text }: TextProps & { onClose: () => void }) {
+  const { exercise, full } = text;
+  return (
+    <Sheet title={exercise.name} onClose={onClose}>
+      {exercise.en && <p class="en">{exercise.en}</p>}
+      {!full && <GuidePicture exercise={exercise} />}
+      <GuideText {...text} />
+      {full && <GuidePicture exercise={exercise} />}
+    </Sheet>
+  );
 }

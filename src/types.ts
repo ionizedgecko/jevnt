@@ -11,6 +11,8 @@ export type Joint = 'kne' | 'fot' | 'ankel' | 'hofte' | 'rygg' | 'skulder' | 'al
 export interface Exercise extends Row {
   name: string; primary: Muscle; secondary: Muscle[]; equipment: Equipment; type: ExerciseType;
   perSide?: boolean; cue: string; alternatives: string[];
+  /** Navnet som ofte står på maskinen, når det er et annet enn det norske. */
+  en?: string;
 }
 
 export interface Program extends Row { name: string; locationId: string }
@@ -180,6 +182,8 @@ export interface Location extends Row {
   endAsked?: string;
   /** Jeg har selv endret sluttdatoen, så startfilen skal ikke overskrive den. */
   endEdited?: boolean;
+  /** Småutstyr jeg har svart på, for eksempel «stropp» → «handkle». Forklaringene følger svaret. */
+  gear?: Record<string, string>;
   /** Jeg har treningsstrikk. Brukes bare på steder uten annet utstyr. */
   band?: boolean;
   /** Tilbudet om pull-up-trinn er besvart. */

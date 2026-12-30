@@ -76,6 +76,7 @@ export function Program() {
       {images && <ImageSheet id={images.id} name={images.name} onClose={() => setImages(null)} />}
       {row && scale && (
         <Sheet title={row.exercise.name} onClose={() => setOpen(null)}>
+          {row.exercise.en && <p class="en">{row.exercise.en}</p>}
           <GuidePicture exercise={row.exercise} />
           <ul class="list">
             <li class="row between"><span>Mål</span><span class="soft">{goalText(row.goal, row.exercise.type, row.exercise.perSide)}</span></li>
@@ -100,7 +101,7 @@ export function Program() {
               <BarChoice loc={loc} exercise={row.exercise} />
             </>
           )}
-          <GuideText exercise={row.exercise} onImages={showImages} />
+          <GuideText exercise={row.exercise} place={loc.id} onImages={showImages} />
         </Sheet>
       )}
     </>

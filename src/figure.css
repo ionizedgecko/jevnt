@@ -35,12 +35,17 @@
 .large .figur { height: auto; max-height: min(20rem, 42dvh); }
 .how { justify-self: start; align-self: flex-start; padding-left: 0; gap: .25rem; }
 .guide .how { align-self: center; justify-self: center; }
+/* Vanlige telefoner: litt lavere tegning, så forklaringen under får plass. */
+@media (max-height: 56rem) { .exercise .art .figur { height: 5rem; } main.exercise { gap: .7rem; } }
 /* Lave skjermer: tegningen står under navnet, men mindre, så vekt, reps og «Fullfør sett» får plass. */
-@media (max-height: 48rem) { .exercise .art .figur { height: 4rem; } .exercise .own-images img { height: 5.5rem; } }
-@media (max-height: 43.5rem) { .exercise .art { padding: .2rem .5rem; } .exercise .art .figur { height: 2.75rem; } .exercise .own-images img { height: 3.75rem; } }
+@media (max-height: 48rem) { .exercise .art .figur { height: 3rem; } .exercise .own-images img { height: 5.5rem; } }
+@media (max-height: 43.5rem) { .exercise .art { padding: .2rem .5rem; } .exercise .art .figur { height: 2.25rem; } .exercise .own-images img { height: 3.75rem; } }
 @media (max-height: 48rem) {
-  main.exercise { gap: .6rem; padding-top: calc(.75rem + env(safe-area-inset-top)); }
+  main.exercise { gap: .5rem; padding-top: calc(.75rem + env(safe-area-inset-top)); }
   .exercise h1 { font-size: 1.625rem; }
   .exercise .facts { gap: .1rem; }
+  .exercise .cue { display: flex; gap: .4rem; }
+  .exercise .cue span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .exercise .cue .text-link { flex: none; }
   .exercise .active-set { padding: .5rem 1rem .75rem; gap: 6px; }
 }

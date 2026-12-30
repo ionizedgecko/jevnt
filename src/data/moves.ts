@@ -3,6 +3,8 @@ import type { RoutinePart } from '../types';
 export type MoveKind = 'varme' | 'kondisjon' | 'bevegelse' | 'tøy' | 'pust';
 export interface Move {
   id: string; name: string; kind: MoveKind; cue: string;
+  /** Navnet som ofte står på apparatet. */
+  en?: string;
   /** Enten en klokke (`sec`) eller et antall (`reps`) som jeg teller selv. */
   sec?: number; reps?: string; unit?: string;
   /** Deles i venstre og høyre side, hver med sin egen klokke. */
@@ -14,16 +16,16 @@ export interface Move {
 }
 
 export const MOVES: Move[] = [
-  { id: 'bli-varm', gear: true, name: 'Sykkel, ellipsemaskin eller romaskin', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke. Velg den leddene liker best.' },
-  { id: 'sykkel', gear: true, name: 'Rolig sykkel', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke.' },
-  { id: 'ellipsemaskin', gear: true, name: 'Rolig ellipsemaskin', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke.' },
-  { id: 'romaskin', gear: true, name: 'Rolig romaskin', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke. Hold løst i håndtaket.' },
-  { id: 'tredemolle', gear: true, name: 'Tredemølle', kind: 'varme', sec: 360, speed: true, cue: 'Gå i en fart der du kan snakke.' },
+  { id: 'bli-varm', gear: true, name: 'Sykkel, ellipsemaskin eller romaskin', en: 'Bike, Cross Trainer, Rower', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke. Velg den leddene liker best.' },
+  { id: 'sykkel', gear: true, name: 'Rolig sykkel', en: 'Bike', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke.' },
+  { id: 'ellipsemaskin', gear: true, name: 'Rolig ellipsemaskin', en: 'Cross Trainer', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke.' },
+  { id: 'romaskin', gear: true, name: 'Rolig romaskin', en: 'Rower', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke. Hold løst i håndtaket.' },
+  { id: 'tredemolle', gear: true, name: 'Tredemølle', en: 'Treadmill', kind: 'varme', sec: 360, speed: true, cue: 'Gå i en fart der du kan snakke.' },
   { id: 'marsj', name: 'Marsj på stedet', kind: 'varme', sec: 120, cue: 'Rolig tempo der du kan snakke. La armene svinge.' },
   { id: 'marsj-sittende', name: 'Marsj på stol', kind: 'varme', sec: 120, cue: 'Sitt på en stødig stol, og løft knærne vekselvis.' },
 
-  { id: 'spinning', gear: true, name: 'Spinning', kind: 'kondisjon', sec: 900, cue: 'Moderat tempo. Du skal bli varm, men ikke helt tom.' },
-  { id: 'rask-gange', gear: true, name: 'Rask gange på tredemølle', kind: 'kondisjon', sec: 900, speed: true, cue: 'Moderat tempo. Du skal bli varm, men ikke helt tom.' },
+  { id: 'spinning', gear: true, name: 'Spinning', en: 'Indoor Bike', kind: 'kondisjon', sec: 900, cue: 'Moderat tempo. Du skal bli varm, men ikke helt tom.' },
+  { id: 'rask-gange', gear: true, name: 'Rask gange på tredemølle', en: 'Treadmill', kind: 'kondisjon', sec: 900, speed: true, cue: 'Moderat tempo. Du skal bli varm, men ikke helt tom.' },
 
   { id: 'kneboy-fri', name: 'Knebøy uten vekt', kind: 'bevegelse', reps: '8', cue: 'Gå bare så dypt som det er behagelig.' },
   { id: 'kneboy-boks', name: 'Knebøy til boks', kind: 'bevegelse', reps: '8', cue: 'Sett deg rolig ned på boksen, og reis deg igjen.' },

@@ -147,6 +147,11 @@ export async function setStep(locationId: string, exerciseId: string, step: numb
   await db.locations.where('id').equals(locationId).modify((l) => { l.steps[exerciseId] = step; l.updatedAt = Date.now(); });
 }
 
+/** Svaret på for eksempel «Har du stropp?». Gjelder stedet, og alle øvelser som bruker det samme. */
+export async function setGear(locationId: string, gear: string, answer: string): Promise<void> {
+  await db.locations.where('id').equals(locationId).modify((l) => { l.gear = { ...l.gear, [gear]: answer }; l.updatedAt = Date.now(); });
+}
+
 /** Hva stangen veier for én øvelse på ett sted. */
 export async function setBar(locationId: string, exerciseId: string, kg: number): Promise<void> {
   await db.locations.where('id').equals(locationId).modify((l) => { l.bars = { ...l.bars, [exerciseId]: kg }; l.updatedAt = Date.now(); });

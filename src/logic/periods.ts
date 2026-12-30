@@ -39,7 +39,7 @@ export function periodsOf<T extends S>(sessions: T[], length: number): Period<T>
 export const periodNumber = (sessions: S[], length: number): number => Math.floor(sessions.filter(countsInPeriod).length / length) + 1;
 
 /** Store øvelser som passer for færre reps og mer vekt. */
-const BIG = new Set(['beinpress', 'rdl-manualer', 'brystpress', 'kabelroing', 'nedtrekk', 'goblet-squat', 'hip-thrust', 'manualpress', 'assistert-pullup', 'glute-drive', 'roing-bryststotte']);
+const BIG = new Set(['beinpress', 'rdl-manualer', 'brystpress', 'skra-brystpress', 'kabelroing', 'nedtrekk', 'goblet-squat', 'hip-thrust', 'manualpress', 'assistert-pullup', 'glute-drive', 'roing-bryststotte']);
 
 /** Repsmålet med valgt fokus. Gjelder øvelser med 6–10 reps. Øvelser som er markert med «Gjør vondt», får aldri tyngre styrke. */
 export function focusTargets<T extends Targets>(t: T, exerciseId: string, focus: Focus, hurts: boolean): T {

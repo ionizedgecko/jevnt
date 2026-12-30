@@ -138,7 +138,7 @@ export function Okt() {
     );
   } else if (routine) {
     view = (
-      <RoutineView key={part} fixed={session.short} session={session} view={routine} done={steps.filter((s) => s.part === part && s.key)} ended={status(part) === 'fullført'} settings={settings} mini={mini} changes={session.short ? null : changesAt(atPlace, routine.part)}
+      <RoutineView key={part} loc={loc!} fixed={session.short} session={session} view={routine} done={steps.filter((s) => s.part === part && s.key)} ended={status(part) === 'fullført'} settings={settings} mini={mini} changes={session.short ? null : changesAt(atPlace, routine.part)}
         header={(title, count, i, done) => <Header title={title} count={count} index={i} done={done} onList={() => setPanel('liste')} />}
         next={following ? { action: `${following === 'styrke' ? 'Til' : 'Start'} ${PART[following].toLowerCase()}`, onClick: () => show(following) } : { action: 'Avslutt og lagre', onClick: askFinish }}
         onSkipAll={() => endRoutine('hoppet over')} />

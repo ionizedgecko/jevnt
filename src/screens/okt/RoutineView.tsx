@@ -4,16 +4,18 @@ import { ExerciseArt, GuideSheet } from '../../components/ExerciseArt';
 import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { signal, unlockAudio } from '../../components/signal';
+import { GearChoice } from '../../components/GearChoice';
+import { gearAnswer } from '../../data/gear';
 import { MOVES } from '../../data/moves';
 import { bareAt } from '../../logic/place';
 import { changeMove, type NamedChanges, resetMoves, restartPart, type RoutineView as View, saveRun, setSpeed, setStretch, type Undo, undoChange } from '../../db/routine';
 import { patchSession } from '../../db/sessions';
 import { clock, num } from '../../logic/format';
 import { adjust, advance, entering, goBack, pause, resume, type Step, stepSpeed, SWITCH_SEC, switchText, tick, waiting } from '../../logic/routine';
-import type { RoutineRun, RoutineStep, Session, Settings } from '../../types';
+import type { Location, RoutineRun, RoutineStep, Session, Settings } from '../../types';
 
 interface Props {
-  session: Session; view: View; done: RoutineStep[]; ended: boolean; settings: Pick<Settings, 'sound' | 'vibration' | 'switchSec' | 'hideArt'>; changes: NamedChanges | null;
+  loc: Location; session: Session; view: View; done: RoutineStep[]; ended: boolean; settings: Pick<Settings, 'sound' | 'vibration' | 'switchSec' | 'hideArt'>; changes: NamedChanges | null;
   /** Fast liste, som i «Bare 20 min». Da kan ingenting byttes for godt. */
   fixed?: boolean;
   header: (title: string, count: number, index: number, done: boolean[]) => ComponentChildren; mini: ComponentChildren;
@@ -24,8 +26,8 @@ interface Props {
 const detail = (s: Step) => [s.side && `${s.side} side`, s.rounds > 1 && `runde ${s.round} av ${s.rounds}`].filter(Boolean).join(', ');
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export function RoutineView({ session, view, done, ended, settings, changes, fixed, header, mini, next, onSkipAll }: Props) {
-  const [panel, setPanel] = useState<'tilpass' | 'bytt' | 'standard' | 'bilder' | 'guide' | null>(null);
+export function RoutineView({ loc, session, view, done, ended, settings, changes, fixed, header, mini, next, onSkipAll }: Props) {
+  const [panel, setPanel] = useState<'tilpass' | 'bytt' | 'standard' | 'bilder' | 'guide' | 'mer' | null>(null);
   const [undo, setUndo] = useState<(Undo & { text: string }) | null>(null);
   const switchSec = settings.switchSec ?? SWITCH_SEC;
   const [, redraw] = useState(0);
@@ -99,7 +101,8 @@ export function RoutineView({ session, view, done, ended, settings, changes, fix
   const save = (r: ReturnType<typeof waiting> | null, extra: Partial<Parameters<typeof saveRun>[2]> = {}) => { unlockAudio(); return saveRun(session, view, { run: r, ...extra }); };
   const leave = (status: 'fullført' | 'hoppet over') => save(advance(steps, run, Date.now(), switchSec), { done: step, status });
   const customize = async () => { if (running) await save(pause(run, Date.now())); setPanel('tilpass'); };
-  const text = view.note ?? move.cue;
+  const answer = gearAnswer(move.id, loc.gear);
+  const text = view.note ?? answer?.cue ?? move.cue;
   const others = MOVES.filter((m) => m.kind === move.kind && !moves.includes(m.id) && !(m.gear && bareAt(session.locationId)));
   const nextText = !after ? next.action === 'Avslutt og lagre' ? 'Ferdig' : next.action.replace(/^(Start|Til) /, '') : after.move.id !== move.id ? after.move.name : detail(after);
 
@@ -109,7 +112,9 @@ export function RoutineView({ session, view, done, ended, settings, changes, fix
         {header(single ? view.title : `${view.title}, ${moves.indexOf(move.id) + 1} av ${moves.length}`, moves.length, moves.indexOf(move.id), moveDone)}
         <div class="guide">
           <h1>{move.name}{changes?.ids.includes(move.id) && <> <span class="tag">Endret</span></>}</h1>
+          {move.en && move.en !== move.name && <p class="en">{move.en}</p>}
           {ready ? <p class="side now" role="status">{switchText(steps, i)}</p> : detail(step) && <p class="side">{cap(detail(step))}</p>}
+          <p class="cue">{text} <button class="text-link" onClick={() => setPanel('mer')}>Les mer</button></p>
           <p class="soft body">{ready ? `${step.rounds > 1 ? `Runde ${step.round} av ${step.rounds}. ` : ''}${running ? 'Starter om' : 'Pause'}` : !timed ? 'I ditt eget tempo' : running ? 'I gang' : untouched ? 'Klar når du er' : 'Pause'}</p>
           {timed ? (
             <>
@@ -134,8 +139,8 @@ export function RoutineView({ session, view, done, ended, settings, changes, fix
               <button class="step" aria-label="Høyere fart" onClick={() => setSpeed(session.locationId, move.id, stepSpeed(speed, 1))}>+</button>
             </div>
           )}
+          <GearChoice id={move.id} loc={loc} />
           <ExerciseArt id={move.id} name={move.name} hidden={settings.hideArt} onOpen={() => setPanel('guide')} />
-          <p class="soft body">{text}</p>
           {move.kind === 'tøy' && <p class="small muted">Det skal stramme, men ikke gjøre vondt. Hopp over et ledd som er hovent, varmt eller verre enn vanlig.</p>}
         </div>
         <div class="stack bottom">
@@ -186,7 +191,7 @@ export function RoutineView({ session, view, done, ended, settings, changes, fix
           {!fixed && <p class="small muted">Endringer gjelder alle øktene på dette stedet.</p>}
         </Sheet>
       )}
-      {panel === 'guide' && <GuideSheet exercise={move} onImages={() => setPanel('bilder')} onClose={() => setPanel(null)} />}
+      {(panel === 'guide' || panel === 'mer') && <GuideSheet exercise={move} place={loc.id} full={panel === 'mer'} onImages={() => setPanel('bilder')} onClose={() => setPanel(null)} />}
       {panel === 'bilder' && <ImageSheet id={move.id} name={move.name} onClose={() => setPanel(null)} />}
       {panel === 'standard' && changes && (
         <Sheet title="Tilbake til standardlisten?" onClose={() => setPanel(null)}>

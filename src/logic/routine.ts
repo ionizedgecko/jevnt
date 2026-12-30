@@ -2,8 +2,8 @@ import type { Move } from '../data/moves';
 import type { RoutineRun, Side } from '../types';
 
 /** Byttetid: sekunder til å gjøre seg klar mellom to steg. */
-export const SWITCH_SEC = 7;
-export const SWITCH_CHOICES = [5, 7, 10];
+export const SWITCH_SEC = 10;
+export const SWITCH_CHOICES = [5, 7, 10, 15];
 /** «−15 s» går aldri under dette. */
 const MIN_MS = 5000;
 /** Har appen vært borte lenger enn dette når klokken går ut, venter neste steg til jeg trykker start. */

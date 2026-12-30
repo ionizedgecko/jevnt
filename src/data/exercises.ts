@@ -1,16 +1,22 @@
 import type { Exercise } from '../types';
 
 type Def = Omit<Exercise, 'createdAt' | 'updatedAt'>;
+/** Navn som ofte står på maskiner og utstyr. Øvelser der appens navn alt er engelsk, står ikke her. */
+const EN: Record<string, string> = {
+  beinpress: 'Leg Press', 'rdl-manualer': 'Romanian Deadlift', 'rdl-stang': 'Romanian Deadlift', brystpress: 'Chest Press', 'skra-brystpress': 'Incline Press',
+  kabelroing: 'Seated Cable Row', nedtrekk: 'Lat Pulldown', manualpress: 'Dumbbell Bench Press', 'assistert-pullup': 'Assisted Chin-up', 'skulderpress-maskin': 'Shoulder Press',
+  'glute-drive': 'Hip Thrust Machine', 'roing-bryststotte': 'Seated Row', 'enarms-roing': 'One-arm Row', skulderpress: 'Shoulder Press', sidehev: 'Lateral Raise', 'statisk-hold': "Farmer's Hold",
+};
 const e = (
   id: string, name: string, primary: Def['primary'], secondary: Def['secondary'], equipment: Def['equipment'],
   cue: string, alternatives: string[] = [], type: Def['type'] = equipment === 'kropp' ? 'kroppsvekt' : 'vekt', perSide = false,
-): Def => ({ id, name, primary, secondary, equipment, type, cue, alternatives, perSide });
+): Def => ({ id, name, primary, secondary, equipment, type, cue, alternatives, perSide, ...(EN[id] ? { en: EN[id] } : {}) });
 
 export const EXERCISES: Def[] = [
   // Treningssenter
   e('beinpress', 'Beinpress', 'forside lår', ['sete'], 'maskin', 'Bruk en dybde knærne tåler. Press med hele foten.', ['goblet-squat', 'glute-bridge']),
   e('rdl-manualer', 'Rumensk markløft med manualer', 'bakside lår', ['sete', 'rygg'], 'to manualer', 'Skyv hoften bakover, og hold manualene tett på lårene.', ['kabel-pull-through', 'glute-drive']),
-  e('brystpress', 'Brystpressmaskin', 'bryst', ['triceps', 'skuldre'], 'maskin', 'Velg et grep som er godt for fingre og håndledd.', ['manualpress', 'pushup-knestaende']),
+  e('brystpress', 'Brystpressmaskin', 'bryst', ['triceps', 'skuldre'], 'maskin', 'Velg et grep som er godt for fingre og håndledd.', ['manualpress', 'pushup-knestaende', 'skra-brystpress']),
   e('kabelroing', 'Sittende kabelroing', 'rygg', ['biceps'], 'kabel', 'Trekk albuene bak, uten å lene deg langt tilbake.', ['roing-bryststotte', 'enarms-roing']),
   e('farmers-carry', 'Farmer\'s carry', 'mage', ['rygg'], 'bære', 'Gå rolig og rakt. Bytt til statisk hold hvis føtter eller ankler plager.', ['statisk-hold'], 'distanse'),
   e('nedtrekk', 'Nedtrekk', 'rygg', ['biceps'], 'kabel', 'Trekk stangen mot øvre del av brystet. Velg et godt grep.', ['assistert-pullup', 'kabelroing']),
@@ -53,6 +59,7 @@ export const EXERCISES: Def[] = [
   e('tahev-sittende', 'Sittende tåhev', 'legger', [], 'kropp', 'Sitt på en stødig stol, og løft hælene rolig.', ['beinloft-side']),
   e('beinloft-side', 'Sideliggende beinløft', 'sete', [], 'kropp', 'Bytt side etter 10–15 sekunder. Løft bare så høyt at hoften ligger stille.', [], 'kroppsvekt', true),
   // Alternativer
+  e('skra-brystpress', 'Skrå brystpress', 'bryst', ['skuldre', 'triceps'], 'maskin', 'Press skrått opp. Hold skuldrene nede og ryggen mot puten.', ['brystpress', 'manualpress', 'pushup-knestaende']),
   e('kabel-pull-through', 'Kabel pull-through', 'sete', ['bakside lår'], 'kabel', 'Skyv hoften bakover, og reis deg med setet.', ['glute-drive']),
   e('glute-drive', 'Glute drive', 'sete', ['bakside lår'], 'maskin', 'Press med hælene, og klem setet på toppen.', ['hip-thrust']),
   e('roing-bryststotte', 'Romaskin med bryststøtte', 'rygg', ['biceps'], 'maskin', 'Hold brystet mot puten, og trekk albuene bak.', ['kabelroing']),

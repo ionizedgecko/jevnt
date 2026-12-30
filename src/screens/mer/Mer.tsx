@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon';
 import { EndDateSheet } from '../../components/EndDate';
 import { Sheet } from '../../components/Sheet';
 import { Switch } from '../../components/Switch';
+import { ABOUT } from '../../data/about';
 import { SWITCH_CHOICES, SWITCH_SEC } from '../../logic/routine';
 import { signal, unlockAudio, type VibrationResult } from '../../components/signal';
 import { exportBackup, markBackedUp, restoreBackup } from '../../db/backup';
@@ -41,6 +42,7 @@ export function Mer() {
   const persisted = useLive(async () => (await navigator.storage?.persisted?.()) ?? false, []);
   const [message, setMessage] = useState('');
   const [test, setTest] = useState<VibrationResult | null>(null);
+  const [about, setAbout] = useState(false);
   const [ending, setEnding] = useState<Location | null>(null);
   const [pending, setPending] = useState<Backup | null>(null);
   if (!v) return <main />;
@@ -125,7 +127,12 @@ export function Mer() {
         <h2>Utseende</h2>
         <ul class="list end"><li class="flat"><Switch checked={settings.theme === 'lys'} onChange={(on) => set({ theme: on ? 'lys' : 'mørk' })}>Lyst tema</Switch></li></ul>
       </section>
-      <p class="small muted">Jevnt gir treningsforslag, ikke medisinske råd. Rådene fra din egen behandler går foran.</p>
+      <section class="group">
+        <h2>Om</h2>
+        <ul class="list end"><li><button class="item" onClick={() => setAbout(true)}><span>Om Jevnt<small>Hva appen er, og ikke er</small></span><Icon name="hoyre" small /></button></li></ul>
+      </section>
+
+      {about && <Sheet title="Om Jevnt" onClose={() => setAbout(false)}><p>{ABOUT}</p></Sheet>}
 
       {test && (
         <Sheet title="Test lyd og vibrasjon" onClose={() => setTest(null)}>

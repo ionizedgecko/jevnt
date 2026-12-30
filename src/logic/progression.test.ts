@@ -102,7 +102,7 @@ describe('eksemplene i spesifikasjonen', () => {
     // To økter på rad: alternativet er hovedforslaget.
     const twice = propose({ ...i, history: [hurt(52.5, [8, 8, 8], 4), hurt(60, [10, 10, 10])] });
     expect(twice).toMatchObject({ kg: 45, rest: true, alternative: true });
-    expect(twice.reason).toContain('kontakt behandleren');
+    expect(twice.reason).toContain('spør lege eller fysioterapeut');
     // Assistert: to steg mer hjelp.
     expect(propose({ ...i, type: 'assistert', scale: { step: 5 }, history: [hurt(30, [8, 8, 8])] }).kg).toBe(40);
     // Uten lettere vekt foreslås aldri den som gjorde vondt.

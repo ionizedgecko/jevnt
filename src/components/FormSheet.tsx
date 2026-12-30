@@ -37,7 +37,7 @@ export function FormSheet({ form, onClose }: { form: Form | null; onClose: () =>
         </>
       )}
       <p class="soft small" role="status">
-        {sore && f.swollen ? 'Ikke belast leddet i dag, og ta kontakt med behandleren din. ' : ''}
+        {sore && f.swollen ? 'Appen foreslår noe som ikke belaster leddet. Er du usikker, spør lege eller fysioterapeut. ' : ''}
         {r === 'dårlig' ? 'Hvile er et godt valg i dag. Vil du trene, blir økten lett: høyst 2 sett og lavere vekt.' : r === 'middels' ? 'Vanlig økt, men ingenting øker i dag.' : 'Vanlig økt.'}
       </p>
       <button class="primary wide" onClick={async () => { await setForm({ ...f, joints: sore ? f.joints : [], swollen: sore && !!f.swollen }); onClose(); }}>Bruk i dag</button>

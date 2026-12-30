@@ -38,7 +38,7 @@ const elliptical: Drawing = {
 const seatBox = [r(30, 85, 22, 16)];
 
 /** Øvelser der en tegning ble utydelig. De har bare tekst. */
-export const TEXT_ONLY = ['firetall'];
+export const TEXT_ONLY = ['firetall', 'pushup-vegg', 'pushup-hoy-benk', 'pushup-lav-benk', 'pushup', 'heng', 'skulderblad-heng', 'senkefase', 'pullup'];
 
 /** Egne tegninger, laget for appen. Nøkkelen er øvelsens id. */
 export const DRAWINGS: Record<string, Drawing> = {

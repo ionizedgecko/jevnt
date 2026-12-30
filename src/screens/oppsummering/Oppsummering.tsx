@@ -12,6 +12,7 @@ import { isStrength } from '../../logic/plan';
 import { feelOf } from '../../logic/feel';
 import { num } from '../../logic/format';
 import { pointsFor } from '../../logic/progress';
+import { periodsOf } from '../../logic/periods';
 import { recordsIn } from '../../logic/records';
 import { liftedKg, minutesBetween } from '../../logic/summary';
 import type { Exercise } from '../../types';
@@ -36,7 +37,10 @@ async function load(id: string) {
   const results = unique.map((exercise, i) => ({ exercise, ...recordsIn(exercise, pointsFor(exercise, history[i]!, byId), id) }));
   // Bare økter til og med denne, så forslaget passer til da økten ble gjort.
   const easy = s.cardio && s.status === 'fullført' ? nextEasyText(pastCardio(all.filter((x) => x.startedAt <= s.startedAt))) : null;
-  return { easy, results, s, exs, exercises, sets, steps, loc, next: workouts[loc?.nextIndex ?? 0] };
+  // Var dette den siste økten i perioden, kan jeg se gjennomgangen med en gang.
+  const length = (await db.trainingBlocks.orderBy('start').last())?.length ?? 16;
+  const ended = s.status === 'fullført' ? periodsOf(all, length).find((p) => p.finished && p.sessions.some((x) => x.id === id) && p.lastAt === s.startedAt)?.number : undefined;
+  return { ended, easy, results, s, exs, exercises, sets, steps, loc, next: workouts[loc?.nextIndex ?? 0] };
 }
 
 /** Vises rett etter økten, og når en økt åpnes fra historikken. */
@@ -65,8 +69,9 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
         {fromHistory && <button class="plain back" onClick={() => history.back()}><Icon name="venstre" />Tilbake</button>}
         <div>
           <h1>{fromHistory ? s.name : strength || only ? 'Økten er lagret' : 'Tøyingen er lagret'}{s.editedAt && <> <span class="tag">Endret</span></>}</h1>
-          <p class="soft body">{fromHistory || (!strength && !only) ? '' : `${s.name}, `}{dayText(s.startedAt)}, {v.loc?.name}{s.uncounted ? ', teller ikke' : s.bonus ? ', bonusøkt' : ''}{strength && s.phase === 'rolig' ? ', rolig start' : ''}{s.late ? ', lagt inn i etterkant' : ''}</p>
+          <p class="soft body">{fromHistory || (!strength && !only) ? '' : `${s.name}, `}{dayText(s.startedAt)}, {v.loc?.name}{s.uncounted ? ', teller ikke' : s.bonus ? ', bonusøkt' : ''}{strength && s.phase === 'rolig' ? ', rolig start' : ''}{s.easyWeek ? ', lettere uke' : ''}{s.late ? ', lagt inn i etterkant' : ''}</p>
         </div>
+        {v.ended !== undefined && <button class="item notice" onClick={() => go(`gjennomgang/${v.ended}`)}><span>Periode {v.ended} er ferdig<span class="sub">Se gjennomgangen</span></span><Icon name="hoyre" small /></button>}
         <section class="stats">
           <div><b>{only ? cardio?.minutes ?? '–' : s.endedAt ? minutesBetween(s.startedAt, s.endedAt) : '–'}</b><span class="muted small">minutter</span></div>
           {strength ? (

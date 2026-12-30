@@ -1,7 +1,7 @@
 import type { Phase, Session, SessionExercise, SetRow, Targets } from '../types';
 import { weekStart } from './week';
 
-type Done = Pick<Session, 'startedAt' | 'status' | 'bonus' | 'short' | 'kind' | 'uncounted'>;
+type Done = Pick<Session, 'startedAt' | 'status' | 'bonus' | 'short' | 'kind' | 'uncounted' | 'easyWeek'>;
 
 /** Økter med bare tøying eller kondisjon teller aldri i ukemål, periode eller rekke. */
 export const isStrength = (s: Pick<Session, 'kind'>): boolean => s.kind === undefined || s.kind === 'styrke';
@@ -11,9 +11,9 @@ export function sessionsThisWeek(sessions: Done[], now: number): number {
   return sessions.filter((s) => isStrength(s) && !s.uncounted && s.status === 'fullført' && s.startedAt >= from && s.startedAt <= now).length;
 }
 
-/** Bonusøkter, korte økter og økter lagret uten å telle, er ikke med i perioden. */
+/** Bonusøkter, korte økter, lettere uke og økter lagret uten å telle, er ikke med i perioden. */
 export function countsInPeriod(s: Done): boolean {
-  return isStrength(s) && s.status === 'fullført' && !s.bonus && !s.short && !s.uncounted;
+  return isStrength(s) && s.status === 'fullført' && !s.bonus && !s.short && !s.uncounted && !s.easyWeek;
 }
 
 /** Ny økt er bonus når ukemålet allerede er nådd. */

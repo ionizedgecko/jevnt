@@ -3,12 +3,14 @@ import { useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { stepsFor } from '../../components/Keypad';
 import { BarChoice } from '../../components/Plates';
+import { LadderSheet } from '../../components/LadderSheet';
 import { PlaceButton, PlaceList } from '../../components/PlaceSheet';
 import { GuidePicture, GuideText } from '../../components/ExerciseArt';
 import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { goalText, muscleText } from '../../components/text';
 import { db } from '../../db/db';
+import { currentPeriod } from '../../db/periods';
 import { currentLocationId, workoutView } from '../../db/queries';
 import { RestTime } from '../../components/RestTime';
 import { setRest, setStep } from '../../db/sessions';
@@ -21,15 +23,17 @@ export function Program() {
   const [tab, setTab] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
   const [places, setPlaces] = useState(false);
+  const [ladder, setLadder] = useState(false);
   const [images, setImages] = useState<{ id: string; name: string } | null>(null);
   const v = useLive(async () => {
     const settings = (await db.settings.get('app'))!;
     const locations = await db.locations.orderBy('id').reverse().toArray();
     const loc = locations.find((l) => l.id === (place ?? currentLocationId(settings))) ?? locations[0]!;
     const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
+    const sessions = await db.sessions.toArray(), { focus } = await currentPeriod(sessions);
     return {
-      locations, loc, easy: phaseFor(await db.sessions.toArray(), settings.easySessions) === 'rolig',
-      workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc, settings.switchSec))),
+      locations, loc, easy: phaseFor(sessions, settings.easySessions) === 'rolig', focus,
+      workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc, settings.switchSec, null, false, { focus }))),
     };
   }, [place]);
   if (!v) return <main />;
@@ -45,7 +49,7 @@ export function Program() {
         <div class="tabline" role="tablist" aria-label="Økter">
           {v.workouts.map((x, i) => <button key={x.workout.id} role="tab" aria-selected={x === w} onClick={() => setTab(i)}>{x.workout.name}</button>)}
         </div>
-        <p class="muted small">{v.easy ? 'Slik blir øktene etter rolig start' : w.workout.short}, ca. {w.minutes.total} min</p>
+        <p class="muted small">{v.easy ? 'Slik blir øktene etter rolig start' : w.workout.short}, ca. {w.minutes.total} min{v.focus === 'grunnstyrke' ? '' : `. Fokus: ${v.focus}`}</p>
         <ul class="list end flush">
           {w.rows.map((r, i) => (
             <li key={r.template.id}>
@@ -56,7 +60,9 @@ export function Program() {
             </li>
           ))}
         </ul>
+        <button class="item notice" onClick={() => setLadder(true)}><span>Trinn mot push-ups og pull-ups<span class="sub">Se hvor du er, og bytt trinn</span></span><Icon name="hoyre" small /></button>
       </main>
+      {ladder && <LadderSheet loc={loc} onClose={() => setLadder(false)} />}
       {places && (
         <Sheet title="Vis programmet for" onClose={() => setPlaces(false)}>
           <PlaceList places={v.locations} current={loc.id} onPick={(id) => { setPlace(id); setTab(0); setPlaces(false); }} />
@@ -68,12 +74,12 @@ export function Program() {
           <GuidePicture exercise={row.exercise} />
           <ul class="list">
             <li class="row between"><span>Mål</span><span class="soft">{goalText(row.goal, row.exercise.type, row.exercise.perSide)}</span></li>
-            {row.exercise.type !== 'kroppsvekt' && <li class="row between"><span>Vektsteg</span><span class="soft">{'step' in scale ? `${num(scale.step)} kg` : 'Regnes ut fra skivene dine'}</span></li>}
+            {row.exercise.equipment !== 'kropp' && <li class="row between"><span>Vektsteg</span><span class="soft">{'step' in scale ? `${num(scale.step)} kg` : 'Regnes ut fra skivene dine'}</span></li>}
           </ul>
           <h3>Hvile mellom settene</h3>
           <RestTime value={row.template.restSec} standard={row.standardRest} onChange={(sec, standard) => setRest(loc.id, row.exercise.id, standard ? null : sec)} />
           <p class="muted small">Gjelder denne øvelsen på {loc.name.toLowerCase()}, fra neste økt.</p>
-          {row.exercise.type !== 'kroppsvekt' && 'step' in scale && (
+          {row.exercise.equipment !== 'kropp' && 'step' in scale && (
             <>
               <h3>Vektsteg</h3>
               <p class="muted small">Velg steget som passer utstyret på {loc.name.toLowerCase()}.</p>

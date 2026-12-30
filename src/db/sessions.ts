@@ -6,6 +6,8 @@ import { dateKey } from '../logic/week';
 import { goalFor, isBonus, isStrength, nextIndex, phaseFor, undoLeft, workDone } from '../logic/plan';
 import { SHORT, SHORT_REST_MAX, SHORT_REST_SEC, SHORT_SETS } from '../data/programs';
 import { closeCardio, hasCardio } from '../logic/cardio';
+import { easySets, easyWeekLeft } from '../logic/periods';
+import { currentPeriod, withFocus } from './periods';
 import { db, row } from './db';
 import { exerciseHistory } from './history';
 
@@ -36,17 +38,17 @@ export async function startSession(locationId: string, workoutId: string | null,
     const now = Date.now();
     const phase: Phase = phaseFor(all, settings.easySessions);
     const workout = workoutId ? await db.workoutTemplates.get(workoutId) : undefined;
-    const block = await db.trainingBlocks.orderBy('start').last();
+    const { block, focus } = await currentPeriod(all);
     const form = formToday(settings);
     const session: Session = {
       ...row(), locationId, workoutId: workout?.id ?? null, name: `${workout?.name ?? 'Egen økt'}${short ? ' (kort)' : ''}`,
       startedAt: now, endedAt: null, status: 'aktiv', phase, bonus: isBonus(all, now, settings.weeklyGoal),
       short, light: readinessOf(form) === 'dårlig', blockId: block?.id ?? null, rating: null, note: '', currentIndex: 0, restEndsAt: null,
-      ...(form ? { form } : {}),
+      ...(form ? { form } : {}), ...(!short && easyWeekLeft(settings.easyWeek, all) > 0 ? { easyWeek: true } : {}),
     };
     await db.sessions.add(session);
     if (workout) {
-      const items = short ? await shortItems(workout) : await db.templateExercises.where('workoutId').equals(workout.id).sortBy('order');
+      const items = await withFocus(short ? await shortItems(workout) : await db.templateExercises.where('workoutId').equals(workout.id).sortBy('order'), locationId, focus);
       const rest = short ? undefined : (await db.locations.get(locationId))?.rest;
       await db.sessionExercises.bulkAdd(await Promise.all(items.map((t, order) => withPrior(session, newExercise(session, t.exerciseId, order, { ...t, restSec: rest?.[t.exerciseId] ?? t.restSec })))));
     }
@@ -80,7 +82,7 @@ export function newExercise(session: Session, exerciseId: string, order: number,
     sets: t.sets, min: t.min, max: t.max, easySets: t.easySets, easyMin: t.easyMin, easyMax: t.easyMax, restSec: session.short ? Math.min(SHORT_REST_MAX, t.restSec) : t.restSec,
   };
   const sets = goalFor(targets, session.phase).sets;
-  return { ...row(), sessionId: session.id, exerciseId, order, note: '', pain: null, targets, plannedSets: setsToday(session.short ? Math.min(SHORT_SETS, sets) : sets, readinessOf(session.form)) };
+  return { ...row(), sessionId: session.id, exerciseId, order, note: '', pain: null, targets, plannedSets: setsToday(session.short ? Math.min(SHORT_SETS, sets) : session.easyWeek ? easySets(sets) : sets, readinessOf(session.form)) };
 }
 
 export async function patchSession(id: string, patch: Partial<Session>): Promise<void> {

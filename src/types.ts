@@ -88,6 +88,8 @@ export interface Session extends Row {
   part?: RoutinePart | 'styrke';
   run?: RoutineRun | null;
   stretch?: StretchPlan;
+  /** Del av en lettere uke mellom periodene. Teller i ukemålet, men ikke i perioden. */
+  easyWeek?: boolean;
   /** Lagret uten å telle i ukemål, periode og A/B-rekke. Settene er fortsatt historikk for vektene. */
   uncounted?: boolean;
   /** Mangler når jeg hoppet over dagsformen. */
@@ -104,6 +106,8 @@ export interface Prior { last: SetRow[]; lastAt: number | null; note: string; pa
   past?: Past[]; strength?: number[];
   /** Vekter som gjorde vondt de siste tre månedene, på samme sted. */
   hurt?: Hurt[];
+  /** Når jeg byttet til dette stedet for godt. */
+  arrivedAt?: number;
 }
 
 export interface SessionExercise extends Row {
@@ -166,9 +170,26 @@ export interface Location extends Row {
   speeds?: Record<string, number>;
   /** Egen tid og antall runder for tøyningene. */
   stretch?: { sec?: number; rounds?: number };
+  /** Når jeg sist byttet til stedet for godt. Mangler på stedet jeg startet med. */
+  arrivedAt?: number;
+  /** Sluttdatoen jeg har svart på. Da spør ikke appen om den igjen. */
+  endAnswered?: string;
+  /** Dagen hele spørsmålet om sluttdatoen først ble vist. */
+  endAsked?: string;
+  /** Jeg har selv endret sluttdatoen, så startfilen skal ikke overskrive den. */
+  endEdited?: boolean;
+  /** Tilbudet om pull-up-trinn er besvart. */
+  pullAsked?: boolean;
 }
 
-export interface TrainingBlock extends Row { start: number; end: number | null; focus: string; length: number }
+/** Et valg jeg tok etter gjennomgangen, med det som gjaldt før, så det kan angres. */
+export interface PeriodChoice { at: number; text: string;
+  before: { focus?: string; easyWeek?: Settings['easyWeek']; rows?: { programId: string; list: TemplateExercise[] } } }
+export interface TrainingBlock extends Row { start: number; end: number | null; focus: string; length: number;
+  /** Perioden raden gjelder fra. Mangler på den første. */
+  number?: number;
+  choices?: PeriodChoice[];
+}
 
 export interface Settings extends Row {
   locationId: string;
@@ -177,6 +198,8 @@ export interface Settings extends Row {
   weeklyGoal: number; easySessions: number;
   /** Målene mine med egne ord. Brukes bare i «Spør Claude». */
   goals?: string;
+  /** Lettere uke: så mange styrkeøkter fra dette tidspunktet. */
+  easyWeek?: { at: number; count: number } | null;
   /** Dagsformen gjelder bare datoen, som «ÅÅÅÅ-MM-DD». */
   form?: (Form & { date: string }) | null;
   sound: boolean; vibration: boolean;

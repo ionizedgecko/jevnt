@@ -9,6 +9,7 @@ import { db } from '../../db/db';
 import { pastCardio, weekMinutes } from '../../logic/cardio';
 import { num } from '../../logic/format';
 import { isStrength, periodPosition } from '../../logic/plan';
+import { periodsOf } from '../../logic/periods';
 import { changeOf, inRange, metricsFor, muscleSets, periodStart, pointsFor, type Range, rangesFor, valueOf, weekStreak } from '../../logic/progress';
 import { minutesBetween } from '../../logic/summary';
 import type { Exercise, SetRow } from '../../types';
@@ -16,6 +17,7 @@ import { LateSheet } from '../rediger/LateSheet';
 import { KondisjonGraf } from './KondisjonGraf';
 import { RangeChips } from './RangeChips';
 
+const monthText = (t: number) => new Date(t).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short', year: 'numeric' });
 const PAGE = 5;
 const CARDS = 6;
 /** Rettesnor for arbeidssett per muskelgruppe i uka. */
@@ -48,6 +50,7 @@ async function load() {
     ...pastCardio(sessions).map((c) => ({ at: c.at, minutes: c.minutes ?? 0 })), ...spinning.map((r) => ({ at: byId.get(r.sessionId)!.startedAt, minutes: Math.round((r.sec ?? 0) / 60) })),
   ], now, WEEKS);
   return {
+    periods: periodsOf(sessions, length).filter((p) => p.finished).reverse(),
     cardio: cardio.some((w) => w.minutes > 0) ? cardio : null, drafts: all.filter((s) => s.status === 'utkast'), now, length, lines, done: periodPosition(sessions, length) - 1, count: strength.length, start: periodStart(sessions, length),
     easy: strength.length < length ? settings?.easySessions ?? 4 : 0, streak: weekStreak(sessions, goal, now),
     muscles: muscleSets(sets.filter((s) => byId.has(s.sessionId)), known, now), recent: sessions.reverse(), places: new Map(locations.map((l) => [l.id, l.name])),
@@ -99,6 +102,12 @@ export function Fremgang() {
         </>
       )}
       {v.cardio && <KondisjonGraf weeks={v.cardio} />}
+      {v.periods.length > 0 && (
+        <section class="group">
+          <h2>Tidligere perioder</h2>
+          <ul class="list end">{v.periods.map((p) => <li key={p.number}><button class="item" onClick={() => go(`gjennomgang/${p.number}`)}><span>Periode {p.number}<small>{p.count} økter</small></span><span class="muted small right">{monthText(p.from)} til<br />{monthText(p.lastAt)}</span><Icon name="hoyre" small /></button></li>)}</ul>
+        </section>
+      )}
       <section class="group">
         <h2>Økter</h2>
         {(v.recent.length > 0 || v.drafts.length > 0) && (

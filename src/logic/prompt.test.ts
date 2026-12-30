@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { EXERCISES } from '../data/exercises';
 import { PROGRAMS } from '../data/programs';
 import type { Exercise, Form, Location, Session, SessionExercise, SetRow, TemplateExercise, WorkoutTemplate } from '../types';
+import type { Proposal } from './progression';
 import { buildPrompt, missingParts, type Part, PARTS, PRESETS, PRIVATE_PARTS, PROMPT_MAX, type PromptInput } from './prompt';
 
 const DAY = 86_400_000, NOW = new Date('2027-05-12T18:00:00').getTime();
@@ -31,17 +32,19 @@ function data(count: number, setCount = 3) {
 }
 const input = (o: Partial<PromptInput> = {}): PromptInput => ({
   now: NOW, question: 'Hva bør jeg gjøre?', parts: new Set(PARTS), weeks: 4, exerciseId: 'beinpress', settings: { weeklyGoal: 2, easySessions: 4, goals: 'Bli sterkere' },
-  period: { length: 16, focus: 'grunnstyrke' }, place, places: [place], ...data(8), exercises, workouts, templates, form, ...o,
+  period: { length: 16, focus: 'grunnstyrke' }, place, places: [place], ...data(8), exercises, workouts, templates, form, next: { name: 'Økt B', place: 'Treningssenter' }, proposal: null, ...o,
 });
+
+const LEFT = /Ikke tatt med: .*/;
 
 test('uten private valg er dagsform, vondt og notater aldri med', () => {
   const { text } = buildPrompt(input());
-  expect(text.replace(/ikke still diagnoser.*/i, '')).not.toMatch(/HEMMELIG|vondt|dagsform|hovent|verre|\bkne\b|ankel|lett økt|middels|dårlig|smert/i);
+  expect(text.replace(/ikke still diagnoser.*/i, '').replace(LEFT, '')).not.toMatch(/HEMMELIG|vondt|dagsform|hovent|verre|\bkne\b|ankel|lett økt|middels|dårlig|smert/i);
   expect(text).toContain('Bli sterkere');
 });
 
 test('hver private del tar bare med sitt eget', () => {
-  const only = (p: Part) => buildPrompt(input({ parts: new Set([...PARTS, p]) })).text;
+  const only = (p: Part) => buildPrompt(input({ parts: new Set([...PARTS, p]) })).text.replace(LEFT, '');
   expect(only('notater')).toContain('HEMMELIG');
   expect(only('notater')).not.toMatch(/vondt|energi|hovent/);
   expect(only('dagsform')).toContain('energi middels, ledd dårlig');
@@ -78,6 +81,36 @@ test('teksten er kompakt, med datoer, enheter og forklaring', () => {
   expect(text.indexOf('## Spørsmålet mitt')).toBeLessThan(text.indexOf('## Mål'));
   expect(text.indexOf('## Regler')).toBeGreaterThan(text.indexOf('## Utstyr'));
   expect(text).not.toMatch(/undefined|null|NaN|\u00a0/);
+});
+
+test('teksten sier alltid hvilke private deler som er av', () => {
+  const line = (...on: Part[]) => buildPrompt(input({ parts: new Set<Part>(['økter', ...on]) })).text.match(LEFT)?.[0];
+  expect(line()).toBe('Ikke tatt med: dagsform, vondt og notater. Spør meg hvis det betyr noe for svaret.');
+  expect(line('vondt')).toBe('Ikke tatt med: dagsform og notater. Spør meg hvis det betyr noe for svaret.');
+  expect(line('vondt', 'dagsform')).toMatch(/^Ikke tatt med: notater\. /);
+  expect(line('vondt', 'dagsform', 'notater')).toBeUndefined();
+});
+
+test('ukeplan, periode og neste økt er alltid med, men målene mine bare når de er på', () => {
+  const { text } = buildPrompt(input({ parts: new Set<Part>() }));
+  expect(text).toMatch(/Ukeplan: 2 styrkeøkter i uka\. Gjort denne uka: \d\. Neste økt: Økt B, Treningssenter\./);
+  expect(text).toContain('Perioden har 16 økter med fokus på grunnstyrke, og neste er nummer 9.');
+  expect(text).not.toContain('Bli sterkere');
+  for (const p of PRESETS) expect(p.parts).toContain('mål');
+  expect(preset('sliten').question(null)).toContain('Still meg høyst to spørsmål først');
+});
+
+test('appens forslag er med for øvelsen, men en privat begrunnelse følger bare med når den er valgt', () => {
+  const p: Proposal = { kg: 35, amounts: [8, 8, 8], rule: 'én til', reason: 'Passe sist: samme vekt.', alternative: false };
+  const line = (proposal: Proposal, ...on: Part[]) => buildPrompt(input({ proposal, parts: new Set<Part>(['øvelse', ...on]) })).text.match(/Appens forslag.*/)?.[0];
+  expect(line(p)).toBe('Appens forslag til neste gang: 35 kg × 8, 8, 8. Passe sist: samme vekt.');
+  expect(line({ ...p, orMore: true, amounts: [6, 6] })).toContain('35 kg × 6 eller flere, 6 eller flere.');
+  const sore = { ...p, rule: 'vondt', reason: 'Gjorde vondt sist: lavere vekt.' } as Proposal;
+  expect(line(sore)).toBe('Appens forslag til neste gang: 35 kg × 8, 8, 8.');
+  expect(line(sore, 'vondt')).toContain('Gjorde vondt sist');
+  expect(line({ ...sore, kg: null, rest: true })).toBeUndefined();
+  expect(line({ ...p, rule: 'middels', reason: 'Middels dagsform: samme vekt.' })).not.toContain('dagsform');
+  expect(buildPrompt(input({ proposal: p, parts: new Set<Part>(['økter']) })).text).not.toContain('Appens forslag');
 });
 
 test('bare øktene i valgt tid er med', () => {

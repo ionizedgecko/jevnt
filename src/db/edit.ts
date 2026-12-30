@@ -2,6 +2,7 @@ import { bonusChanges, chainIndex, goalFor, phaseFor } from '../logic/plan';
 import type { Session, SessionExercise, SetRow, Workout } from '../types';
 import { db, row } from './db';
 import { exerciseHistory } from './history';
+import { currentPeriod, withFocus } from './periods';
 import { newExercise, patchSession, restFor, sessionExercises, type SetValues } from './sessions';
 
 /** Retting av økter som er avsluttet, og økter jeg legger inn i etterkant. Økten som pågår, endres aldri her. */
@@ -106,7 +107,8 @@ export async function setTime(sessionId: string, startedAt: number, endedAt: num
 /** Starter en økt jeg gjorde tidligere, som utkast. Den teller ikke før den lagres. */
 export async function createDraft(locationId: string, workoutId: string | null, startedAt: number, endedAt: number | null): Promise<string> {
   return db.transaction('rw', [db.sessions, db.sessionExercises, db.settings, db.workoutTemplates, db.templateExercises, db.trainingBlocks, db.locations, db.sets, db.exercises], async () => {
-    const earlier = (await db.sessions.toArray()).filter((s) => s.startedAt < startedAt);
+    const all = await db.sessions.toArray();
+    const earlier = all.filter((s) => s.startedAt < startedAt);
     const workout = workoutId ? await db.workoutTemplates.get(workoutId) : undefined;
     const blocks = await db.trainingBlocks.orderBy('start').toArray();
     const session: Session = {
@@ -115,7 +117,8 @@ export async function createDraft(locationId: string, workoutId: string | null, 
       blockId: (blocks.findLast((b) => b.start <= startedAt) ?? blocks[0])?.id ?? null, rating: null, note: '', currentIndex: 0, restEndsAt: null,
     };
     await db.sessions.add(session);
-    if (workout) await db.sessionExercises.bulkAdd(await Promise.all((await db.templateExercises.where('workoutId').equals(workout.id).sortBy('order')).map((t, i) => withMark(session, newExercise(session, t.exerciseId, i, t)))));
+    const items = workout ? await withFocus(await db.templateExercises.where('workoutId').equals(workout.id).sortBy('order'), locationId, (await currentPeriod(all)).focus) : [];
+    if (workout) await db.sessionExercises.bulkAdd(await Promise.all(items.map((t, i) => withMark(session, newExercise(session, t.exerciseId, i, t)))));
     return session.id;
   });
 }

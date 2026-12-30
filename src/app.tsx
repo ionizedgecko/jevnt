@@ -7,6 +7,8 @@ import { db } from './db/db';
 import { Claude } from './screens/claude/Claude';
 import { Fremgang } from './screens/fremgang/Fremgang';
 import { Ovelse } from './screens/fremgang/Ovelse';
+import { Gjennomgang } from './screens/gjennomgang/Gjennomgang';
+import { Klargjor } from './screens/klargjor/Klargjor';
 import { Idag } from './screens/idag/Idag';
 import { Kondisjon } from './screens/kondisjon/Kondisjon';
 import { Mer } from './screens/mer/Mer';
@@ -28,7 +30,9 @@ function Screen({ name, id }: { name: string; id?: string }) {
     case 'oppsummering': return <Oppsummering id={id ?? ''} fromHistory={false} />;
     case 'historikk': return <Oppsummering id={id ?? ''} fromHistory />;
     case 'rediger': return <Rediger key={id} id={id ?? ''} />;
-    case 'claude': return <Claude key={id} exerciseId={id ?? null} />;
+    case 'claude': return <Claude key={id} exerciseId={id?.startsWith('_') ? null : id ?? null} start={id === '_program' ? 'program' : null} />;
+    case 'gjennomgang': return <Gjennomgang key={id} number={Number(id)} />;
+    case 'klargjor': return <Klargjor key={id} id={id ?? ''} />;
     case 'kondisjon': return <Kondisjon />;
     case 'program': return <Program />;
     case 'fremgang': return <Fremgang />;
@@ -47,7 +51,7 @@ export function App() {
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', settings.theme === 'lys' ? '#f4f8f5' : '#0e1512');
   }, [settings?.theme]);
   const inSession = name === 'okt';
-  const tab = name === 'historikk' || name === 'ovelse' || name === 'rediger' ? 'fremgang' : name === 'oppsummering' || name === 'kondisjon' || name === 'claude' ? 'idag' : name;
+  const tab = name === 'historikk' || name === 'ovelse' || name === 'rediger' || name === 'gjennomgang' ? 'fremgang' : name === 'oppsummering' || name === 'kondisjon' || name === 'claude' || name === 'klargjor' ? 'idag' : name;
   return (
     <>
       <UpdateBanner hidden={inSession} />

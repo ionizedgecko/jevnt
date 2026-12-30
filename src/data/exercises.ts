@@ -29,6 +29,15 @@ export const EXERCISES: Def[] = [
   e('skulderpress', 'Skulderpress', 'skuldre', ['triceps'], 'to manualer', 'Hold ribbeina nede, og stopp før skuldrene klager.', ['sidehev']),
   e('dead-bug', 'Dead bug', 'mage', [], 'kropp', 'Hold korsryggen mot gulvet hele tiden.', ['pallof'], 'kroppsvekt', true),
   e('pushup-knestaende', 'Knestående push-ups', 'bryst', ['triceps', 'skuldre'], 'kropp', 'Hold kroppen rett fra kne til skulder.', ['floor-press', 'brystpress']),
+  // Trinn mot push-ups og pull-ups
+  e('pushup-vegg', 'Push-ups mot vegg', 'bryst', ['triceps', 'skuldre'], 'kropp', 'Hold kroppen rett fra hode til hæl.', ['floor-press']),
+  e('pushup-hoy-benk', 'Push-ups mot høy benk', 'bryst', ['triceps', 'skuldre'], 'kropp', 'Bruk noe høyt og stødig som ikke kan gli.', ['pushup-vegg', 'floor-press']),
+  e('pushup-lav-benk', 'Push-ups mot lav benk', 'bryst', ['triceps', 'skuldre'], 'kropp', 'Bruk noe lavt og stødig som ikke kan gli.', ['pushup-knestaende', 'floor-press']),
+  e('pushup', 'Push-ups på gulvet', 'bryst', ['triceps', 'skuldre'], 'kropp', 'Hold kroppen rett fra hode til hæl.', ['pushup-knestaende', 'floor-press']),
+  e('heng', 'Heng i stangen', 'rygg', ['skuldre'], 'kropp', 'Ha føttene lett i gulvet eller på en stødig krakk.', ['enarms-roing'], 'tid'),
+  e('skulderblad-heng', 'Skulderblad ned i heng', 'rygg', ['skuldre'], 'kropp', 'Armene er strake hele tiden. Bare skulderbladene beveger seg.', ['heng', 'enarms-roing']),
+  e('senkefase', 'Rolig senkefase', 'rygg', ['biceps'], 'kropp', 'Bruk krakk for å komme opp. Senk på 3–5 sekunder.', ['skulderblad-heng', 'enarms-roing']),
+  e('pullup', 'Pull-up eller chin-up', 'rygg', ['biceps'], 'kropp', 'Velg grepet som er best for fingre, håndledd og skuldre.', ['senkefase', 'enarms-roing']),
   // Alternativer
   e('kabel-pull-through', 'Kabel pull-through', 'sete', ['bakside lår'], 'kabel', 'Skyv hoften bakover, og reis deg med setet.', ['glute-drive']),
   e('glute-drive', 'Glute drive', 'sete', ['bakside lår'], 'maskin', 'Press med hælene, og klem setet på toppen.', ['hip-thrust']),

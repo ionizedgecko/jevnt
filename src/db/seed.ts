@@ -5,7 +5,7 @@ import type { Location } from '../types';
 import { db, row } from './db';
 
 /** Økes når innebygde øvelser endres. */
-const SEED_VERSION = 1;
+const SEED_VERSION = 2;
 
 const location = (id: string, name: string): Location => ({
   ...row(id), name, programId: id, nextIndex: 0, endDate: null, barbell: null, dumbbells: null, steps: id === 'senter' ? { pallof: 2.5 } : {}, references: {},
@@ -16,7 +16,14 @@ export async function ensureSeed(): Promise<void> {
   const current = await db.settings.get('app');
   if (current && current.seedVersion >= SEED_VERSION) return;
   await db.transaction('rw', [db.settings, db.exercises, db.programs, db.workoutTemplates, db.templateExercises, db.locations, db.trainingBlocks], async () => {
-    await db.exercises.bulkPut(EXERCISES.map((e) => ({ ...e, ...row(e.id) })));
+    // Bare nye og endrede øvelser skrives. Resten står urørt.
+    const known = new Map((await db.exercises.toArray()).map((e) => [e.id, e]));
+    await db.exercises.bulkPut(EXERCISES.flatMap((e) => {
+      const old = known.get(e.id);
+      if (!old) return [{ ...e, ...row(e.id) }];
+      const { createdAt, updatedAt: _updatedAt, ...rest } = old;
+      return Object.entries(e).every(([key, value]) => JSON.stringify(rest[key as keyof typeof rest]) === JSON.stringify(value)) ? [] : [{ ...old, ...e, createdAt, updatedAt: Date.now() }];
+    }));
     for (const p of PROGRAMS) {
       if (await db.programs.get(p.id)) continue;
       await db.programs.add({ ...row(p.id), name: p.name, locationId: p.locationId });
@@ -43,7 +50,10 @@ export async function importStartFile(text: string): Promise<string> {
   await db.transaction('rw', db.locations, db.workoutTemplates, async () => {
     for (const [id, { routines, ...l }] of Object.entries(file.locations)) {
       refs += Object.keys(l.references ?? {}).length;
-      await db.locations.update(id, { ...l, updatedAt: Date.now() });
+      const { endDate, ...rest } = l;
+      // En sluttdato jeg har endret i appen, går foran den i startfilen.
+      const edited = (await db.locations.get(id))?.endEdited;
+      await db.locations.update(id, { ...rest, ...(endDate === undefined || edited ? {} : { endDate }), updatedAt: Date.now() });
       const loc = await db.locations.get(id);
       if (routines && loc) {
         await db.workoutTemplates.where('programId').equals(loc.programId).modify((w) => {

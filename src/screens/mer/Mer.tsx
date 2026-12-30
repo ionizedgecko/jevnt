@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
+import { EndDateSheet } from '../../components/EndDate';
 import { Sheet } from '../../components/Sheet';
 import { Switch } from '../../components/Switch';
 import { SWITCH_CHOICES, SWITCH_SEC } from '../../logic/routine';
@@ -12,8 +13,9 @@ import { importStartFile } from '../../db/seed';
 import { describeBackup, parseBackup, type Backup } from '../../logic/backup';
 import { estimateBackup, sizeText } from '../../logic/image';
 import { num } from '../../logic/format';
+import { dateText } from '../../logic/move';
 import { loadsFor } from '../../logic/weights';
-import type { Settings } from '../../types';
+import type { Location, Settings } from '../../types';
 
 function download(text: string, filename: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -28,7 +30,7 @@ const dateTime = (t: number | string) => new Date(t).toLocaleString('nb-NO', { d
 
 export function Mer() {
   const v = useLive(async () => ({
-    settings: (await db.settings.get('app'))!, home: await db.locations.get('hjemme'), snapshot: await db.snapshots.orderBy('createdAt').last(),
+    settings: (await db.settings.get('app'))!, home: await db.locations.get('hjemme'), places: await db.locations.orderBy('id').reverse().toArray(), snapshot: await db.snapshots.orderBy('createdAt').last(),
     active: await db.sessions.where('status').equals('aktiv').count(),
   }), []);
   const size = useLive(async () => {
@@ -38,6 +40,7 @@ export function Mer() {
   const persisted = useLive(async () => (await navigator.storage?.persisted?.()) ?? false, []);
   const [message, setMessage] = useState('');
   const [test, setTest] = useState<VibrationResult | null>(null);
+  const [ending, setEnding] = useState<Location | null>(null);
   const [pending, setPending] = useState<Backup | null>(null);
   if (!v) return <main />;
   const { settings, home, snapshot } = v;
@@ -98,6 +101,11 @@ export function Mer() {
       </section>
 
       <section class="group">
+        <h2>Treningssteder</h2>
+        <ul class="list end">{v.places.map((l) => <li key={l.id}><button class="item" onClick={() => setEnding(l)}><span>{l.name}<small>Sluttdato</small></span><span class="soft right">{l.endDate ? dateText(l.endDate, Date.now()) : 'Ingen'}</span><Icon name="hoyre" small /></button></li>)}</ul>
+      </section>
+
+      <section class="group">
         <h2>Utstyr hjemme</h2>
         <p class="small muted">{home?.barbell
           ? `Stang opp til ${num(loadsFor(home, 'stang')!.at(-1)!.kg)} kg.${home.dumbbells ? ` To manualer opp til ${num(loadsFor(home, 'to manualer')!.at(-1)!.kg)} kg hver. Én manual opp til ${num(single!)} kg.` : ''}`
@@ -140,6 +148,7 @@ export function Mer() {
           <button class="main-button" onClick={() => { unlockAudio(); setTest(signal(true, true)); }}>Test igjen</button>
         </Sheet>
       )}
+      {ending && <EndDateSheet loc={ending} onClose={() => setEnding(null)} />}
       {pending && info && (
         <Sheet title="Erstatte alle data?" onClose={() => setPending(null)}>
           <p>Kopien er fra {dateTime(info.exportedAt)} og har {info.sessions} økter og {info.sets} sett{info.images ? ` og ${info.images} ${info.images === 1 ? 'eget bilde' : 'egne bilder'}` : ''}.</p>

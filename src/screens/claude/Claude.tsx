@@ -10,18 +10,18 @@ import { claudeView, deleteQuestion, makePrompt, saveQuestion, setGoals } from '
 import { GOALS_MAX, missingParts, type Part, PARTS, PRESETS, type PresetId, PRIVATE_PARTS, PROMPT_MAX, QUESTION_MAX, type Weeks, WEEKS } from '../../logic/prompt';
 import type { Question } from '../../types';
 
-const NAME: Record<Part, string> = { 'mål': 'Mål og periode', program: 'Program', 'økter': 'Styrkeøkter', 'øvelse': 'Valgt øvelse', rekorder: 'Rekorder', kondisjon: 'Kondisjon', utstyr: 'Utstyr', dagsform: 'Dagsform', vondt: 'Vondt', notater: 'Notater' };
+const NAME: Record<Part, string> = { 'mål': 'Mål', program: 'Program', 'økter': 'Styrkeøkter', 'øvelse': 'Valgt øvelse', rekorder: 'Rekorder', kondisjon: 'Kondisjon', utstyr: 'Utstyr', dagsform: 'Dagsform', vondt: 'Vondt', notater: 'Notater' };
 const SUB: Partial<Record<Part, string>> = { dagsform: 'Energi og ledd før øktene', vondt: 'Hva som gjorde vondt, og hvilke ledd', notater: 'Det du selv har skrevet' };
 const and = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} og ${list.at(-1)}` : list[0] ?? '');
 
 /** Lager en tekst jeg selv limer inn i Claude. Appen sender aldri noe. */
-export function Claude({ exerciseId: from }: { exerciseId: string | null }) {
-  const [preset, setPreset] = useState<PresetId | null>(from ? 'fast' : null);
+export function Claude({ exerciseId: from, start = null }: { exerciseId: string | null; start?: PresetId | null }) {
+  const [preset, setPreset] = useState<PresetId | null>(from ? 'fast' : start);
   const [exerciseId, setExercise] = useState<string | null>(from);
   /** Null så lenge jeg ikke har skrevet noe selv. Da følger teksten hurtigstarten. */
   const [own, setOwn] = useState<string | null>(null);
-  const [parts, setParts] = useState<ReadonlySet<Part>>(() => new Set(PRESETS.find((p) => p.id === 'fast')!.parts));
-  const [weeks, setWeeks] = useState<Weeks>(8);
+  const [parts, setParts] = useState<ReadonlySet<Part>>(() => new Set(PRESETS.find((p) => p.id === (start ?? 'fast'))!.parts));
+  const [weeks, setWeeks] = useState<Weeks>(() => PRESETS.find((p) => p.id === start)?.weeks ?? 8);
   const [picker, setPicker] = useState(false);
   const [open, setOpen] = useState<Question | null>(null);
   const [made, setMade] = useState<{ id: string; key: string; text: string; notes: string[] } | null>(null);

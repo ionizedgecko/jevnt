@@ -24,6 +24,11 @@ export function setsText(sets: Pick<SetRow, 'kg' | 'reps' | 'meters' | 'seconds'
   return [setText(first), ...rest.map((s) => (same ? setText({ ...s, kg: null }).replace(' reps', '') : setText(s)))].join(', ');
 }
 
+/** «på treningssenteret», «hjemme», eller navnet på et annet sted. */
+export const atPlace = (l: { id: string; name: string }): string => ({ senter: 'på treningssenteret', hjemme: 'hjemme' })[l.id] ?? `på «${l.name}»`;
+/** «Bytt til hjemme». */
+export const toPlace = (l: { id: string; name: string }): string => ({ senter: 'treningssenteret', hjemme: 'hjemme' })[l.id] ?? `«${l.name}»`;
+
 export function dayText(time: number): string {
   return new Date(time).toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short' });
 }

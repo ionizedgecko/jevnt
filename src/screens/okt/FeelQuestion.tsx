@@ -8,9 +8,11 @@ interface Props {
   onAnswer: (feel: Feel | null) => void;
   /** Kalles når spørsmålet har stått ubesvart en stund. Mangler når jeg har åpnet det selv. */
   onExpire?: () => void;
+  /** Hvorfor svaret er ekstra viktig nå. */
+  note?: string;
 }
 
-export function FeelQuestion({ set, title, phase, type, max, stop, onAnswer, onExpire }: Props) {
+export function FeelQuestion({ set, title, phase, type, max, stop, onAnswer, onExpire, note }: Props) {
   const [help, setHelp] = useState(false);
   const feel = feelOf(set);
   const expire = useRef(onExpire);
@@ -31,7 +33,7 @@ export function FeelQuestion({ set, title, phase, type, max, stop, onAnswer, onE
           <button key={f.id} aria-pressed={feel === f.id} onClick={() => onAnswer(feel === f.id ? null : f.id)}><span>{f.name}<small>{f.more}</small></span></button>
         ))}
       </div>
-      <p class="soft small" role="status">{feel ? feelText(feel, phase, type, max, stop) : ''}</p>
+      <p class="soft small" role="status">{feel ? feelText(feel, phase, type, max, stop) : note ?? ''}</p>
       {help && <p class="small soft">Tallene er hvor mange flere reps du kunne klart med god teknikk før du måtte stoppe. Svaret viser om vekten passer. Det er helt frivillig.</p>}
     </div>
   );

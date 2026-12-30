@@ -1,9 +1,10 @@
 import type { Cardio, CardioType, Equipment, Exercise, Form, Location, Session, SessionExercise, SetRow, Settings, TemplateExercise, WorkoutTemplate } from '../types';
 import { exerciseFeel } from './feel';
 import { num } from './format';
-import { goalFor, periodPosition, phaseFor } from './plan';
+import { goalFor, periodPosition, phaseFor, sessionsThisWeek } from './plan';
 import { equipmentAt } from './place';
 import { pointsFor } from './progress';
+import { goalText, type Proposal } from './progression';
 import { bestsOf } from './records';
 import { minutesBetween } from './summary';
 import { loadsFor } from './weights';
@@ -23,8 +24,8 @@ export type Weeks = (typeof WEEKS)[number];
 export const PRESETS: Preset[] = [
   { id: 'program', name: 'Vurder programmet mitt', question: () => 'Vurder programmet mitt. Passer det til målene mine, og er det noe jeg bør endre nå?', parts: ['mål', 'program', 'økter'], weeks: 4, suggest: [] },
   { id: 'fast', name: 'Jeg står fast på en øvelse', needsExercise: true, question: (e) => `Jeg står fast på ${e ?? 'en øvelse'}. Hva er den mest sannsynlige grunnen, og hva bør jeg prøve først?`, parts: ['mål', 'program', 'øvelse', 'rekorder', 'utstyr'], weeks: 8, suggest: ['vondt'] },
-  { id: 'alternativ', name: 'Finn et alternativ', needsExercise: true, question: (e) => `Finn et alternativ til ${e ?? 'en øvelse'} som trener det samme og passer med utstyret jeg har.`, parts: ['program', 'øvelse', 'utstyr'], weeks: 4, suggest: ['vondt'] },
-  { id: 'sliten', name: 'Kroppen er sliten', question: () => 'Kroppen er sliten. Hvordan bør jeg trene den neste uka?', parts: ['program', 'økter', 'kondisjon'], weeks: 2, suggest: ['dagsform', 'vondt'] },
+  { id: 'alternativ', name: 'Finn et alternativ', needsExercise: true, question: (e) => `Finn et alternativ til ${e ?? 'en øvelse'} som trener det samme og passer med utstyret jeg har.`, parts: ['mål', 'program', 'øvelse', 'utstyr'], weeks: 4, suggest: ['vondt'] },
+  { id: 'sliten', name: 'Kroppen er sliten', question: () => 'Kroppen er sliten. Hvordan bør jeg trene den neste uka? Still meg høyst to spørsmål først hvis du trenger det, for eksempel om søvn eller sykdom.', parts: ['mål', 'program', 'økter', 'kondisjon'], weeks: 2, suggest: ['dagsform', 'vondt'] },
   { id: 'oppsummer', name: 'Oppsummer de siste fire ukene', question: () => 'Oppsummer de siste fire ukene. Hva går bra, og hva er det viktigste å jobbe med videre?', parts: ['mål', 'økter', 'rekorder', 'kondisjon'], weeks: 4, suggest: [] },
   { id: 'eget', name: 'Eget spørsmål', question: () => '', parts: ['mål', 'program', 'økter'], weeks: 4, suggest: [] },
 ];
@@ -58,6 +59,10 @@ export interface PromptInput {
   place: Location; places: Pick<Location, 'id' | 'name'>[];
   sessions: Session[]; exs: SessionExercise[]; sets: SetRow[]; exercises: Exercise[];
   workouts: WorkoutTemplate[]; templates: TemplateExercise[];
+  /** Neste økt på stedet som er valgt nå. */
+  next: { name: string; place: string } | null;
+  /** Appens forslag til neste gang for den valgte øvelsen. */
+  proposal: Proposal | null;
   /** Dagsformen jeg oppga i dag. */
   form: Form | null;
 }
@@ -76,7 +81,15 @@ function setsLine(e: Exercise, sets: SetRow[]): string {
   const reps = unit || (e.type === 'kroppsvekt' ? ' reps' : '');
   return groups.map((g) => `${g.kg === null ? '' : `${num(g.kg)} ${unitOf(e)} × `}${g.n.join(', ')}${reps}`).join('; ') + (e.perSide ? ' per side' : '');
 }
+const and = (list: readonly string[]) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} og ${list.at(-1)}` : list[0] ?? '');
 const goalLine = (e: Exercise, g: { sets: number; min: number; max: number }) => `${g.sets} × ${g.min === g.max ? g.min : `${g.min}–${g.max}`}${amountOf(e).unit}${e.perSide ? ' per side' : ''}`;
+/** Forslaget slik appen viser det. Bygger begrunnelsen på noe privat som er av, står bare tallene. */
+function proposalLine(e: Exercise, p: Proposal, has: (p: Part) => boolean): string | null {
+  const hidden = (/vondt/i.test(p.reason) && !has('vondt')) || (/dagsform/i.test(p.reason) && !has('dagsform'));
+  if (hidden && (p.rest || (p.kg === null && e.equipment !== 'kropp'))) return null;
+  const amounts = p.amounts.map((n) => goalText(p, n)).join(', ') + (amountOf(e).unit || (e.equipment === 'kropp' ? ' reps' : '')) + (e.perSide ? ' per side' : '');
+  return `Appens forslag til neste gang: ${p.kg === null ? '' : `${num(p.kg)} ${unitOf(e)} × `}${amounts}${p.tempo ? ', rolig tempo' : ''}.${hidden ? '' : ` ${p.reason}`}${p.stuck ? ' Tre økter på rad uten flere reps.' : ''}`;
+}
 const joints = (list: string[]) => (list.length ? ` (${list.join(', ')})` : '');
 
 const CARDIO: Record<CardioType, string> = { rolig: 'rolig', kort: 'kort og rolig etter styrke', intervaller: 'lette intervaller', '4x4': '4 × 4 intervaller', fri: 'fri økt' };
@@ -111,7 +124,7 @@ export function buildPrompt(i: PromptInput): Prompt {
   const formLine = (f: Form) => `energi ${f.energy}, ledd ${f.body}${has('vondt') ? `${joints(f.joints)}${f.swollen ? ', hovent eller tydelig verre' : ''}` : ''}`;
   const strength = recent.filter((s) => s.kind === undefined || s.kind === 'styrke');
   const about = (s: Session) => [
-    `${date(s.startedAt)}: ${s.name}`, placeName.get(s.locationId), s.endedAt && `${minutesBetween(s.startedAt, s.endedAt)} min`, s.phase === 'rolig' && 'rolig start', s.bonus && 'bonus', s.uncounted && 'teller ikke',
+    `${date(s.startedAt)}: ${s.name}`, placeName.get(s.locationId), s.endedAt && `${minutesBetween(s.startedAt, s.endedAt)} min`, s.phase === 'rolig' && 'rolig start', s.bonus && 'bonus', s.easyWeek && 'lettere uke', s.uncounted && 'teller ikke',
     has('dagsform') && s.form && `dagsform: ${formLine(s.form)}`, has('dagsform') && s.light && 'lett økt',
   ].filter(Boolean).join(', ');
   const fullSession = (s: Session) => [
@@ -133,11 +146,13 @@ export function buildPrompt(i: PromptInput): Prompt {
       ...[...seen.values()].map((x) => `- ${x.exercise.name}, ${x.n} ganger: ${x.first}${x.first === x.last ? '' : ` → ${x.last}`}`)].join('\n');
   };
 
-  const goals = () => {
+  /** Plan, periode og neste økt er alltid med. Målene mine kan slås av. */
+  const plan = () => {
     const position = periodPosition(i.sessions, i.period.length);
-    const own = clean(i.settings.goals ?? '', GOALS_MAX);
-    return ['## Mål og periode', ...(own ? [`Målene mine: ${own}`] : []),
-      `Plan: ${i.settings.weeklyGoal} styrkeøkter i uka. Perioden har ${i.period.length} økter med fokus på ${i.period.focus}, og neste er nummer ${position}.`,
+    const own = has('mål') ? clean(i.settings.goals ?? '', GOALS_MAX) : '';
+    return ['## Mål og plan', ...(own ? [`Målene mine: ${own}`] : []),
+      `Ukeplan: ${i.settings.weeklyGoal} styrkeøkter i uka. Gjort denne uka: ${sessionsThisWeek(i.sessions, i.now)}.${i.next ? ` Neste økt: ${i.next.name}, ${i.next.place}.` : ''}`,
+      `Perioden har ${i.period.length} økter med fokus på ${i.period.focus}, og neste er nummer ${position}.`,
       ...(phaseFor(i.sessions, i.settings.easySessions) === 'rolig' ? [`Jeg er i rolig start: de første ${i.settings.easySessions} øktene skal kjennes lette.`] : [])].join('\n');
   };
   const program = () => ['## Program', `Sted: ${i.place.name}. Øktene går på skift.`, ...[...i.workouts].sort((a, b) => a.order - b.order).map((w) => {
@@ -152,9 +167,9 @@ export function buildPrompt(i: PromptInput): Prompt {
   const history = chosen ? strength.flatMap((s) => rowsOf(s.id).filter((r) => r.exercise.id === chosen.id && (r.work.length || (has('vondt') && r.ex.pain))).map((r) => ({ s, r }))) : [];
   const exercise = (keep: number) => {
     if (!chosen) return null;
-    const target = i.templates.find((t) => t.exerciseId === chosen.id);
+    const target = i.templates.find((t) => t.exerciseId === chosen.id), suggested = i.proposal && proposalLine(chosen, i.proposal, has);
     return [`## Øvelsen: ${chosen.name}`, `Muskler: ${[chosen.primary, ...chosen.secondary].join(', ')}.${target ? ` Mål: ${goalLine(chosen, goalFor(target, 'styrke'))}.` : ''}`,
-      ...(history.length ? [`Siste ${i.weeks} uker, nyeste først:`, ...history.slice(0, keep).map(({ s, r }) => `- ${date(s.startedAt)}${s.phase === 'rolig' ? ' (rolig start)' : ''}${has('dagsform') && s.light ? ' (lett økt)' : ''}${s.short ? ' (kort økt)' : ''}: ${result(r)}`),
+      ...(suggested ? [suggested] : []), ...(history.length ? [`Siste ${i.weeks} uker, nyeste først:`, ...history.slice(0, keep).map(({ s, r }) => `- ${date(s.startedAt)}${s.phase === 'rolig' ? ' (rolig start)' : ''}${has('dagsform') && s.light ? ' (lett økt)' : ''}${s.short ? ' (kort økt)' : ''}${s.easyWeek ? ' (lettere uke)' : ''}: ${result(r)}`),
         ...(history.length > keep ? [`- Eldre økter er utelatt: ${history.length - keep}`] : [])] : [`Ikke gjort de siste ${i.weeks} ukene.`])].join('\n');
   };
   const recordsFor = has('øvelse') && chosen ? [chosen] : [...new Set(strength.flatMap((s) => rowsOf(s.id).map((r) => r.exercise)))];
@@ -180,14 +195,17 @@ export function buildPrompt(i: PromptInput): Prompt {
   };
   const today = has('dagsform') && i.form ? `## Dagsform i dag\n${formLine(i.form)[0]!.toUpperCase()}${formLine(i.form).slice(1)}.` : null;
 
+  const left = PRIVATE_PARTS.filter((p) => !has(p));
   const render = (keep: { sessions: number; exercise: number; cardio: number; records: number }): string => [
     'Du er en erfaren og forsiktig styrketrener. Tallene under er fra treningsappen min.\nSvar kort, høyst 250 ord: først konklusjonen, så høyst tre konkrete forslag med begrunnelse i tallene.',
     `## Spørsmålet mitt\n${i.question.trim()}`,
     `I dag er det ${date(i.now)}.`,
-    today, has('mål') ? goals() : null, has('øvelse') ? exercise(keep.exercise) : null, has('økter') ? sessions(keep.sessions) : null, has('rekorder') ? records(keep.records) : null,
+    left.length ? `Ikke tatt med: ${and(left)}. Spør meg hvis det betyr noe for svaret.` : null,
+    today, plan(), has('øvelse') ? exercise(keep.exercise) : null, has('økter') ? sessions(keep.sessions) : null, has('rekorder') ? records(keep.records) : null,
     has('kondisjon') ? cardio(keep.cardio) : null, has('program') ? program() : null, has('utstyr') ? equipment() : null,
     ['## Slik leser du tallene', '- «60 kg × 10, 10, 9» er tre arbeidssett. Oppvarmingssett er ikke med.', '- Etter siste sett svarer jeg hvordan det kjentes. Tungt: 0–1 reps til. Passe: 2–3 til. Lett: 4 eller flere til. Mangler svaret, har jeg ikke svart.',
       ...(strength.some((s) => s.phase === 'rolig') ? ['- «Rolig start» er økter som skal være lette, med to sett.'] : []), ...(strength.some((s) => s.short) ? ['- «Kort» er en økt på 20 minutter med to sett per øvelse.'] : []),
+      ...(strength.some((s) => s.easyWeek) ? ['- «Lettere uke» er planlagte økter med halvparten av settene og lavere vekt.'] : []),
       '- «kg hjelp» er hvor mye maskinen løfter for meg. Lavere tall er bedre.', '- «kg per manual» og «kg per hånd» gjelder én side.'].join('\n'),
     ['## Regler for svaret', '- Svar på norsk, og bygg på tallene over.', '- Si fra når data mangler, i stedet for å gjette. Noe kan være utelatt med vilje.', '- Ikke still diagnoser. Er noe medisinsk, be meg snakke med lege eller fysioterapeut.', '- Foreslå få endringer om gangen, og bare øvelser jeg kan gjøre.'].join('\n'),
   ].filter((x) => x !== null).join('\n\n');

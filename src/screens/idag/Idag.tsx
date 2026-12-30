@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { Bars } from '../../components/Bars';
+import { EndNotice } from '../../components/EndDate';
 import { useEndSession } from '../../components/EndSession';
 import { FormSheet, formText } from '../../components/FormSheet';
 import { go, useLive } from '../../components/hooks';
@@ -10,6 +11,7 @@ import { progressText } from '../../components/cardio';
 import { goalText, startedText } from '../../components/text';
 import { todayView } from '../../db/queries';
 import { readinessOf } from '../../logic/form';
+import { declinePull, setStepTo } from '../../db/periods';
 import { startStretch } from '../../db/routine';
 import { startSession } from '../../db/sessions';
 
@@ -47,6 +49,15 @@ export function Idag() {
             <span>{Math.min(v.week, settings.weeklyGoal)} av {settings.weeklyGoal} denne uka{extra > 0 ? ` + ${extra} bonus` : ''}</span>
           </div>
         </div>
+        {v.end && <EndNotice key={`${v.end.from.id}${v.end.date}${v.end.kind}`} end={v.end} active={!!active} />}
+        {v.review !== null && <button class="item notice" onClick={() => go(`gjennomgang/${v.review}`)}><span>Periode {v.review} er ferdig<span class="sub">Se gjennomgangen. Programmet fortsetter uansett.</span></span><Icon name="hoyre" small /></button>}
+        {v.easyLeft > 0 && <p class="soft small">Lettere uke: {v.easyLeft} {v.easyLeft === 1 ? 'økt' : 'økter'} igjen, med halvparten av settene og lavere vekt.</p>}
+        {v.pull && (
+          <section class="panel" aria-label="Pull-up-trinn">
+            <div><h2>Pull-up-trinn i økt B?</h2><p class="soft small">Her finnes ikke nedtrekk. Første trinn er å henge i stangen med føttene lett i gulvet, 2 × 10–20 sekunder. Stangen må sitte fast og tåle kroppsvekten din.</p></div>
+            <div class="row"><button class="grow" onClick={() => setStepTo(loc, 'pull', 'heng', false)}>Legg til</button><button class="grow" onClick={() => declinePull(loc.id)}>Nei takk</button></div>
+          </section>
+        )}
         {active?.kind === 'tøying' && <p class="soft">Tøyingen teller ikke som styrkeøkt. Neste styrkeøkt er {next.workout.name}.</p>}
         {active?.kind === 'kondisjon' && <p class="soft">Kondisjon teller ikke som styrkeøkt. Neste styrkeøkt er {next.workout.name}.</p>}
         {!active && (

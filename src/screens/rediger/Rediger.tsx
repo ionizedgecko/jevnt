@@ -58,7 +58,7 @@ export function Rediger({ id }: { id: string }) {
   const label = (all: SetRow[], s: SetRow) => (s.type === 'arbeid' ? `Sett ${all.filter((x) => x.type === 'arbeid').indexOf(s) + 1}` : NAME[s.type]);
   const add = async (ex: SessionExercise, exercise: Exercise) => {
     const values = await newSetValues(session, ex);
-    if (exercise.type !== 'kroppsvekt' && exercise.type !== 'tid' && values.kg === null) setPanel({ kind: 'ny', ex: ex.id, values });
+    if (exercise.equipment !== 'kropp' && exercise.type !== 'tid' && values.kg === null) setPanel({ kind: 'ny', ex: ex.id, values });
     else await addSet(ex, values);
   };
   return (
@@ -109,7 +109,7 @@ export function Rediger({ id }: { id: string }) {
       {panel?.kind === 'øvelse' && <ExercisePicker title="Legg til øvelse" onClose={close} onPick={async (x) => { close(); await addExerciseTo(id, x); }} />}
       {panel?.kind === 'sett' && setRow && set && (
         <SetSheet stop="gammel" title={`${setRow.exercise.name}, ${label(setRow.sets, set).toLowerCase()}`} set={set} phase={session.phase} type={setRow.exercise.type} max={goalFor(setRow.ex.targets, session.phase).max}
-          kgName={kgUnit(setRow.exercise)} hasKg={setRow.exercise.type !== 'kroppsvekt'}
+          kgName={kgUnit(setRow.exercise)} hasKg={setRow.exercise.equipment !== 'kropp'}
           amount={{ field: fieldOf(setRow.exercise), name: FIELD[fieldOf(setRow.exercise)].name, unit: `${FIELD[fieldOf(setRow.exercise)].unit}${setRow.exercise.perSide ? ' per side' : ''}` }}
           onEdit={(field) => setPanel({ kind: 'tall', field, set: set.id })} onFeel={(feel) => editSet(set, { feel })}
           onRemove={async () => { close(); await removeSet(set); }} removeText="Fjern settet" onClose={close} />

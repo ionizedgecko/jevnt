@@ -296,3 +296,24 @@ test('vekter som har gjort vondt de siste tre månedene', () => {
   expect(note(55, { type: 'assistert' })).toBeNull();
   expect(new Date(threeMonthsBefore(at('2027-05-31'))).getDate()).toBe(28);
 });
+
+test('de to første øktene etter et bytte av sted gir Lett ett vektsteg opp', () => {
+  const arrivedAt = NOW - 10 * DAY;
+  expect(ask([past(60, [8, 8, 8], 'lett', { days: 7 })], { arrivedAt })).toEqual([62.5, [8, 8, 8], 'etter bytte']);
+  expect(ask([past(60, [8, 8, 8], 'lett', { days: 3 }), past(57.5, [8, 8, 8], 'lett', { days: 7 })], { arrivedAt })[2]).toBe('etter bytte');
+  // Den tredje økten, Passe, middels dagsform og «Gjør vondt» følger de vanlige reglene.
+  expect(ask([past(60, [8, 8, 8], 'lett', { days: 2 }), past(60, [7, 7, 7], 'lett', { days: 4 }), past(60, [6, 6, 6], 'lett', { days: 7 })], { arrivedAt })[2]).toBe('én til');
+  expect(ask([past(60, [8, 8, 8], 'passe', { days: 7 })], { arrivedAt })[2]).toBe('én til');
+  expect(ask([past(60, [8, 8, 8], 'lett', { days: 7 })], { arrivedAt, readiness: 'middels' })[2]).toBe('middels');
+  expect(ask([{ ...past(60, [8, 8, 8], 'lett', { days: 7 }), pain: true }], { arrivedAt, pain: true })[2]).toBe('vondt');
+  // Uten bytte, og med økter fra før byttet, gjelder heller ikke regelen.
+  expect(ask([past(60, [8, 8, 8], 'lett', { days: 7 })])[2]).toBe('én til');
+  expect(ask([past(60, [8, 8, 8], 'lett', { days: 12 })], { arrivedAt })[2]).toBe('én til');
+});
+test('lettere uke gir 10 % lavere vekt, og etterpå fortsetter jeg fra siste vanlige uke', () => {
+  const before = past(60, [8, 8, 8], 'passe', { days: 9 });
+  expect(ask([before], { easyWeek: true, goal: { ...G, sets: 2 } })).toEqual([52.5, [8, 8], 'lettere uke']);
+  const [light, light2] = [5, 2].map((days) => past(52.5, [8, 8], 'lett', { days, reduced: true }));
+  expect(ask([light!, before], { easyWeek: true, goal: { ...G, sets: 2 } })[0]).toBe(52.5);
+  expect(ask([light2!, light!, before])).toEqual([60, [9, 9, 9], 'én til']);
+});

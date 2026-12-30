@@ -1,10 +1,14 @@
-import { countsInPeriod, goalFor, isBonus, isStrength, periodPosition, phaseFor, sessionsThisWeek } from '../logic/plan';
+import { goalFor, isBonus, isStrength, periodPosition, phaseFor, sessionsThisWeek } from '../logic/plan';
 import { readinessOf, setsToday } from '../logic/form';
 import { estimateMinutes } from '../logic/estimate';
 import { lightMode } from '../logic/suggest';
+import { PULL_AFTER } from '../data/ladders';
+import { endState, moveTo } from '../logic/move';
+import { easySets, easyWeekLeft, type Focus } from '../logic/periods';
 import { dateKey } from '../logic/week';
 import type { Exercise, Location, Phase, Readiness, Settings, WorkoutTemplate } from '../types';
 import { db } from './db';
+import { currentPeriod, ladderView, withFocus } from './periods';
 import { routinesOf, shortRoutines, stretchPlan } from './routine';
 import { activeSession, formToday, sessionProgress, shortItems } from './sessions';
 
@@ -14,14 +18,15 @@ export function currentLocationId(s: Settings): string {
   return s.today?.date === dateKey(Date.now()) ? s.today.locationId : s.locationId;
 }
 
-export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Location, switchSec?: number, readiness: Readiness | null = null, short = false) {
+export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Location, switchSec?: number, readiness: Readiness | null = null, short = false, plan: { focus: Focus; easyWeek?: boolean } = { focus: 'grunnstyrke' }) {
   const home = loc.id !== 'senter';
-  const items = short ? await shortItems(w) : await db.templateExercises.where('workoutId').equals(w.id).sortBy('order');
+  const items = await withFocus(short ? await shortItems(w) : await db.templateExercises.where('workoutId').equals(w.id).sortBy('order'), loc.id, plan.focus);
+  const setsNow = (n: number) => setsToday(plan.easyWeek && !short ? easySets(n) : n, readiness);
   const exercises = await db.exercises.bulkGet(items.map((i) => i.exerciseId));
   const rows = items.map((t, n) => {
     const exercise = exercises[n] as Exercise;
     // Egen hviletid går foran den i programmet.
-    const template = { ...t, sets: setsToday(t.sets, readiness), easySets: setsToday(t.easySets, readiness), restSec: (short ? undefined : loc.rest?.[t.exerciseId]) ?? t.restSec };
+    const template = { ...t, sets: setsNow(t.sets), easySets: setsNow(t.easySets), restSec: (short ? undefined : loc.rest?.[t.exerciseId]) ?? t.restSec };
     return { exercise, template, standardRest: t.restSec, goal: goalFor(template, phase) };
   });
   const minutes = estimateMinutes(rows.map((r, n) => ({
@@ -33,27 +38,30 @@ export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Locatio
 export async function todayView() {
   const settings = (await db.settings.get('app'))!;
   const now = Date.now();
-  const [locations, sessions, active, block] = await Promise.all([
-    db.locations.toArray(), db.sessions.toArray(), activeSession(), db.trainingBlocks.orderBy('start').last(),
-  ]);
+  const [locations, sessions, active] = await Promise.all([db.locations.toArray(), db.sessions.toArray(), activeSession()]);
   // Med en uferdig økt vises stedet og innholdet for den.
   const loc = locations.find((l) => l.id === (active?.locationId ?? currentLocationId(settings))) ?? locations[0]!;
   const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
   const phase = phaseFor(sessions, settings.easySessions);
-  const length = block?.length ?? 16;
+  const { length, focus, number, choices } = await currentPeriod(sessions);
+  const easyLeft = easyWeekLeft(settings.easyWeek, sessions), plan = { focus, easyWeek: active ? !!active.easyWeek : easyLeft > 0 };
   const next = workouts.find((w) => w.id === active?.workoutId) ?? workouts[loc.nextIndex % workouts.length]!;
   const period = periodPosition(sessions, length);
-  const firstPeriod = sessions.filter(countsInPeriod).length < length;
+  const usual = locations.find((l) => l.id === settings.locationId), end = usual && endState(usual, settings.locationId, now);
+  const pull = !active && !loc.pullAsked && loc.id === settings.locationId && workouts.some((w) => PULL_AFTER[w.id]) && (await ladderView(loc)).ladders.some((l) => l.id === 'pull' && l.at < 0);
   const form = formToday(settings);
   const finished = sessions.filter((s) => s.status === 'fullført' && isStrength(s)).length;
   return {
     progress: active && await sessionProgress(active),
     settings, locations: locations.sort((a, b) => b.id.localeCompare(a.id)), loc, active, workouts, phase,
     form,
-    next: await workoutView(next, phase, loc, settings.switchSec, readinessOf(form)),
-    short: await Promise.all(workouts.map((w) => workoutView(w, phase, loc, settings.switchSec, readinessOf(form), true))),
+    next: await workoutView(next, phase, loc, settings.switchSec, readinessOf(form), false, plan),
+    short: await Promise.all(workouts.map((w) => workoutView(w, phase, loc, settings.switchSec, readinessOf(form), true, plan))),
+    end: end && { ...end, from: usual, to: moveTo(locations, usual.id) }, pull,
+    /** Perioden som nettopp er ferdig, til jeg har valgt noe eller gjort neste vanlige økt. */
+    review: !active && number > 1 && period === 1 && choices.length === 0 ? number - 1 : null, easyLeft: active ? 0 : easyLeft,
     week: sessionsThisWeek(sessions, now), bonus: isBonus(sessions, now, settings.weeklyGoal),
-    period: { position: period, length, easy: firstPeriod ? settings.easySessions : 0 },
+    period: { position: period, length, easy: number === 1 ? settings.easySessions : 0 },
     stretch: [10, 20].map((minutes) => ({ minutes, about: stretchPlan(loc, workouts, minutes, settings.switchSec).minutes })),
     backupDue: finished - settings.sessionsAtBackup >= 10,
   };
@@ -63,7 +71,33 @@ export async function todayView() {
 export async function setLocation(id: string, onlyToday: boolean): Promise<void> {
   const settings = await db.settings.get('app');
   if (settings?.locationId === id) onlyToday = false;
+  if (!onlyToday && settings && settings.locationId !== id) {
+    const to = await db.locations.get(id), now = Date.now();
+    // Bytter jeg tilbake til et sted etter sluttdatoen, har jeg alt svart på spørsmålet.
+    const passed = !!to?.endDate && to.endDate <= dateKey(now);
+    await db.locations.update(id, { arrivedAt: now, ...(passed ? { endAnswered: to.endDate! } : {}), updatedAt: now });
+  }
   await db.settings.update('app', onlyToday
     ? { today: { locationId: id, date: dateKey(Date.now()) }, updatedAt: Date.now() }
     : { locationId: id, today: null, updatedAt: Date.now() });
+}
+
+/** Svaret på spørsmålet om sluttdatoen. Uten bytte blir jeg på stedet, og appen spør ikke igjen. */
+export async function answerEnd(from: Location, moveToId: string | null): Promise<void> {
+  await db.transaction('rw', db.locations, db.settings, async () => {
+    await db.locations.update(from.id, { endAnswered: from.endDate ?? undefined, updatedAt: Date.now() });
+    if (moveToId) await setLocation(moveToId, false);
+  });
+}
+/** Husker dagen spørsmålet først ble vist, så hele spørsmålet ikke kommer igjen hver dag. */
+export const markEndAsked = (id: string) => db.locations.where('id').equals(id).modify((l) => { l.endAsked ??= dateKey(Date.now()); });
+export const setEndDate = (id: string, endDate: string | null) => db.locations.update(id, { endDate, endAnswered: undefined, endAsked: undefined, endEdited: true, updatedAt: Date.now() });
+
+/** Alt jeg trenger for å gjøre klart et sted: øktene slik de blir, og stedet med utstyret. */
+export async function prepareView(id: string) {
+  const [settings, loc, locations] = await Promise.all([db.settings.get('app'), db.locations.get(id), db.locations.toArray()]);
+  if (!settings || !loc) return null;
+  const { focus } = await currentPeriod(await db.sessions.toArray());
+  const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
+  return { loc, from: locations.find((l) => l.id === settings.locationId && l.id !== id), ladder: await ladderView(loc), workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc, settings.switchSec, null, false, { focus }))) };
 }

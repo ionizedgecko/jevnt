@@ -37,8 +37,12 @@ export interface Input {
   /** Valget mitt i dag når øvelsen står stille. */
   chose?: 'fortsett' | 'ned' | null;
   reference?: Reference;
+  /** Lettere uke: 10 % lavere vekt. */
+  easyWeek?: boolean;
+  /** Når jeg byttet til stedet. De to første øktene etterpå gir Lett ett vektsteg opp. */
+  arrivedAt?: number;
 }
-export type Rule = 'første' | 'tidligere' | 'vondt' | 'etter vondt' | 'dårlig' | 'pause28' | 'pause14' | 'tungt' | 'for tungt' | 'nedsatt' | 'rolig' | 'tredje sett'
+export type Rule = 'første' | 'tidligere' | 'vondt' | 'etter vondt' | 'dårlig' | 'lettere uke' | 'etter bytte' | 'pause28' | 'pause14' | 'tungt' | 'for tungt' | 'nedsatt' | 'rolig' | 'tredje sett'
   | 'tilbake' | 'ned ett steg' | 'øk' | 'tyngst' | 'tempo' | 'variant' | 'behold' | 'tungt sist' | 'middels' | 'én til';
 export interface Proposal {
   /** Null når jeg må finne vekten selv, eller øvelsen er uten vekt. */
@@ -66,7 +70,7 @@ const SLOW = { min: 10, max: 15 };
 /** Målet for ett sett slik det vises, for eksempel «6 eller flere». */
 export const goalText = (p: Pick<Proposal, 'orMore'>, amount: number): string => (p.orMore ? `${amount} eller flere` : `${amount}`);
 
-const FIELD = { vekt: 'reps', assistert: 'reps', kroppsvekt: 'reps', distanse: 'meters', tid: 'seconds' } as const;
+export const FIELD = { vekt: 'reps', assistert: 'reps', kroppsvekt: 'reps', distanse: 'meters', tid: 'seconds' } as const;
 
 /** Vekten de fleste settene ble gjort med. Er det likt, gjelder den siste. */
 function mainKg(sets: Past['sets']): number | null {
@@ -116,7 +120,7 @@ export function propose(i: Input): Proposal {
       return { kg, amounts: fill(goal.min), rule: 'tidligere', alternative, rest: twice, reason: twice ? restText : `${hurts}Tidligere ${num(i.reference.kg)} kg${i.reference.unconfirmed ? ' (ubekreftet)' : ''}. Starter minst 20 % lavere etter pausen.` };
     }
     const left = i.phase === 'rolig' ? 'omtrent 4' : '2–3';
-    const find = type === 'kroppsvekt' || type === 'tid' ? `Stopp når du har ${left} reps igjen.` : type === 'distanse' ? 'Finn en vekt du bærer trygt hele veien.' : `Finn ${help ? 'en hjelp' : 'en vekt'} der du har ${left} reps igjen.`;
+    const find = type === 'tid' ? 'Stopp mens du fortsatt har litt krefter igjen.' : type === 'kroppsvekt' ? `Stopp når du har ${left} reps igjen.` : type === 'distanse' ? 'Finn en vekt du bærer trygt hele veien.' : `Finn ${help ? 'en hjelp' : 'en vekt'} der du har ${left} reps igjen.`;
     return { kg: null, amounts: fill(goal.min), rule: 'første', alternative, rest: twice, reason: twice ? restText : `${hurts}Første gang. ${find}` };
   }
 
@@ -174,6 +178,7 @@ export function propose(i: Input): Proposal {
     } else lower.push({ kg: none ? kg : next, rule: 'etter vondt', reason: `«Gjør vondt» er fjernet: én økt til på ${help ? 'samme hjelp' : kg === null ? 'samme nivå' : 'den lavere vekten'}.` });
   }
   if (poor) lowering('dårlig', 'Dårlig dagsform, høyst 2 sett', 10);
+  if (i.easyWeek) lowering('lettere uke', 'Lettere uke, halvparten av settene', 10);
   const pause = pauseBetween(past[0]!.at, i.now, strength);
   if (pause.part) lowering(pause.part === 20 ? 'pause28' : 'pause14', pause.own ? `${pause.days} dager siden du gjorde øvelsen` : `${pause.days} dager uten styrkeøkt`, pause.part);
   if (done.phase === 'rolig' && feel === 'tungt') lowering('tungt', 'Tungt i rolig start', 10, kg === null ? null : easyStartKg(kg, feel, type, scale));
@@ -217,6 +222,11 @@ export function propose(i: Input): Proposal {
   const top = slow ? SLOW.max : goal.max;
   const full = got.length >= done.goal.sets && got.every((n) => n >= top);
   const heaviest = harder === kg;
+  // De to første øktene etter et bytte av sted: Lett gir ett steg opp, også før øvre grense er nådd.
+  const since = i.arrivedAt === undefined ? [] : past.filter((p) => !p.reduced && p.at >= i.arrivedAt!);
+  if (!full && !slow && !middling && !i.chose && feel === 'lett' && since[0] === done && since.length <= 2 && !since.some(touched) && harder !== null && harder !== kg) {
+    return { kg: harder, amounts: held, rule: 'etter bytte', alternative, reason: `Lett etter byttet: ett steg ${help ? 'mindre hjelp' : 'opp'}, samme ${unit}.` };
+  }
   const next = ((): Proposal => {
     if (full) {
       if (!mayIncrease(got, done.goal.sets, top, feel)) return { kg, amounts: held, rule: 'behold', reason: `Alle settene nådde målet, men det var tungt: ${hold}.`, alternative };
@@ -269,7 +279,7 @@ function weightBeforePause(past: Past[], strength: number[], lighter: (a: number
 }
 
 /** Tre vanlige økter på rad med samme vekt og ingen flere reps. Dårlige og middels dager hoppes over, og et valg starter tellingen på nytt. */
-function standsStill(past: Past[], field: 'reps' | 'meters' | 'seconds'): boolean {
+export function standsStill(past: Past[], field: 'reps' | 'meters' | 'seconds'): boolean {
   const run: Past[] = [];
   for (const p of past) {
     if (p.reduced || p.readiness === 'dårlig' || p.readiness === 'middels') continue;

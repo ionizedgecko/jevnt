@@ -70,13 +70,13 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   const bySlot = new Map(sets.map((s) => [s.order, s]));
   const work = sets.filter((s) => s.type === 'arbeid');
   const amountField: Exclude<Field, 'kg'> = exercise.type === 'distanse' ? 'meters' : exercise.type === 'tid' ? 'seconds' : 'reps';
-  const hasKg = exercise.type !== 'kroppsvekt';
+  const hasKg = exercise.equipment !== 'kropp';
 
   const marked = ready ? markOf(ex) : ex.clearedAt ? null : history.pain;
   const readiness = readinessOf(session.form);
   const proposal = propose({
     type: exercise.type, scale, phase: session.phase, goal, now: session.startedAt, history: history.past ?? [], strength: history.strength ?? [], readiness,
-    pain: !!marked, cleared: !!ex.clearedAt, chose: ex.chose, reference: loc.references[exercise.id],
+    pain: !!marked, cleared: !!ex.clearedAt, chose: ex.chose, reference: loc.references[exercise.id], easyWeek: session.easyWeek, arrivedAt: history.arrivedAt,
   });
   const sore = soreJoints(session.form, LOADS[exercise.id] ?? []);
   const hurting = ex.pain ?? marked;
@@ -269,7 +269,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
       </div>
 
       {openedRow?.done && (
-        <SetSheet title={nameOf(openedRow)} set={openedRow.done} phase={session.phase} type={exercise.type} max={goal.max} stop={hurting ? 'vondt' : session.light ? 'lett' : ex.tempo ? 'tempo' : heaviest ? 'tyngst' : null} kgName={kgName} hasKg={hasKg}
+        <SetSheet title={nameOf(openedRow)} set={openedRow.done} phase={session.phase} type={exercise.type} max={goal.max} stop={hurting ? 'vondt' : session.light || session.easyWeek ? 'lett' : ex.tempo ? 'tempo' : heaviest ? 'tyngst' : null} kgName={kgName} hasKg={hasKg}
           amount={{ field: amountField, name: FIELD[amountField].name, unit: amountUnit }}
           onEdit={(field) => setEditing({ slot: openedRow.slot, field })} onFeel={(feel) => patchSet(openedRow.done!.id, { feel })} onRemove={() => undo(openedRow.done!)} removeText="Angre settet" onClose={() => setOpened(null)} />
       )}

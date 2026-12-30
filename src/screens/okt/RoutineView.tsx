@@ -175,10 +175,10 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
               <div class="chips" role="group" aria-label="Tid per tøyning">
                 {[20, 30, 45, 60].map((s) => <button key={s} aria-pressed={s === view.sec} onClick={() => setStretch(session, { sec: s })}>{s} sek</button>)}
               </div>
-              <h3>Runder</h3>
+              {!session.long && <><h3>Runder</h3>
               <div class="chips" role="group" aria-label="Runder">
                 {[1, 2].map((r) => <button key={r} aria-pressed={r === view.rounds} onClick={() => setStretch(session, { rounds: r })}>{r === 1 ? '1 runde' : `${r} runder`}</button>)}
-              </div>
+              </div></>}
             </>
           )}
           {!fixed && <h3>Endringer i {lower}en</h3>}

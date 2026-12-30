@@ -36,7 +36,7 @@ export function Program() {
     const sessions = await db.sessions.toArray(), { focus } = await currentPeriod(sessions);
     return {
       locations, loc, easy: restartState(sessions, settings, Date.now()), active: sessions.some((s) => s.status === 'aktiv'), focus,
-      workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc, settings.switchSec, null, false, { focus }))),
+      workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc, settings.switchSec, null, 'vanlig', { focus }))),
     };
   }, [place]);
   if (!v) return <main />;

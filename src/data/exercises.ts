@@ -5,7 +5,7 @@ type Def = Omit<Exercise, 'createdAt' | 'updatedAt'>;
 const EN: Record<string, string> = {
   beinpress: 'Leg Press', 'rdl-manualer': 'Romanian Deadlift', 'rdl-stang': 'Romanian Deadlift', brystpress: 'Chest Press', 'skra-brystpress': 'Incline Press',
   kabelroing: 'Seated Cable Row', nedtrekk: 'Lat Pulldown', manualpress: 'Dumbbell Bench Press', 'assistert-pullup': 'Assisted Chin-up', 'skulderpress-maskin': 'Shoulder Press',
-  'glute-drive': 'Hip Thrust Machine', 'roing-bryststotte': 'Seated Row', 'enarms-roing': 'One-arm Row', skulderpress: 'Shoulder Press', sidehev: 'Lateral Raise', 'statisk-hold': "Farmer's Hold",
+  'glute-drive': 'Hip Thrust Machine', larcurl: 'Leg Curl', 'roing-bryststotte': 'Seated Row', 'enarms-roing': 'One-arm Row', skulderpress: 'Shoulder Press', sidehev: 'Lateral Raise', 'statisk-hold': "Farmer's Hold",
 };
 const e = (
   id: string, name: string, primary: Def['primary'], secondary: Def['secondary'], equipment: Def['equipment'],
@@ -58,6 +58,8 @@ export const EXERCISES: Def[] = [
   e('puteklem', 'Klem en pute mellom underarmene', 'bryst', [], 'kropp', 'Press rolig, og pust hele tiden. Hendene er avslappet.', ['pushup-vegg'], 'tid'),
   e('tahev-sittende', 'Sittende tåhev', 'legger', [], 'kropp', 'Sitt på en stødig stol, og løft hælene rolig.', ['beinloft-side']),
   e('beinloft-side', 'Sideliggende beinløft', 'sete', [], 'kropp', 'Gjør ferdig den ene siden, ta 10–15 sekunder pause, og ta den andre. Løft bare så høyt at hoften ligger stille.', [], 'kroppsvekt', true),
+  // Ekstra i «Lang økt»
+  e('larcurl', 'Lårcurl i maskin', 'bakside lår', [], 'maskin', 'Bøy knærne rolig, og brems hele veien tilbake.', ['kabel-pull-through', 'glute-drive']),
   // Alternativer
   e('skra-brystpress', 'Skrå brystpress', 'bryst', ['skuldre', 'triceps'], 'maskin', 'Press skrått opp. Hold skuldrene nede og ryggen mot puten.', ['brystpress', 'manualpress', 'pushup-knestaende']),
   e('kabel-pull-through', 'Kabel pull-through', 'sete', ['bakside lår'], 'kabel', 'Skyv hoften bakover, og reis deg med setet.', ['glute-drive']),

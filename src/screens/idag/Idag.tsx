@@ -14,15 +14,15 @@ import { todayView } from '../../db/queries';
 import { readinessOf } from '../../logic/form';
 import { declinePull, setStepTo } from '../../db/periods';
 import { startStretch } from '../../db/routine';
-import { startSession } from '../../db/sessions';
+import { startSession, type Size } from '../../db/sessions';
 
 export function Idag() {
   const v = useLive(todayView, []);
-  const [panel, setPanel] = useState<'sted' | 'økt' | 'tøying' | 'kort' | 'form' | null>(null);
+  const [panel, setPanel] = useState<'sted' | 'økt' | 'tøying' | 'kort' | 'lang' | 'form' | null>(null);
   const end = useEndSession(v?.progress);
   if (!v) return <main />;
   const { loc, next, settings, active, period, progress } = v;
-  const start = async (workoutId: string | null, short = false) => { await startSession(loc.id, workoutId, short); go('okt'); };
+  const start = async (workoutId: string | null, size?: Size) => { await startSession(loc.id, workoutId, size); go('okt'); };
   const date = new Date().toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'short' });
   const extra = v.week - settings.weeklyGoal;
   const n = next.rows.length;
@@ -92,7 +92,7 @@ export function Idag() {
           </>
         ) : <button class="primary" onClick={() => start(next.workout.id)}>Start økt</button>}
         {!active && <button class="wide" onClick={() => go('kondisjon')}>Kondisjon</button>}
-        {!active && <div class="actions tight"><button class="plain" onClick={() => setPanel('økt')}>Bytt økt</button><button class="plain" onClick={() => setPanel('kort')}>Bare 20 min</button><button class="plain" onClick={() => setPanel('tøying')}>Bare tøying</button></div>}
+        {!active && <div class="actions tight four"><button class="plain" onClick={() => setPanel('økt')}>Bytt økt</button><button class="plain" onClick={() => setPanel('kort')}>Bare 20 min</button><button class="plain" onClick={() => setPanel('lang')}>Lang økt</button><button class="plain" onClick={() => setPanel('tøying')}>Bare tøying</button></div>}
       </div>
 
       {end.sheet}
@@ -114,10 +114,26 @@ export function Idag() {
           <p class="soft small">To arbeidssett av hver, korte pauser, litt oppvarming og to tøyninger. Teller i ukemålet og flytter A/B-rekken, men ikke i perioden.</p>
           <ul class="list">
             {[...v.short].sort((a, b) => Number(b.workout.id === next.workout.id) - Number(a.workout.id === next.workout.id)).map((w) => (
-              <li key={w.workout.id}><button class="item" onClick={() => start(w.workout.id, true)}><span>{w.workout.name}{w.workout.id === next.workout.id ? ', neste i rekken' : ''}<small>{w.rows.map((r) => r.exercise.name).join(', ')}</small><small>Anslått tid: {w.minutes.total} min</small></span><Icon name="hoyre" small /></button></li>
+              <li key={w.workout.id}><button class="item" onClick={() => start(w.workout.id, 'kort')}><span>{w.workout.name}{w.workout.id === next.workout.id ? ', neste i rekken' : ''}<small>{w.rows.map((r) => r.exercise.name).join(', ')}</small><small>Anslått tid: {w.minutes.total} min</small></span><Icon name="hoyre" small /></button></li>
             ))}
-            <li><button class="item" onClick={() => start(null, true)}><span>Egen økt<small>Velg tre øvelser selv</small></span><Icon name="hoyre" small /></button></li>
+            <li><button class="item" onClick={() => start(null, 'kort')}><span>Egen økt<small>Velg tre øvelser selv</small></span><Icon name="hoyre" small /></button></li>
           </ul>
+        </Sheet>
+      )}
+      {panel === 'lang' && (
+        <Sheet title="Lang økt" onClose={() => setPanel(null)}>
+          {readinessOf(v.form) === 'dårlig' ? <p>Dagsformen er satt til dårlig i dag. Da passer en vanlig, lett økt eller hvile bedre enn en lang økt.</p> : (
+            <>
+              <p class="soft small">{v.phase === 'rolig' ? 'I rolig start er styrken som vanlig, og tøyingen er lengre.' : ''} Teller som én vanlig økt.</p>
+              <ul class="list">
+                {[...v.long].sort((a, b) => Number(b.workout.id === next.workout.id) - Number(a.workout.id === next.workout.id)).map((w) => {
+                  const extras = w.rows.filter((r) => r.template.id.includes('-lang-')).map((r) => r.exercise.name);
+                  return <li key={w.workout.id}><button class="item" onClick={() => start(w.workout.id, 'lang')}><span>{w.workout.name}{w.workout.id === next.workout.id ? ', neste i rekken' : ''}<small>{extras.length ? `Ekstra: ${extras.join(' og ')}. ` : 'Samme øvelser som vanlig. '}Lengre tøying</small><small>Anslått tid: {w.minutes.total} min</small></span><Icon name="hoyre" small /></button></li>;
+                })}
+              </ul>
+              <p class="muted small">{loc.id === 'hjemme' ? 'Spinning er med i tiden, og kan hoppes over.' : 'Etter styrken kan du legge til 10–15 minutter rolig kondisjon. Det kommer i tillegg til tiden over.'}</p>
+            </>
+          )}
         </Sheet>
       )}
       {panel === 'økt' && (

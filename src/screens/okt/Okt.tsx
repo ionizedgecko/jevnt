@@ -11,7 +11,7 @@ import {
   activeSession, addExercise, doExerciseNow, moveExercise, patchSession, removeExercise, sessionExercises, sessionProgress, takeExerciseLater,
 } from '../../db/sessions';
 import { leaveCardio } from '../../db/cardio';
-import { changesAt, endPart, routinesOf, shortRoutines, stretchView } from '../../db/routine';
+import { changesAt, endPart, longRoutines, routinesOf, shortRoutines, stretchView } from '../../db/routine';
 import { clock } from '../../logic/format';
 import { exerciseDone, takeLater } from '../../logic/order';
 import { goalFor, isStrength } from '../../logic/plan';
@@ -41,7 +41,7 @@ async function load() {
   const atPlace = await db.workoutTemplates.where('programId').equals(loc!.programId).toArray();
   return {
     session, exs, exercises, sets, steps, progress: await sessionProgress(session), loc: loc!, settings: settings!, atPlace,
-    routines: session.kind === 'kondisjon' ? [] : !isStrength(session) ? stretchView(session, settings!.switchSec) : (session.short ? shortRoutines : routinesOf)(workout, loc!, settings!.switchSec),
+    routines: session.kind === 'kondisjon' ? [] : !isStrength(session) ? stretchView(session, settings!.switchSec) : session.long ? longRoutines(workout, atPlace.sort((a, b) => a.order - b.order), loc!, settings!.switchSec) : (session.short ? shortRoutines : routinesOf)(workout, loc!, settings!.switchSec),
   };
 }
 

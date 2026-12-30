@@ -5,7 +5,7 @@ import { adjustRest } from '../logic/rest';
 import { dateKey } from '../logic/week';
 import { doNow, exerciseDone, type Item, moveBy, takeLater } from '../logic/order';
 import { goalFor, isBonus, isStrength, nextIndex, phaseFor, undoLeft, workDone } from '../logic/plan';
-import { SHORT, SHORT_REST_MAX, SHORT_REST_SEC, SHORT_SAME, SHORT_SETS } from '../data/programs';
+import { LONG, SHORT, SHORT_REST_MAX, SHORT_REST_SEC, SHORT_SAME, SHORT_SETS } from '../data/programs';
 import { closeCardio, hasCardio } from '../logic/cardio';
 import { easySets, easyWeekLeft } from '../logic/periods';
 import { currentPeriod, withFocus } from './periods';
@@ -32,8 +32,15 @@ export async function shortItems(w: Pick<WorkoutTemplate, 'id' | 'programId'>): 
   return items.map((t) => ({ ...t, sets: Math.min(SHORT_SETS, t.sets), easySets: Math.min(SHORT_SETS, t.easySets), restSec: SHORT_REST_SEC }));
 }
 
-/** Starter en økt. Finnes det allerede en uferdig økt, brukes den. `workoutId` null gir en tom økt. `short` er «Bare 20 min». */
-export async function startSession(locationId: string, workoutId: string | null, short = false): Promise<Session> {
+/** Øktens lengde: «Bare 20 min», vanlig eller «Lang økt». */
+export type Size = 'kort' | 'vanlig' | 'lang';
+/** De ekstra øvelsene i «Lang økt». Ingen i rolig start eller lettere uke, og aldri en øvelse som alt er med. */
+export function longExtras(w: Pick<WorkoutTemplate, 'id'>, items: TemplateExercise[], easy: boolean): TemplateExercise[] {
+  return easy ? [] : (LONG[w.id] ?? []).filter((x) => !items.some((t) => t.exerciseId === x.exerciseId)).map((x, n) => ({ ...row(`${w.id}-lang-${n}`), workoutId: w.id, order: items.length + n, ...x }));
+}
+
+/** Starter en økt. Finnes det allerede en uferdig økt, brukes den. `workoutId` null gir en tom økt. En lang økt blir vanlig på en dårlig dag. */
+export async function startSession(locationId: string, workoutId: string | null, size: Size = 'vanlig'): Promise<Session> {
   return db.transaction('rw', [db.sessions, db.sessionExercises, db.settings, db.workoutTemplates, db.templateExercises, db.trainingBlocks, db.locations, db.sets, db.exercises], async () => {
     const existing = await activeSession();
     if (existing) return existing;
@@ -43,16 +50,18 @@ export async function startSession(locationId: string, workoutId: string | null,
     const phase: Phase = phaseFor(all, settings.easySessions, settings.easyRestart?.at);
     const workout = workoutId ? await db.workoutTemplates.get(workoutId) : undefined;
     const { block, focus } = await currentPeriod(all);
-    const form = formToday(settings);
+    const form = formToday(settings), short = size === 'kort', long = size === 'lang' && !!workout && readinessOf(form) !== 'dårlig';
+    const easyWeek = !short && easyWeekLeft(settings.easyWeek, all) > 0;
     const session: Session = {
-      ...row(), locationId, workoutId: workout?.id ?? null, name: `${workout?.name ?? 'Egen økt'}${short ? ' (kort)' : ''}`,
+      ...row(), locationId, workoutId: workout?.id ?? null, name: `${workout?.name ?? 'Egen økt'}${short ? ' (kort)' : long ? ' (lang)' : ''}`,
       startedAt: now, endedAt: null, status: 'aktiv', phase, bonus: isBonus(all, now, settings.weeklyGoal),
       short, light: readinessOf(form) === 'dårlig', blockId: block?.id ?? null, rating: null, note: '', currentIndex: 0, restEndsAt: null,
-      ...(form ? { form } : {}), ...(!short && easyWeekLeft(settings.easyWeek, all) > 0 ? { easyWeek: true } : {}),
+      ...(form ? { form } : {}), ...(easyWeek ? { easyWeek } : {}), ...(long ? { long } : {}),
     };
     await db.sessions.add(session);
     if (workout) {
-      const items = await withFocus(short ? await shortItems(workout) : await db.templateExercises.where('workoutId').equals(workout.id).sortBy('order'), locationId, focus);
+      const usual = await withFocus(short ? await shortItems(workout) : await db.templateExercises.where('workoutId').equals(workout.id).sortBy('order'), locationId, focus);
+      const items = long ? [...usual, ...longExtras(workout, usual, phase === 'rolig' || easyWeek)] : usual;
       const rest = short ? undefined : (await db.locations.get(locationId))?.rest;
       await db.sessionExercises.bulkAdd(await Promise.all(items.map((t, order) => withPrior(session, newExercise(session, t.exerciseId, order, { ...t, restSec: rest?.[t.exerciseId] ?? t.restSec })))));
     }
@@ -117,7 +126,7 @@ export async function completeSet(session: Session, ex: SessionExercise, slot: n
 export async function programRest(locationId: string, exerciseId: string): Promise<number | null> {
   const loc = await db.locations.get(locationId);
   const workouts = loc ? await db.workoutTemplates.where('programId').equals(loc.programId).primaryKeys() : [];
-  return (await db.templateExercises.where('workoutId').anyOf(workouts).filter((t) => t.exerciseId === exerciseId).first())?.restSec ?? null;
+  return (await db.templateExercises.where('workoutId').anyOf(workouts).filter((t) => t.exerciseId === exerciseId).first())?.restSec ?? workouts.flatMap((id) => LONG[id] ?? []).find((t) => t.exerciseId === exerciseId)?.restSec ?? null;
 }
 
 /** Egen hviletid for én øvelse på ett sted. Null henter tilbake standarden. */

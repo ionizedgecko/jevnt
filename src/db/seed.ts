@@ -7,7 +7,7 @@ import type { Location } from '../types';
 import { db, row } from './db';
 
 /** Økes når innebygde øvelser endres. */
-const SEED_VERSION = 4;
+const SEED_VERSION = 5;
 
 const location = (id: string, name: string): Location => ({
   ...row(id), name, programId: id, nextIndex: 0, endDate: null, barbell: null, dumbbells: null, steps: id === 'senter' ? { pallof: 2.5 } : {}, references: {},

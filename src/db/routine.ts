@@ -1,5 +1,5 @@
 import { DEFAULT_MOVES, DEFAULT_ROUNDS, type Move, MOVES } from '../data/moves';
-import { SHORT, SHORT_STRETCH_SEC, SHORT_WARM_SEC } from '../data/programs';
+import { LONG_ROUNDS, SHORT, SHORT_STRETCH_SEC, SHORT_WARM_SEC } from '../data/programs';
 import { phaseFor } from '../logic/plan';
 import { type Change, changesIn, editMoves, editSwaps, fitStretch, type ListChanges, type Plan, planFor, secondsOf, speedIn, type Step, stepsOf, SWITCH_SEC, waiting } from '../logic/routine';
 import type { Location, Routine, RoutinePart, RoutineRun, Session, WorkoutTemplate } from '../types';
@@ -30,6 +30,14 @@ export function routinesOf(w: Workout | undefined, loc: Location, switchSec = SW
     const note = !r.moves && r.items.length === 1 && !steps[0]!.move.speed ? r.items[0]! : null;
     return [{ part: r.part, title: r.title, steps, note, sec: loc.stretch?.sec ?? 30, rounds: roundsFor(loc), minutes: Math.round(secondsOf(steps, switchSec) / 60), speeds }];
   });
+}
+
+/** Delene i «Lang økt»: tøyingen fra alle øktene på stedet, minst to runder, med pusten til slutt. */
+export function longRoutines(w: Workout | undefined, all: Workout[], loc: Location, switchSec = SWITCH_SEC): RoutineView[] {
+  const lists = [w, ...all.filter((x) => x.id !== w?.id)].flatMap((x) => (x?.routines ?? []).filter((r) => r.part === 'toying').flatMap((r) => known(listFor(x!, r))));
+  const unique = [...new Set(lists)], rounds = Math.max(LONG_ROUNDS, roundsFor(loc));
+  const steps = stepsOf(planFor([...unique.filter((m) => m.kind !== 'pust'), ...unique.filter((m) => m.kind === 'pust')], rounds, loc.stretch?.sec));
+  return routinesOf(w, loc, switchSec).map((r) => (r.part === 'toying' ? { ...r, steps, rounds, note: null, minutes: Math.round(secondsOf(steps, switchSec) / 60) } : r));
 }
 
 /** Delene i «Bare 20 min». Listen er fast, så endringer her påvirker aldri de vanlige øktene. */
@@ -164,7 +172,8 @@ export async function changeMove(session: Session, view: RoutineView, id: string
       await patchSession(session.id, { stretch });
       after = stretchView({ ...session, stretch })[0];
     } else {
-      after = routinesOf(session.workoutId ? await db.workoutTemplates.get(session.workoutId) : undefined, loc).find((r) => r.part === view.part);
+      const w = session.workoutId ? await db.workoutTemplates.get(session.workoutId) : undefined;
+      after = (session.long ? longRoutines(w, await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order'), loc) : routinesOf(w, loc)).find((r) => r.part === view.part);
     }
     // Fortsett på den nye øvelsen, eller på den som kommer etter den som ble fjernet.
     const order = [...new Set(view.steps.map((s) => s.move.id))];

@@ -92,6 +92,8 @@ export interface Session extends Row {
   part?: RoutinePart | 'styrke';
   run?: RoutineRun | null;
   stretch?: StretchPlan;
+  /** «Lang økt». Teller som en vanlig økt. */
+  long?: boolean;
   /** Del av en lettere uke mellom periodene. Teller i ukemålet, men ikke i perioden. */
   easyWeek?: boolean;
   /** Lagret uten å telle i ukemål, periode og A/B-rekke. Settene er fortsatt historikk for vektene. */

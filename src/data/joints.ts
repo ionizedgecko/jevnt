@@ -14,6 +14,7 @@ export const LOADS: Record<string, Joint[]> = {
   manualpress: ['skulder', 'albue', 'håndledd', 'fingre'],
   'assistert-pullup': ['skulder', 'albue', 'fingre', 'håndledd'],
   'skulderpress-maskin': ['skulder', 'albue', 'nakke'],
+  larcurl: ['kne'],
   pallof: ['fingre'],
   'rdl-stang': ['rygg', 'hofte', 'fingre', 'håndledd'],
   'glute-bridge-stang': ['hofte', 'rygg'],

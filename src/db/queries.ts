@@ -10,8 +10,8 @@ import { dateKey } from '../logic/week';
 import type { Exercise, Location, Phase, Readiness, Settings, WorkoutTemplate } from '../types';
 import { db } from './db';
 import { currentPeriod, ladderView, withFocus } from './periods';
-import { routinesOf, shortRoutines, stretchPlan } from './routine';
-import { activeSession, formToday, sessionProgress, shortItems } from './sessions';
+import { longRoutines, routinesOf, shortRoutines, stretchPlan } from './routine';
+import { activeSession, formToday, longExtras, sessionProgress, shortItems, type Size } from './sessions';
 
 const LIGHT = { full: 2, ett: 1, ingen: 0 } as const;
 
@@ -19,9 +19,11 @@ export function currentLocationId(s: Settings): string {
   return s.today?.date === dateKey(Date.now()) ? s.today.locationId : s.locationId;
 }
 
-export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Location, switchSec?: number, readiness: Readiness | null = null, short = false, plan: { focus: Focus; easyWeek?: boolean } = { focus: 'grunnstyrke' }) {
+export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Location, switchSec?: number, readiness: Readiness | null = null, size: Size = 'vanlig', plan: { focus: Focus; easyWeek?: boolean } = { focus: 'grunnstyrke' }) {
   const home = loc.id !== 'senter';
-  const items = await withFocus(short ? await shortItems(w) : await db.templateExercises.where('workoutId').equals(w.id).sortBy('order'), loc.id, plan.focus);
+  const short = size === 'kort';
+  const usual = await withFocus(short ? await shortItems(w) : await db.templateExercises.where('workoutId').equals(w.id).sortBy('order'), loc.id, plan.focus);
+  const items = size === 'lang' ? [...usual, ...longExtras(w, usual, phase === 'rolig' || !!plan.easyWeek)] : usual;
   const setsNow = (n: number) => setsToday(plan.easyWeek && !short ? easySets(n) : n, readiness);
   const exercises = await db.exercises.bulkGet(items.map((i) => i.exerciseId));
   const rows = items.map((t, n) => {
@@ -32,7 +34,7 @@ export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Locatio
   });
   const minutes = estimateMinutes(rows.map((r, n) => ({
     targets: r.template, perSide: r.exercise.perSide, lightSets: LIGHT[lightMode(n, r.exercise.equipment, home, short)],
-  })), short ? shortRoutines(w, loc, switchSec) : routinesOf(w, loc, switchSec), phase);
+  })), short ? shortRoutines(w, loc, switchSec) : size === 'lang' ? longRoutines(w, await db.workoutTemplates.where('programId').equals(w.programId).sortBy('order'), loc, switchSec) : routinesOf(w, loc, switchSec), phase);
   return { workout: w, rows, minutes };
 }
 
@@ -56,8 +58,9 @@ export async function todayView() {
     progress: active && await sessionProgress(active),
     settings, locations: locations.sort(byPlace), loc, active, workouts, phase,
     form, easy,
-    next: await workoutView(next, phase, loc, settings.switchSec, readinessOf(form), false, plan),
-    short: await Promise.all(workouts.map((w) => workoutView(w, phase, loc, settings.switchSec, readinessOf(form), true, plan))),
+    next: await workoutView(next, phase, loc, settings.switchSec, readinessOf(form), 'vanlig', plan),
+    short: await Promise.all(workouts.map((w) => workoutView(w, phase, loc, settings.switchSec, readinessOf(form), 'kort', plan))),
+    long: await Promise.all(workouts.map((w) => workoutView(w, phase, loc, settings.switchSec, readinessOf(form), 'lang', plan))),
     end: end && { ...end, from: usual, to: moveTo(locations, usual.id) }, pull,
     /** Perioden som nettopp er ferdig, til jeg har valgt noe eller gjort neste vanlige økt. */
     review: !active && number > 1 && period === 1 && choices.length === 0 ? number - 1 : null, easyLeft: active ? 0 : easyLeft,
@@ -100,5 +103,5 @@ export async function prepareView(id: string) {
   if (!settings || !loc) return null;
   const { focus } = await currentPeriod(await db.sessions.toArray());
   const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
-  return { loc, from: locations.find((l) => l.id === settings.locationId && l.id !== id), ladder: await ladderView(loc), workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc, settings.switchSec, null, false, { focus }))) };
+  return { loc, from: locations.find((l) => l.id === settings.locationId && l.id !== id), ladder: await ladderView(loc), workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc, settings.switchSec, null, 'vanlig', { focus }))) };
 }

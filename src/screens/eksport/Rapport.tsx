@@ -1,7 +1,7 @@
 import { Icon } from '../../components/Icon';
 import { cap, cardioFacts, CARDIO_CHOICE, jointList } from '../../components/cardio';
 import { recordText, setsText, setText } from '../../components/text';
-import { type Collected, type Entry, latestRecords, type Private, PRIVATE, remarksOf, totalsOf } from '../../logic/export';
+import { type Collected, type Entry, type Private, PRIVATE, remarksOf, totalsOf } from '../../logic/export';
 import { exerciseFeel } from '../../logic/feel';
 import { kgUnit } from '../../logic/names';
 import type { Exercise, SetRow } from '../../types';
@@ -29,7 +29,9 @@ export function Rapport({ data, from, to, include, onClose }: Props) {
           <p class="soft">{day(from || entries[0]!.session.startedAt)} til {day(to)}. Laget {day(Date.now())} med Jevnt, en treningsdagbok.</p>
           {left.length > 0 && <p class="small muted">Ikke tatt med: {left.length > 1 ? `${left.slice(0, -1).join(', ')} og ${left.at(-1)}` : left[0]}.</p>}
         </div>
-        <section><h2>Kort oppsummert</h2><table><tbody>{facts.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>)}</tbody></table></section>
+        <section><h2>Kort oppsummert</h2><table><tbody>{facts.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>)}</tbody></table>
+          <p class="small muted">Løftet vekt er kg ganger reps, uten oppvarmingssett. To manualer og øvelser per side teller dobbelt. Farmer's carry, assistert pull-up og øvelser uten vekt er ikke med.</p>
+        </section>
         {data.development.length > 0 && (
           <section>
             <h2>Øvelsene</h2>
@@ -42,13 +44,15 @@ export function Rapport({ data, from, to, include, onClose }: Props) {
         )}
         <section>
           <h2>Rekorder</h2>
-          {data.records.length > 0 && <p class="small muted">Den nyeste av hver type. CSV-filen har alle.</p>}
-          {data.records.length ? (
-            <table class="records">
-              <thead><tr><th>Dato</th><th>Øvelse</th><th>Ny</th><th>Før</th></tr></thead>
-              <tbody>{latestRecords(data.records).map((r, n) => { const x = recordText(r.exercise, r.record, r.record.value); return <tr key={n}><td>{day(r.at)}</td><th scope="row">{r.exercise.name}<small>{x.label}</small></th><td>{x.value}</td><td>{recordText(r.exercise, r.record, r.record.previous).value}</td></tr>; })}</tbody>
-            </table>
-          ) : <p class="soft">Ingen nye rekorder i denne tiden.</p>}
+          {data.top.length ? (
+            <>
+              <p class="small muted">Det beste til og med {day(to)}. CSV-filen har alle rekordene.</p>
+              <table class="records">
+                <thead><tr><th>Dato</th><th>Øvelse</th><th>Rekord</th></tr></thead>
+                <tbody>{data.top.map(({ exercise, best, first }) => { const x = recordText(exercise, best, best.value); return <tr key={exercise.id}><td>{day(best.at)}</td><th scope="row">{exercise.name}<small>{x.label}{first && ', utgangspunkt'}</small></th><td>{x.value}</td></tr>; })}</tbody>
+              </table>
+            </>
+          ) : <p class="soft">Ingen styrkeøvelser i denne tiden.</p>}
         </section>
         {cardio.length > 0 && (
           <section>

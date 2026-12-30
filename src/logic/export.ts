@@ -5,7 +5,7 @@ import { kgUnit, recordName } from './names';
 import { isStrength } from './plan';
 import { type Point, pointsFor } from './progress';
 import { CARDIO } from './prompt';
-import { type NewRecord, recordsIn } from './records';
+import { type Best, bestsOf, type NewRecord, recordsIn } from './records';
 import { liftedKg, minutesBetween } from './summary';
 import { dateKey } from './week';
 
@@ -31,7 +31,9 @@ export interface Line { ex: SessionExercise; exercise: Exercise; sets: SetRow[];
 export interface Entry { session: Session; place: string; minutes: number | null; lines: Line[]; work: number; kg: number; remarks: string[] }
 export interface RecordRow { at: number; session: Session; exercise: Exercise; record: NewRecord }
 export interface Development { exercise: Exercise; times: number; first: SetRow; last: SetRow }
-export interface Collected { entries: Entry[]; records: RecordRow[]; development: Development[] }
+/** Den viktigste rekorden: tyngste vekt eller minst hjelp, ellers flest reps, lengste tid eller avstand. `first` når øvelsen bare er gjort én gang. */
+export interface TopRecord { exercise: Exercise; best: Best; first: boolean }
+export interface Collected { top: TopRecord[]; entries: Entry[]; records: RecordRow[]; development: Development[] }
 
 const LIGHT = 'lett økt';
 /** Alle fullførte økter i valgt tid, eldste først. Rekordene sammenlignes med hele historikken, også det som er eldre. */
@@ -52,14 +54,16 @@ export function collect(d: ExportData, range: { from: number; to: number }): Col
     };
   });
   const chosen = new Set(entries.map((e) => e.session.id));
-  const records: RecordRow[] = [], development: Development[] = [];
+  const top: TopRecord[] = [], records: RecordRow[] = [], development: Development[] = [];
   for (const exercise of d.exercises) {
     const points = pointsFor(exercise, setsBy.get(exercise.id) ?? [], all), mine = points.filter((p) => chosen.has(p.sessionId));
     if (!mine.length) continue;
     for (const p of mine) for (const record of recordsIn(exercise, points, p.sessionId).records) records.push({ at: p.at, session: all.get(p.sessionId)!, exercise, record });
+    const known = points.filter((p) => p.at <= range.to), best = bestsOf(exercise, known)[0];
+    if (best) top.push({ exercise, best, first: known.length === 1 });
     development.push({ exercise, times: mine.length, first: topSet(exercise, mine[0]!), last: topSet(exercise, mine.at(-1)!) });
   }
-  return { entries, records: records.sort((a, b) => a.at - b.at), development: development.sort((a, b) => b.times - a.times || a.exercise.name.localeCompare(b.exercise.name, 'nb')) };
+  return { top: top.sort((a, b) => a.exercise.name.localeCompare(b.exercise.name, 'nb')), entries, records: records.sort((a, b) => a.at - b.at), development: development.sort((a, b) => b.times - a.times || a.exercise.name.localeCompare(b.exercise.name, 'nb')) };
 }
 
 /** Det beste settet: tyngst, eller med minst hjelp, og så flest reps, sekunder eller meter. */
@@ -127,12 +131,6 @@ const cardioRow = (c: Cardio, base: object, more: object): Partial<Record<Column
 
 /** Merknadene i rapporten. «Lett økt» følger av dagsformen og vises bare når den er med. */
 export const remarksOf = (e: Entry, include: ReadonlySet<Private>): string[] => [...e.remarks, ...(include.has('dagsform') && e.session.light ? [LIGHT] : [])];
-
-/** Den nyeste rekorden av hver type per øvelse, sortert etter øvelse. CSV-filen har alle. */
-export function latestRecords(rows: RecordRow[]): RecordRow[] {
-  const latest = new Map(rows.map((r) => [`${r.exercise.id}:${r.record.kind}`, r]));
-  return [...latest.values()].sort((a, b) => a.exercise.name.localeCompare(b.exercise.name, 'nb') || a.at - b.at);
-}
 
 export interface Totals { strength: number; work: number; kg: number; minutes: number; cardio: number; cardioMinutes: number; stretch: number }
 export function totalsOf(c: Collected): Totals {

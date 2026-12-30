@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Exercise, Session, SessionExercise, SetRow } from '../types';
-import { collect, type ExportData, latestRecords, type Private, spanOf, toCsv, totalsOf } from './export';
+import { recordName } from './names';
+import { collect, type ExportData, type Private, spanOf, toCsv, totalsOf } from './export';
 
 const at = (d: number, m = 2) => new Date(2030, m, d, 17, 5).getTime(), c = { createdAt: 0, updatedAt: 0 };
 const exercise = (id: string, name: string, more: Partial<Exercise>) => ({ id, name, ...c, primary: 'bryst', secondary: [], equipment: 'maskin', type: 'vekt', cue: '', alternatives: [], ...more }) as unknown as Exercise;
@@ -53,7 +54,8 @@ test('rekorder sammenlignes også med økter før valgt tid', () => {
   const late = collect(data, { from: at(5), to: at(28) });
   expect(late.entries.map((e) => e.session.id)).toEqual(['2', '3']);
   expect(late.records.map((r) => r.record.previous)).toContain(20);
-  expect(latestRecords([...late.records, ...late.records])).toHaveLength(late.records.length);
+  expect(late.top.map((x) => [x.exercise.id, x.best.kind, x.best.value, x.first])).toEqual([['pull', 'hjelp', 40, true], ['press', 'vekt', 22.5, false]]);
+  expect(collect(data, { from: 0, to: at(5) }).top[0]!.best.value).toBe(20);
   expect(collect(data, { from: 0, to: at(5) }).records).toEqual([]);
   expect(totalsOf(late)).toMatchObject({ strength: 1, work: 2, kg: 225, cardio: 1, cardioMinutes: 20, minutes: 60 });
 });
@@ -65,4 +67,9 @@ test('valgt tid', () => {
   expect(spanOf('egen', now, { from: '2030-03-08', to: '2030-03-08' })).toEqual({ from: new Date(2030, 2, 8).getTime(), to: new Date(2030, 2, 8, 23, 59, 59, 999).getTime() });
   expect(spanOf('egen', now, { from: '2030-03-09', to: '2030-03-08' })).toBeNull();
   expect(spanOf('egen', now, { from: '', to: '2030-03-08' })).toBeNull();
+});
+
+test('beregnet styrke sier hva vekten gjelder', () => {
+  expect(recordName({ type: 'vekt', equipment: 'to manualer' }, { kind: 'styrke', kg: null }).unit).toBe('kg per manual');
+  expect(recordName({ type: 'vekt', equipment: 'maskin' }, { kind: 'styrke', kg: null }).unit).toBe('kg');
 });

@@ -43,7 +43,7 @@ export const GUIDES: Record<string, Guide> = {
     'Å lene seg bakover og svaie korsryggen.', 'Skuldre: Vend håndflatene mot hverandre, og stopp der det kjennes godt.'),
   sidehev: g(['Stå med en lett manual i hver hånd.', 'Bøy albuene litt.', 'Løft armene ut til siden, høyst til skulderhøyde.', 'Senk rolig.'],
     'Å bruke for tung vekt og svinge den opp.', 'Skuldre: Løft lavere, og før armene litt foran kroppen.'),
-  larcurl: g(['Still ryggen på maskinen slik at knærne er på linje med dreiepunktet.', 'Legg puten rett over hælene, og hold i håndtakene.', 'Bøy knærne rolig så langt det kjennes godt.', 'Brems på vei tilbake til beina er nesten strake.'],
+  larcurl: g(['Still inn ryggstøtten slik at knærne er på linje med dreiepunktet.', 'Puten skal ligge bak på leggen, litt ovenfor hælen. Hold i håndtakene.', 'Bøy knærne rolig så langt det kjennes godt.', 'Brems på vei tilbake til beina er nesten strake.'],
     'Å rykke vekten i gang eller løfte rumpa.', 'Knær: Bruk lettere vekt og kortere bevegelse. Føtter og ankler: Hold føttene avslappet.'),
   pallof: g(['Still kabelen i brysthøyde, og stå med siden til.', 'Hold håndtaket mot brystet med begge hender.', 'Press rett frem uten å la kroppen vri seg.', 'Hold et øyeblikk, og før hendene rolig tilbake.'],
     'Å la kabelen dra skuldre og hofter rundt.', 'Fingre: Legg den ene hånden over den andre, og hold løst.'),

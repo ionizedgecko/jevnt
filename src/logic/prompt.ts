@@ -179,7 +179,7 @@ export function buildPrompt(i: PromptInput): Prompt {
     const lines = recordsFor.flatMap((e) => {
       const points = pointsFor(e, i.sets, all), bests = bestsOf(e, points);
       if (!bests.length) return [];
-      const parts = bests.map((b) => ({ vekt: `tyngst ${num(b.value)} ${unitOf(e)}`, hjelp: `minst hjelp ${num(b.value)} kg`, styrke: `beregnet maks ${num(b.value)} kg`, reps: `flest reps ${num(b.value)}`, sekunder: `lengst ${num(b.value)} sek`, meter: `lengst ${num(b.value)} m` })[b.kind] + (b.kg !== null ? ` med ${num(b.kg)} ${unitOf(e)}` : '') + ` (${date(b.at)})`);
+      const parts = bests.map((b) => ({ vekt: `tyngst ${num(b.value)} ${unitOf(e)}`, hjelp: `minst hjelp ${num(b.value)} kg`, styrke: `beregnet maks ${num(b.value)} ${unitOf(e)}`, reps: `flest reps ${num(b.value)}`, sekunder: `lengst ${num(b.value)} sek`, meter: `lengst ${num(b.value)} m` })[b.kind] + (b.kg !== null ? ` med ${num(b.kg)} ${unitOf(e)}` : '') + ` (${date(b.at)})`);
       return [`- ${e.name}: ${parts.join(', ')}${points.length === 1 ? '. Bare gjort én gang' : ''}`];
     });
     return ['## Beste tall til nå', ...(lines.length ? lines.slice(0, keep) : ['Ingen ennå.']), ...(lines.length > keep ? [`- Flere øvelser er utelatt: ${lines.length - keep}`] : [])].join('\n');

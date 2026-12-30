@@ -12,6 +12,6 @@ export function recordName(e: Pick<Exercise, 'type' | 'equipment'>, r: Pick<Best
   const at = r.kg === null ? '' : ` med ${num(r.kg)} ${kgUnit(e)}`;
   return {
     label: { vekt: 'Tyngste vekt', styrke: 'Beregnet styrke', hjelp: 'Minst hjelp', reps: `Flest reps${at}`, sekunder: `Lengste tid${at}`, meter: `Lengste avstand${at}` }[r.kind],
-    unit: { vekt: kgUnit(e), styrke: 'kg', hjelp: 'kg', reps: 'reps', sekunder: 'sek', meter: 'm' }[r.kind],
+    unit: { vekt: kgUnit(e), styrke: kgUnit(e), hjelp: 'kg', reps: 'reps', sekunder: 'sek', meter: 'm' }[r.kind],
   };
 }

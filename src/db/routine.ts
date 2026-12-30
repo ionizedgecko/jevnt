@@ -1,6 +1,6 @@
 import { DEFAULT_MOVES, DEFAULT_ROUNDS, type Move, MOVES } from '../data/moves';
 import { phaseFor } from '../logic/plan';
-import { type Change, changesIn, editMoves, editSwaps, fitStretch, type ListChanges, type Plan, planFor, secondsOf, type Step, stepsOf, SWITCH_SEC, waiting } from '../logic/routine';
+import { type Change, changesIn, editMoves, editSwaps, fitStretch, type ListChanges, type Plan, planFor, secondsOf, speedIn, type Step, stepsOf, SWITCH_SEC, waiting } from '../logic/routine';
 import type { Location, Routine, RoutinePart, RoutineRun, Session, WorkoutTemplate } from '../types';
 import { db, row } from './db';
 import { activeSession, markRoutine, patchSession } from './sessions';
@@ -15,22 +15,25 @@ function listFor(w: Workout, r: Routine): string[] {
 
 const roundsFor = (loc: Location) => loc.stretch?.rounds ?? DEFAULT_ROUNDS[loc.id] ?? 1;
 
-export interface RoutineView { part: RoutinePart; title: string; steps: Step[]; note: string | null; sec: number; rounds: number; minutes: number }
+export interface RoutineView { part: RoutinePart; title: string; steps: Step[]; note: string | null; sec: number; rounds: number; minutes: number;
+  /** Km/t for stegene på tredemølle. */
+  speeds: Record<string, number> }
 
 /** Stegene i hver del av økten, med mine egne endringer. */
 export function routinesOf(w: Workout | undefined, loc: Location, switchSec = SWITCH_SEC): RoutineView[] {
   return (w?.routines ?? []).flatMap((r) => {
     const steps = stepsOf(planFor(known(listFor(w!, r)), roundsFor(loc), loc.stretch?.sec));
     if (!steps.length) return [];
-    // Egen tekst fra startfilen, for eksempel farten på tredemøllen, gjelder bare det opprinnelige steget.
-    const note = !r.moves && r.items.length === 1 ? r.items[0]! : null;
-    return [{ part: r.part, title: r.title, steps, note, sec: loc.stretch?.sec ?? 30, rounds: roundsFor(loc), minutes: Math.round(secondsOf(steps, switchSec) / 60) }];
+    const speeds = Object.fromEntries(steps.filter((s) => s.move.speed).map((s) => [s.move.id, loc.speeds?.[s.move.id] ?? speedIn(r.items.join(' '))]));
+    // Egen tekst fra startfilen gjelder bare det opprinnelige steget. På tredemøllen vises farten jeg har valgt i stedet.
+    const note = !r.moves && r.items.length === 1 && !steps[0]!.move.speed ? r.items[0]! : null;
+    return [{ part: r.part, title: r.title, steps, note, sec: loc.stretch?.sec ?? 30, rounds: roundsFor(loc), minutes: Math.round(secondsOf(steps, switchSec) / 60), speeds }];
   });
 }
 
 export function stretchView(s: Session, switchSec = SWITCH_SEC): RoutineView[] {
   const steps = stepsOf((s.stretch?.moves ?? []).flatMap((m) => { const move = BY_ID.get(m.id); return move ? [{ move, rounds: m.rounds, sec: m.sec }] : []; }));
-  return [{ part: 'toying', title: 'Tøying', steps, note: null, sec: 30, rounds: 1, minutes: Math.round(secondsOf(steps, switchSec) / 60) }];
+  return [{ part: 'toying', title: 'Tøying', steps, note: null, sec: 30, rounds: 1, minutes: Math.round(secondsOf(steps, switchSec) / 60), speeds: {} }];
 }
 
 /** Øvelsene for «Bare tøying»: 10 minutter bruker listen for neste økt, 20 minutter bruker alle listene på stedet. */
@@ -197,6 +200,11 @@ export async function resetMoves(session: Session, part: RoutinePart): Promise<v
     }
     await patchSession(session.id, { run: null, ...(stretch ? { stretch } : {}) });
   });
+}
+
+/** Husker farten til neste gang. */
+export async function setSpeed(locationId: string, moveId: string, speed: number): Promise<void> {
+  await db.locations.where('id').equals(locationId).modify((l) => { l.speeds = { ...l.speeds, [moveId]: speed }; l.updatedAt = Date.now(); });
 }
 
 /** Tid eller runder for alle tøyningene på stedet. */

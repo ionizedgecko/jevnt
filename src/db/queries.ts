@@ -19,7 +19,9 @@ export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Locatio
   const exercises = await db.exercises.bulkGet(items.map((i) => i.exerciseId));
   const rows = items.map((t, n) => {
     const exercise = exercises[n] as Exercise;
-    return { exercise, template: t, goal: goalFor(t, phase) };
+    // Egen hviletid går foran den i programmet.
+    const template = { ...t, restSec: loc.rest?.[t.exerciseId] ?? t.restSec };
+    return { exercise, template, standardRest: t.restSec, goal: goalFor(t, phase) };
   });
   const minutes = estimateMinutes(rows.map((r, n) => ({
     targets: r.template, perSide: r.exercise.perSide, lightSets: LIGHT[lightMode(n, r.exercise.equipment, home)],

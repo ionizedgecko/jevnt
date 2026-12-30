@@ -9,7 +9,8 @@ import { Sheet } from '../../components/Sheet';
 import { goalText, muscleText } from '../../components/text';
 import { db } from '../../db/db';
 import { currentLocationId, workoutView } from '../../db/queries';
-import { setStep } from '../../db/sessions';
+import { RestTime } from '../../components/RestTime';
+import { setRest, setStep } from '../../db/sessions';
 import { num } from '../../logic/format';
 import { phaseFor } from '../../logic/plan';
 import { scaleFor } from '../../logic/weights';
@@ -66,11 +67,14 @@ export function Program() {
           <GuidePicture exercise={row.exercise} />
           <ul class="list">
             <li class="row between"><span>Mål</span><span class="soft">{goalText(row.goal, row.exercise.type, row.exercise.perSide)}</span></li>
-            <li class="row between"><span>Hvile</span><span class="soft">{row.template.restSec} sekunder</span></li>
             {row.exercise.type !== 'kroppsvekt' && <li class="row between"><span>Vektsteg</span><span class="soft">{'step' in scale ? `${num(scale.step)} kg` : 'Regnes ut fra skivene dine'}</span></li>}
           </ul>
+          <h3>Hvile mellom settene</h3>
+          <RestTime value={row.template.restSec} standard={row.standardRest} onChange={(sec, standard) => setRest(loc.id, row.exercise.id, standard ? null : sec)} />
+          <p class="muted small">Gjelder denne øvelsen på {loc.name.toLowerCase()}, fra neste økt.</p>
           {row.exercise.type !== 'kroppsvekt' && 'step' in scale && (
             <>
+              <h3>Vektsteg</h3>
               <p class="muted small">Velg steget som passer utstyret på {loc.name.toLowerCase()}.</p>
               <div class="chips" role="group" aria-label="Vektsteg">
                 {STEPS.map((s) => <button key={s} aria-pressed={s === scale.step} onClick={() => setStep(loc.id, row.exercise.id, s)}>{num(s)} kg</button>)}

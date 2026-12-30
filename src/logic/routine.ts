@@ -138,3 +138,13 @@ export function editSwaps(swaps: Record<string, string>, id: string, to: string 
   const { [id]: origin, ...rest } = swaps;
   return to === null || to === origin ? rest : { ...rest, [to]: origin ?? id };
 }
+
+const SPEED_MIN = 0.5, SPEED_MAX = 20, SPEED_DEFAULT = 5;
+/** Farten i en egen tekst, for eksempel «i 4,5–4,8 km/t». Det laveste tallet brukes. */
+export function speedIn(text: string | undefined): number {
+  const m = /(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?\s*km\/t/.exec(text ?? '');
+  return m ? Number(m[1]!.replace(',', '.')) : SPEED_DEFAULT;
+}
+export function stepSpeed(speed: number, dir: 1 | -1): number {
+  return Math.min(SPEED_MAX, Math.max(SPEED_MIN, Math.round(speed * 10 + dir) / 10));
+}

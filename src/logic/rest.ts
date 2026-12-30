@@ -12,3 +12,10 @@ export function adjustRest(endsAt: number, now: number, seconds: number): number
 export function shouldSignal(endsAt: number, now: number): boolean {
   return now >= endsAt && now - endsAt < 3000;
 }
+
+export const REST_MIN = 30, REST_MAX = 300, REST_STEP = 15;
+/** Ett steg kortere eller lengre hviletid for en øvelse. */
+export function stepRest(sec: number, dir: 1 | -1): number {
+  const next = dir > 0 ? Math.floor(sec / REST_STEP) * REST_STEP + REST_STEP : Math.ceil(sec / REST_STEP) * REST_STEP - REST_STEP;
+  return Math.min(REST_MAX, Math.max(REST_MIN, next));
+}

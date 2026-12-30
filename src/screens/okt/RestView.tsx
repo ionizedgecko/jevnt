@@ -1,6 +1,9 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { patchSession, patchSet } from '../../db/sessions';
+import { useLive } from '../../components/hooks';
+import { RestTime } from '../../components/RestTime';
+import { Sheet } from '../../components/Sheet';
+import { patchSession, patchSet, programRest, setRestNow } from '../../db/sessions';
 import { feelOf, setToAsk } from '../../logic/feel';
 import { clock } from '../../logic/format';
 import { goalFor } from '../../logic/plan';
@@ -16,6 +19,8 @@ interface Props {
 export function RestView({ session, set, ex, exercise, exerciseDone, left, header, next, onProceed }: Props) {
   const asks = exerciseDone && set.type === 'arbeid' && exercise.type !== 'distanse' && exercise.type !== 'tid';
   const [visible, setVisible] = useState(() => asks && (feelOf(set) !== null || setToAsk([set], 0, Date.now()) !== null));
+  const [panel, setPanel] = useState(false);
+  const standard = useLive(() => programRest(session.locationId, exercise.id), [exercise.id]);
   const end = session.restEndsAt!;
   const total = Math.max(1, (end - set.completedAt) / 1000);
   const over = left === 0;
@@ -32,12 +37,19 @@ export function RestView({ session, set, ex, exercise, exerciseDone, left, heade
             <button class="adjust" aria-label="15 sekunder kortere" disabled={over} onClick={() => change(-15)}>−15 s</button>
             <button class="adjust" aria-label="15 sekunder lengre" onClick={() => change(15)}>+15 s</button>
           </div>
+          <button class="plain small" onClick={() => setPanel(true)}>Fast hviletid: {clock(ex.targets.restSec)}. Endre</button>
         </div>
         {visible && (
           <FeelQuestion set={set} title="Hvordan kjentes siste sett?" phase={session.phase} type={exercise.type} max={goalFor(ex.targets, session.phase).max}
             onAnswer={(feel) => patchSet(set.id, { feel })} onExpire={() => setVisible(false)} />
         )}
       </main>
+      {panel && standard !== undefined && (
+        <Sheet title={`Hviletid for ${exercise.name}`} onClose={() => setPanel(false)}>
+          <RestTime value={ex.targets.restSec} standard={standard ?? 120} onChange={(sec, isStandard) => setRestNow(session, ex, sec, isStandard)} />
+          <p class="small muted">Gjelder også pausen du er i nå, og huskes til neste gang.</p>
+        </Sheet>
+      )}
       <div class="foot last">
         <div class="row between body"><span><span class="muted">Neste: </span>{next.label}</span><span class="muted nowrap">{next.detail}</span></div>
         <button class={over ? 'primary' : 'main-button'} onClick={onProceed}>{over ? next.action : next.skip ? next.action : 'Hopp over hvilen'}</button>

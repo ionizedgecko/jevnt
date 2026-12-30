@@ -101,6 +101,10 @@ export interface Location extends Row {
   /** Vektsteg valgt for enkelte øvelser. Ellers brukes standarden for utstyret. */
   steps: Record<string, number>;
   references: Record<string, Reference>;
+  /** Egen hviletid i sekunder for enkelte øvelser. Ellers brukes tiden i programmet. */
+  rest?: Record<string, number>;
+  /** Farten jeg sist brukte på tredemøllen, i km/t, per steg i oppvarmingen eller kondisjonen. */
+  speeds?: Record<string, number>;
   /** Egen tid og antall runder for tøyningene. */
   stretch?: { sec?: number; rounds?: number };
 }

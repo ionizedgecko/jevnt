@@ -5,10 +5,10 @@ import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { signal, unlockAudio } from '../../components/signal';
 import { MOVES } from '../../data/moves';
-import { changeMove, type NamedChanges, resetMoves, restartPart, type RoutineView as View, saveRun, setStretch, type Undo, undoChange } from '../../db/routine';
+import { changeMove, type NamedChanges, resetMoves, restartPart, type RoutineView as View, saveRun, setSpeed, setStretch, type Undo, undoChange } from '../../db/routine';
 import { patchSession } from '../../db/sessions';
-import { clock } from '../../logic/format';
-import { adjust, advance, entering, goBack, pause, resume, type Step, SWITCH_SEC, switchText, tick, waiting } from '../../logic/routine';
+import { clock, num } from '../../logic/format';
+import { adjust, advance, entering, goBack, pause, resume, type Step, stepSpeed, SWITCH_SEC, switchText, tick, waiting } from '../../logic/routine';
 import type { RoutineRun, RoutineStep, Session, Settings } from '../../types';
 
 interface Props {
@@ -85,6 +85,7 @@ export function RoutineView({ session, view, done, ended, settings, changes, hea
   const step = steps[i]!;
   const after = steps[i + 1];
   const { move } = step;
+  const speed = view.speeds[move.id];
   const single = moves.length === 1;
   const now = Date.now();
   const timed = step.sec !== null;
@@ -123,6 +124,13 @@ export function RoutineView({ session, view, done, ended, settings, changes, hea
               </>
             )}
           </div>
+          {speed !== undefined && (
+            <div class="speed" role="group" aria-label="Fart på tredemøllen">
+              <button class="step" aria-label="Lavere fart" onClick={() => setSpeed(session.locationId, move.id, stepSpeed(speed, -1))}>−</button>
+              <p aria-live="polite"><b>{num(speed)}</b> <span class="muted">km/t</span></p>
+              <button class="step" aria-label="Høyere fart" onClick={() => setSpeed(session.locationId, move.id, stepSpeed(speed, 1))}>+</button>
+            </div>
+          )}
           <ExerciseArt id={move.id} name={move.name} hidden={settings.hideArt} onOpen={() => setPanel('guide')} />
           <p class="soft body">{text}</p>
           {move.kind === 'tøy' && <p class="small muted">Det skal stramme, men ikke gjøre vondt. Hopp over et ledd som er hovent, varmt eller verre enn vanlig.</p>}

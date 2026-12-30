@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { DEFAULT_MOVES, DEFAULT_ROUNDS, type Move, MOVES } from '../data/moves';
 import { PROGRAMS } from '../data/programs';
-import { adjust, advance, changesIn, editMoves, editSwaps, entering, fitStretch, goBack, pause, planFor, resume, secondsOf, stepsOf, switchText, tick, waiting } from './routine';
+import { adjust, advance, changesIn, editMoves, editSwaps, entering, fitStretch, goBack, pause, planFor, resume, secondsOf, speedIn, stepsOf, stepSpeed, switchText, tick, waiting } from './routine';
 
 const move = (id: string) => MOVES.find((m) => m.id === id)!;
 const list = (workout: string, part: 'oppvarming' | 'toying' | 'kondisjon') => (DEFAULT_MOVES[workout]![part] ?? []).map(move);
@@ -148,4 +148,13 @@ test('flere bytter på rad husker den opprinnelige øvelsen', () => {
   expect(editSwaps(one, 'x', 'y')).toEqual({ y: 'b' });
   expect(editSwaps(one, 'x', 'b')).toEqual({});
   expect(editSwaps(one, 'x', null)).toEqual({});
+});
+
+test('farten leses fra egen tekst og endres i steg på 0,1', () => {
+  expect(speedIn('Gå i 4,5–4,8 km/t')).toBe(4.5);
+  expect(speedIn('Gå rolig')).toBe(5);
+  expect(speedIn(undefined)).toBe(5);
+  expect(stepSpeed(5.1, 1)).toBe(5.2);
+  expect(stepSpeed(5.3, -1)).toBe(5.2);
+  expect(stepSpeed(0.5, -1)).toBe(0.5);
 });

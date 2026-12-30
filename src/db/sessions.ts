@@ -1,5 +1,6 @@
 import type { Joint, Phase, RoutinePart, Session, SessionExercise, SetRow, SetType, Targets } from '../types';
 import type { Table } from 'dexie';
+import { adjustRest } from '../logic/rest';
 import { goalFor, isBonus, isStrength, nextIndex, phaseFor, undoLeft, workDone } from '../logic/plan';
 import { db, row } from './db';
 
@@ -13,7 +14,7 @@ export async function sessionExercises(sessionId: string): Promise<SessionExerci
 
 /** Starter en økt. Finnes det allerede en uferdig økt, brukes den. `workoutId` null gir en tom økt. */
 export async function startSession(locationId: string, workoutId: string | null): Promise<Session> {
-  return db.transaction('rw', [db.sessions, db.sessionExercises, db.settings, db.workoutTemplates, db.templateExercises, db.trainingBlocks], async () => {
+  return db.transaction('rw', [db.sessions, db.sessionExercises, db.settings, db.workoutTemplates, db.templateExercises, db.trainingBlocks, db.locations], async () => {
     const existing = await activeSession();
     if (existing) return existing;
     const settings = (await db.settings.get('app'))!;
@@ -30,7 +31,8 @@ export async function startSession(locationId: string, workoutId: string | null)
     await db.sessions.add(session);
     if (workout) {
       const items = await db.templateExercises.where('workoutId').equals(workout.id).sortBy('order');
-      await db.sessionExercises.bulkAdd(items.map((t, order) => newExercise(session, t.exerciseId, order, t)));
+      const rest = (await db.locations.get(locationId))?.rest;
+      await db.sessionExercises.bulkAdd(items.map((t, order) => newExercise(session, t.exerciseId, order, { ...t, restSec: rest?.[t.exerciseId] ?? t.restSec })));
     }
     return session;
   });
@@ -69,6 +71,34 @@ export async function completeSet(session: Session, ex: SessionExercise, slot: n
   });
 }
 
+/** Hviletiden i programmet, eller null når øvelsen ikke er med der. */
+export async function programRest(locationId: string, exerciseId: string): Promise<number | null> {
+  const loc = await db.locations.get(locationId);
+  const workouts = loc ? await db.workoutTemplates.where('programId').equals(loc.programId).primaryKeys() : [];
+  return (await db.templateExercises.where('workoutId').anyOf(workouts).filter((t) => t.exerciseId === exerciseId).first())?.restSec ?? null;
+}
+
+/** Egen hviletid for én øvelse på ett sted. Null henter tilbake standarden. */
+export async function setRest(locationId: string, exerciseId: string, sec: number | null): Promise<void> {
+  await db.locations.where('id').equals(locationId).modify((l) => {
+    const { [exerciseId]: _old, ...rest } = l.rest ?? {};
+    l.rest = sec === null ? rest : { ...rest, [exerciseId]: sec };
+    l.updatedAt = Date.now();
+  });
+}
+
+/** Endrer hviletiden mens jeg hviler. Gjelder også pausen som går, og resten av settene i dag. */
+export async function setRestNow(session: Session, ex: SessionExercise, sec: number, standard: boolean): Promise<void> {
+  await db.transaction('rw', db.sessions, db.sessionExercises, db.locations, async () => {
+    const [s, e] = await Promise.all([db.sessions.get(session.id), db.sessionExercises.get(ex.id)]);
+    if (!s || !e || s.status !== 'aktiv') return;
+    await setRest(s.locationId, e.exerciseId, standard ? null : sec);
+    await patchExercise(e.id, { targets: { ...e.targets, restSec: sec } });
+    const now = Date.now();
+    if (s.restEndsAt && s.restEndsAt > now) await patchSession(s.id, { restEndsAt: adjustRest(s.restEndsAt, now, sec - e.targets.restSec) });
+  });
+}
+
 /** Vektsteg for én øvelse på ett sted. */
 export async function setStep(locationId: string, exerciseId: string, step: number): Promise<void> {
   await db.locations.where('id').equals(locationId).modify((l) => { l.steps[exerciseId] = step; l.updatedAt = Date.now(); });
@@ -83,26 +113,31 @@ export async function undoSet(id: string): Promise<void> {
   await db.sets.delete(id);
 }
 
+const restTables = () => [db.sessionExercises, db.locations, db.workoutTemplates, db.templateExercises];
+async function restFor(locationId: string, exerciseId: string, other: number): Promise<number> {
+  return (await db.locations.get(locationId))?.rest?.[exerciseId] ?? await programRest(locationId, exerciseId) ?? other;
+}
+
 export async function addExercise(session: Session, exerciseId: string): Promise<number> {
-  return db.transaction('rw', db.sessionExercises, async () => {
+  return db.transaction('rw', restTables(), async () => {
     const list = await sessionExercises(session.id);
-    await db.sessionExercises.add(newExercise(session, exerciseId, list.length));
+    await db.sessionExercises.add(newExercise(session, exerciseId, list.length, { ...DEFAULT_TARGETS, restSec: await restFor(session.locationId, exerciseId, DEFAULT_TARGETS.restSec) }));
     return list.length;
   });
 }
 
 /** Bytter øvelse i dag. Er det alt gjort sett, blir de stående, og den nye øvelsen legges rett etter. */
 export async function swapExercise(session: Session, old: SessionExercise, exerciseId: string): Promise<number> {
-  return db.transaction('rw', db.sessionExercises, db.sets, async () => {
+  return db.transaction('rw', [...restTables(), db.sets], async () => {
     const list = await sessionExercises(session.id);
     const at = list.findIndex((e) => e.id === old.id);
     const ex = list[at] ?? old;
     const done = await db.sets.where('sessionExerciseId').equals(ex.id).toArray();
-    const fresh = newExercise(session, exerciseId, at, ex.targets);
+    const fresh = newExercise(session, exerciseId, at, { ...ex.targets, restSec: await restFor(session.locationId, exerciseId, ex.targets.restSec) });
     if (done.length === 0) {
       // Smertemarkeringen gjelder den gamle øvelsen, og må bevares selv om den ikke ble gjort.
       if (!ex.pain) {
-        await patchExercise(ex.id, { exerciseId, note: '' });
+        await patchExercise(ex.id, { exerciseId, note: '', targets: fresh.targets });
         return at;
       }
       await patchExercise(ex.id, { plannedSets: 0 });

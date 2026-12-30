@@ -7,6 +7,8 @@ export interface Move {
   sec?: number; reps?: string; unit?: string;
   /** Deles i venstre og høyre side, hver med sin egen klokke. */
   sides?: boolean;
+  /** Gjøres på tredemølle, så farten kan velges. */
+  speed?: boolean;
 }
 
 export const MOVES: Move[] = [
@@ -14,10 +16,10 @@ export const MOVES: Move[] = [
   { id: 'sykkel', name: 'Rolig sykkel', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke.' },
   { id: 'ellipsemaskin', name: 'Rolig ellipsemaskin', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke.' },
   { id: 'romaskin', name: 'Rolig romaskin', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke. Hold løst i håndtaket.' },
-  { id: 'tredemolle', name: 'Tredemølle', kind: 'varme', sec: 360, cue: 'Gå i en fart der du kan snakke.' },
+  { id: 'tredemolle', name: 'Tredemølle', kind: 'varme', sec: 360, speed: true, cue: 'Gå i en fart der du kan snakke.' },
 
   { id: 'spinning', name: 'Spinning', kind: 'kondisjon', sec: 900, cue: 'Moderat tempo. Du skal bli varm, men ikke helt tom.' },
-  { id: 'rask-gange', name: 'Rask gange på tredemølle', kind: 'kondisjon', sec: 900, cue: 'Moderat tempo. Du skal bli varm, men ikke helt tom.' },
+  { id: 'rask-gange', name: 'Rask gange på tredemølle', kind: 'kondisjon', sec: 900, speed: true, cue: 'Moderat tempo. Du skal bli varm, men ikke helt tom.' },
 
   { id: 'kneboy-fri', name: 'Knebøy uten vekt', kind: 'bevegelse', reps: '8', cue: 'Gå bare så dypt som det er behagelig.' },
   { id: 'kneboy-boks', name: 'Knebøy til boks', kind: 'bevegelse', reps: '8', cue: 'Sett deg rolig ned på boksen, og reis deg igjen.' },

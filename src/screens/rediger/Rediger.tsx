@@ -4,7 +4,7 @@ import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { Keypad } from '../../components/Keypad';
 import { Sheet } from '../../components/Sheet';
-import { dayText, kgUnit, setText } from '../../components/text';
+import { dayText, kgUnit, plateText, setText } from '../../components/text';
 import { db } from '../../db/db';
 import {
   addExerciseTo, addSet, type Chain, chainFor, editExerciseNote, editSet, newSetValues, removeExerciseFrom, removeSet, saveDraft, setTime,
@@ -105,7 +105,7 @@ export function Rediger({ id }: { id: string }) {
       {panel?.kind === 'lagre' && <SaveSheet session={session} choice={endChoice(progress)} done={progress.done} total={progress.total} onClose={close} />}
       {panel?.kind === 'øvelse' && <ExercisePicker title="Legg til øvelse" onClose={close} onPick={async (x) => { close(); await addExerciseTo(id, x); }} />}
       {panel?.kind === 'sett' && setRow && set && (
-        <SetSheet title={`${setRow.exercise.name}, ${label(setRow.sets, set).toLowerCase()}`} set={set} phase={session.phase} type={setRow.exercise.type} max={goalFor(setRow.ex.targets, session.phase).max}
+        <SetSheet stop="gammel" title={`${setRow.exercise.name}, ${label(setRow.sets, set).toLowerCase()}`} set={set} phase={session.phase} type={setRow.exercise.type} max={goalFor(setRow.ex.targets, session.phase).max}
           kgName={kgUnit(setRow.exercise)} hasKg={setRow.exercise.type !== 'kroppsvekt'}
           amount={{ field: fieldOf(setRow.exercise), name: FIELD[fieldOf(setRow.exercise)].name, unit: `${FIELD[fieldOf(setRow.exercise)].unit}${setRow.exercise.perSide ? ' per side' : ''}` }}
           onEdit={(field) => setPanel({ kind: 'tall', field, set: set.id })} onFeel={(feel) => editSet(set, { feel })}
@@ -113,11 +113,12 @@ export function Rediger({ id }: { id: string }) {
       )}
       {panel?.kind === 'tall' && setRow && set && (
         <Keypad key={panel.field} title={panel.field === 'kg' ? `Vekt, ${kgUnit(setRow.exercise)}` : FIELD[panel.field].name} unit={panel.field === 'kg' ? 'kg' : FIELD[panel.field].unit}
+          plates={panel.field === 'kg' ? (n) => plateText(scaleFor(loc, setRow.exercise), setRow.exercise.equipment, n) : undefined}
           decimals={panel.field === 'kg'} value={set[panel.field]} scale={panel.field === 'kg' ? scaleFor(loc, setRow.exercise) : { step: FIELD[panel.field].step }}
           onSave={async (n) => { await editSet(set, { [panel.field]: n }); setPanel({ kind: 'sett', set: set.id }); }} onClose={close} />
       )}
       {panel?.kind === 'ny' && exRow && (
-        <Keypad title={`Vekt, ${kgUnit(exRow.exercise)}`} unit="kg" decimals value={null} scale={scaleFor(loc, exRow.exercise)}
+        <Keypad title={`Vekt, ${kgUnit(exRow.exercise)}`} unit="kg" decimals value={null} scale={scaleFor(loc, exRow.exercise)} plates={(n) => plateText(scaleFor(loc, exRow.exercise), exRow.exercise.equipment, n)}
           onSave={async (kg) => { close(); await addSet(exRow.ex, { ...panel.values, kg }); }} onClose={close} />
       )}
       {panel?.kind === 'notat' && exRow && (

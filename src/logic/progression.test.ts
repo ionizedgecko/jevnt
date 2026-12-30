@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'vitest';
 import type { ExerciseType, Feel } from '../types';
-import { barPlates, goalText, type Input, type Past, propose } from './progression';
+import { barPlates, easier, goalText, pauseBetween, type Input, type Past, propose } from './progression';
 import { buildLoads } from './weights';
 
 const DAY = 86_400_000, NOW = 1000 * DAY;
@@ -32,7 +32,7 @@ describe('eksemplene i spesifikasjonen', () => {
   });
   it('Tungt og middels dagsform gir samme vekt og samme reps', () => {
     expect(ask([past(60, [8, 8, 7], 'tungt')])).toEqual([60, [8, 8, 7], 'tungt sist']);
-    expect(ask([past(60, [6, 5, 5], 'tungt')])).toEqual([60, [6, 5, 5], 'tungt sist']);
+    expect(ask([past(60, [6, 6, 5], 'tungt')])).toEqual([60, [6, 6, 5], 'tungt sist']);
     for (const f of ['lett', 'passe', 'tungt', null] as (Feel | null)[]) expect(ask([past(60, [8, 8, 7], f)], { readiness: 'middels' })).toEqual([60, [8, 8, 7], 'middels']);
   });
   it('uten svar gir én rep mer i det svakeste settet', () => {
@@ -48,12 +48,20 @@ describe('eksemplene i spesifikasjonen', () => {
   });
   it('når «Gjør vondt» fjernes, kreves én økt til på samme vekt', () => {
     const hurt = (days: number, extra = {}) => ({ ...past(60, [10, 10, 10], 'passe', { days, ...extra }), pain: true });
-    expect(ask([hurt(7)])).toEqual([60, [10, 10, 10], 'etter vondt']);
-    expect(ask([past(60, [10, 10, 10], 'passe'), hurt(12)])).toEqual([62.5, [6, 6, 6], 'øk']);
+    expect(ask([hurt(7)])).toEqual([52.5, [10, 10, 10], 'etter vondt']);
+    // Én økt på den lavere vekten mens markeringen sto, og så én til etter at den er fjernet.
+    const during = { ...past(52.5, [10, 10, 10], 'lett', { days: 4 }), marked: true };
+    expect(ask([during, hurt(7)])).toEqual([52.5, [10, 10, 10], 'etter vondt']);
+    expect(ask([past(52.5, [10, 10, 10], 'passe', { days: 3 }), during, hurt(7)])).toEqual([55, [6, 6, 6], 'øk']);
+    // Gjorde jeg den tyngre vekten likevel, gjelder fortsatt den lavere.
+    expect(ask([{ ...past(60, [10, 10, 10], 'lett', { days: 4 }), marked: true }, hurt(7)])[0]).toBe(52.5);
+    // Fjernet i dag, men det gjorde vondt på det andre stedet.
+    expect(ask([past(60, [10, 10, 10], 'passe')], { cleared: true })).toEqual([52.5, [10, 10, 10], 'etter vondt']);
     // En lett økt er ikke nok, og reglene som senker, går foran.
-    expect(ask([past(52.5, [10, 10], 'lett', { reduced: true, days: 4 }), hurt(9)])[2]).toBe('etter vondt');
-    expect(ask([hurt(16)])).toEqual([52.5, [10, 10, 10], 'pause14']);
-    expect(ask([hurt(7)], { readiness: 'dårlig' })).toEqual([52.5, [10, 10], 'dårlig']);
+    expect(ask([past(52.5, [10, 10], 'lett', { reduced: true, days: 4 }), hurt(9)])).toEqual([52.5, [10, 10, 10], 'etter vondt']);
+    expect(ask([hurt(16)])).toEqual([52.5, [10, 10, 10], 'etter vondt']);
+    expect(ask([hurt(30)])).toEqual([47.5, [10, 10, 10], 'pause28']);
+    expect(ask([hurt(7)], { readiness: 'dårlig' })).toEqual([52.5, [10, 10], 'etter vondt']);
   });
   it('pause gir lavere vekt', () => {
     expect(ask([past(60, [10, 10, 10], 'passe', { days: 16 })])[0]).toBe(52.5);
@@ -63,12 +71,30 @@ describe('eksemplene i spesifikasjonen', () => {
     expect(ask([past(60, [10, 10, 10], 'passe', { days: 30 })], { readiness: 'dårlig' })).toEqual([47.5, [10, 10], 'pause28']);
     expect(ask([past(60, [10, 10, 10], 'passe')], { readiness: 'dårlig' })).toEqual([52.5, [10, 10], 'dårlig']);
   });
-  it('«Gjør vondt» stopper alltid økning og viser alternativ, også sammen med en pause', () => {
-    const i: Input = { type: 'vekt', scale: { step: 2.5 }, phase: 'styrke', goal: G, now: NOW, pain: true, history: [past(60, [10, 10, 10], 'passe')] };
-    expect(propose(i)).toMatchObject({ kg: 60, amounts: [10, 10, 10], alternative: true });
-    expect(propose({ ...i, history: [past(60, [10, 10, 10], 'lett', { days: 16 })] })).toMatchObject({ kg: 52.5, alternative: true });
-    expect(propose({ ...i, history: [past(60, [8, 8, 8], 'lett')] })).toMatchObject({ kg: 60, amounts: [8, 8, 8] });
-    expect(propose({ ...i, history: [past(60, [6, 5, 5], 'passe')] })).toMatchObject({ kg: 60, amounts: [6, 5, 5] });
+  it('«Gjør vondt» gir lavere vekt og viser alternativet først', () => {
+    const hurt = (kg: number | null, n: number[], days = 7, o = {}) => ({ ...past(kg, n, 'passe', { days, ...o }), pain: true });
+    const i: Input = { type: 'vekt', scale: { step: 2.5 }, phase: 'styrke', goal: G, now: NOW, pain: true, history: [hurt(60, [10, 10, 10])] };
+    expect(propose(i)).toMatchObject({ kg: 52.5, amounts: [10, 10, 10], alternative: true, rest: false });
+    expect(propose({ ...i, history: [hurt(60, [6, 5, 5])] })).toMatchObject({ kg: 52.5, amounts: [6, 5, 5] });
+    // Den laveste vekten vinner fortsatt.
+    expect(propose({ ...i, history: [hurt(60, [10, 10, 10], 30)] })).toMatchObject({ kg: 47.5, alternative: true });
+    // Så lenge markeringen står, øker ingenting, og vekten går ikke lenger ned av seg selv.
+    expect(propose({ ...i, history: [{ ...past(52.5, [10, 10, 10], 'lett', { days: 4 }), marked: true }, hurt(60, [10, 10, 10])] })).toMatchObject({ kg: 52.5, amounts: [10, 10, 10], rest: false });
+    // To økter på rad: alternativet er hovedforslaget.
+    const twice = propose({ ...i, history: [hurt(52.5, [8, 8, 8], 4), hurt(60, [10, 10, 10])] });
+    expect(twice).toMatchObject({ kg: 45, rest: true, alternative: true });
+    expect(twice.reason).toContain('kontakt behandleren');
+    // Assistert: to steg mer hjelp.
+    expect(propose({ ...i, type: 'assistert', scale: { step: 5 }, history: [hurt(30, [8, 8, 8])] }).kg).toBe(40);
+    // Uten lettere vekt foreslås aldri den som gjorde vondt.
+    const scale = { loads: buildLoads(5, [{ kg: 2, count: 2 }], 1) };
+    expect(propose({ ...i, scale, history: [hurt(5, [8, 8, 8])] })).toMatchObject({ kg: null, rest: true });
+    expect(propose({ ...i, type: 'kroppsvekt', history: [hurt(null, [8, 8, 8])] })).toMatchObject({ kg: null, rest: true });
+    // Markert på det andre stedet: lettere her også, men bare én gang.
+    expect(propose({ ...i, history: [past(60, [8, 8, 8], 'passe')] }).kg).toBe(52.5);
+    expect(easier('vekt', { step: 2.5 }, 60)).toBe(52.5);
+    expect(easier('assistert', { step: 5 }, 30)).toBe(40);
+    expect(easier('vekt', scale, 5)).toBeNull();
   });
   it('rolig start', () => {
     const easy = { sets: 2, min: 10, max: 10 };
@@ -102,11 +128,95 @@ describe('eksemplene i spesifikasjonen', () => {
   });
 });
 
-test('to økter på rad under målet gir lavere vekt, én økt gjør det ikke', () => {
-  const bad = past(60, [6, 5, 5], 'tungt'), older = past(60, [5, 5, 6], 'tungt', { days: 14 });
-  expect(ask([bad, older])).toEqual([52.5, [6, 6, 6], 'nedsatt']);
-  expect(ask([bad, past(57.5, [5, 5, 5], 'tungt', { days: 14 })])[0]).toBe(60);
-  expect(ask([bad])[0]).toBe(60);
+test('for tungt: ned med en gang når svaret er Tungt, ellers etter to økter på rad', () => {
+  expect(ask([past(60, [3, 3, 2], 'tungt')])).toEqual([52.5, [6, 6, 6], 'for tungt']);
+  expect(ask([past(60, [6, 5, 5], 'tungt')])).toEqual([52.5, [6, 6, 6], 'for tungt']);
+  for (const f of ['passe', null] as (Feel | null)[]) {
+    expect(ask([past(60, [6, 5, 5], f)])[0]).toBe(60);
+    expect(ask([past(60, [6, 5, 5], f), past(60, [5, 5, 6], f, { days: 14 })])).toEqual([52.5, [6, 6, 6], 'nedsatt']);
+    expect(ask([past(60, [6, 5, 5], f), past(57.5, [5, 5, 5], f, { days: 14 })])[0]).toBe(60);
+  }
+  // Uten vekt å ta av blir ikke målet høyere enn det jeg klarte.
+  expect(ask([past(null, [4, 3, 3], 'tungt')], { type: 'kroppsvekt' })).toEqual([null, [4, 3, 3], 'for tungt']);
+});
+
+describe('pause', () => {
+  const at = (...days: number[]) => days.map((d) => NOW - d * DAY);
+  it('14–27 dager måles fra siste styrkeøkt, uansett øvelse', () => {
+    expect(ask([past(60, [10, 10, 10], 'passe', { days: 14 })], { strength: at(14, 7) })).toEqual([62.5, [6, 6, 6], 'øk']);
+    expect(ask([past(60, [10, 10, 10], 'passe', { days: 14 })], { strength: at(14) })[2]).toBe('pause14');
+    // Etter en pause gjelder den også øvelsene i den andre økten.
+    expect(ask([past(60, [10, 10, 10], 'passe', { days: 23 })], { strength: at(23, 20, 3) })).toEqual([52.5, [10, 10, 10], 'pause14']);
+  });
+  it('28 dager gjelder også når bare øvelsen har vært borte', () => {
+    const weekly = at(28, 21, 14, 7);
+    expect(ask([past(60, [10, 10, 10], 'passe', { days: 28 })], { strength: weekly })).toEqual([47.5, [10, 10, 10], 'pause28']);
+    expect(ask([past(60, [10, 10, 10], 'passe', { days: 27 })], { strength: weekly })[2]).toBe('øk');
+  });
+  it('teller kalenderdager, uansett klokkeslett', () => {
+    const noon = new Date(2027, 2, 1, 7).getTime(), late = new Date(2027, 1, 15, 21).getTime();
+    expect(pauseBetween(late, noon, []).part).toBe(10);
+    expect(pauseBetween(late, new Date(2027, 1, 28, 23).getTime(), []).part).toBe(0);
+  });
+  it('Lett etter pausen gir ett steg per økt med samme reps til gammel vekt', () => {
+    const before = past(60, [8, 8, 8], 'passe', { days: 40 });
+    const strength = at(40, 20, 17, 13, 10, 7, 4);
+    const one = past(52.5, [8, 8, 8], 'lett', { days: 20 }), two = past(55, [8, 8, 8], 'lett', { days: 13 });
+    expect(ask([past(52.5, [8, 8, 8], 'lett', { days: 7 }), { ...before, at: NOW - 25 * DAY }], { strength: at(25, 7, 3) })).toEqual([55, [8, 8, 8], 'tilbake']);
+    expect(ask([two, one, before], { strength })).toEqual([57.5, [8, 8, 8], 'tilbake']);
+    expect(ask([past(60, [8, 8, 8], 'lett'), two, one, before], { strength })).toEqual([60, [9, 9, 9], 'én til']);
+    expect(ask([{ ...two, sets: past(55, [8, 8, 8], 'passe').sets }, one, before], { strength })).toEqual([55, [9, 9, 9], 'én til']);
+    expect(ask([two, one, before], { strength, readiness: 'middels' })[2]).toBe('middels');
+    expect(ask([two, { ...one, pain: true }, before], { strength })[2]).toBe('én til');
+    expect(ask([two, one, { ...before, pain: true }], { strength })[2]).toBe('én til');
+  });
+  it('gjelder også tidligere vekter, som er fra før en pause', () => {
+    const o = { reference: { kg: 60, text: '' } };
+    expect(ask([past(47.5, [6, 6, 6], 'lett')], o)).toEqual([50, [6, 6, 6], 'tilbake']);
+    expect(ask([past(47.5, [6, 6, 6], 'passe')], o)).toEqual([47.5, [7, 7, 7], 'én til']);
+  });
+});
+
+describe('står stille', () => {
+  const still = (days: number, n = [8, 8, 8], o = {}) => ({ ...past(60, n, 'tungt', { days }), ...o });
+  const stuck = (history: Past[], o: Partial<Input> = {}) => propose({ type: 'vekt', scale: { step: 2.5 }, phase: 'styrke', goal: G, now: NOW, history, ...o });
+  it('sier fra etter tre vanlige økter på rad uten flere reps', () => {
+    expect(stuck([still(4), still(7), still(11)]).stuck).toBe(true);
+    expect(stuck([still(4), still(7)]).stuck).toBeFalsy();
+    expect(stuck([still(4, [9, 8, 8]), still(7), still(11)]).stuck).toBeFalsy();
+    expect(stuck([still(4), still(7, [8, 7, 7]), still(11)]).stuck).toBe(true);
+    expect(stuck([still(4), still(7), { ...past(57.5, [8, 8, 8], 'tungt', { days: 11 }) }]).stuck).toBeFalsy();
+  });
+  it('teller ikke dårlige eller middels dager', () => {
+    expect(stuck([still(4), still(7, [8, 8, 8], { readiness: 'middels' }), still(9)]).stuck).toBeFalsy();
+    expect(stuck([still(4), still(7, [6, 6, 6], { readiness: 'middels' }), still(9), still(12)]).stuck).toBe(true);
+    expect(stuck([still(4), still(7), still(11)], { readiness: 'middels' }).stuck).toBeFalsy();
+  });
+  it('valget følges, og tellingen starter på nytt', () => {
+    const h = [still(4), still(7), still(11)];
+    expect(stuck(h, { chose: 'fortsett' })).toMatchObject({ kg: 60, rule: 'tungt sist' });
+    expect(stuck(h, { chose: 'fortsett' }).stuck).toBeFalsy();
+    expect(stuck(h, { chose: 'ned' })).toMatchObject({ kg: 57.5, amounts: [8, 8, 8], rule: 'ned ett steg' });
+    expect(stuck([still(4), still(7, [8, 8, 8], { chose: true }), still(11), still(14)]).stuck).toBeFalsy();
+    expect(stuck([still(4), still(7), still(11, [8, 8, 8], { chose: true }), still(14)]).stuck).toBe(true);
+  });
+  it('gjelder ikke når vekten skal opp, eller når jeg gjør 20 rolige reps på den tyngste', () => {
+    const up = [4, 7, 11].map((d) => past(60, [10, 10, 10], 'passe', { days: d }));
+    expect(stuck(up)).toMatchObject({ rule: 'øk' });
+    expect(stuck(up).stuck).toBeFalsy();
+    const top = [4, 7, 11].map((d) => past(10, [20, 20, 20], 'passe', { days: d }));
+    expect(stuck(top, { scale: { loads: buildLoads(10, [], 1) } }).stuck).toBeFalsy();
+  });
+});
+
+test('floor press på den tyngste vekten: opp til 20 reps, så roligere tempo, aldri mer vekt', () => {
+  const scale = { loads: buildLoads(2, [{ kg: 1, count: 8 }], 2) }, goal = { sets: 3, min: 10, max: 15 };
+  const h = (n: number[]) => propose({ type: 'vekt', scale, phase: 'styrke', goal, now: NOW, history: [past(6, n, 'passe', { goal })] });
+  for (let n = 15; n < 20; n++) expect(h([n, n, n])).toMatchObject({ kg: 6, amounts: [n + 1, n + 1, n + 1] });
+  expect(h([20, 20, 20])).toMatchObject({ kg: 6, amounts: [20, 20, 20] });
+  expect(h([20, 20, 20]).reason).toContain('senk på 3 sekunder');
+  // Målet går ikke ned igjen selv om ett sett havner under 15.
+  expect(h([17, 16, 14])).toMatchObject({ kg: 6, amounts: [17, 17, 15] });
 });
 
 test('korte og lette økter er ikke grunnlag, men teller som sist', () => {

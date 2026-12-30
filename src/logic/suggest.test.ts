@@ -1,30 +1,27 @@
 import { expect, test } from 'vitest';
-import { lightMode, lightSets, reason, suggestSet, type SuggestInput } from './suggest';
+import { lightMode, lightSets, suggestSet, type SuggestInput } from './suggest';
 
-const set = (kg: number | null, reps: number | null, meters: number | null = null) => ({ kg, reps, meters, seconds: null, type: 'arbeid' as const });
-const base: SuggestInput = { type: 'vekt', goal: { min: 10, max: 10 }, index: 0, current: [], last: [], scale: { step: 2.5 } };
+const base: SuggestInput = { type: 'vekt', scale: { step: 2.5 }, proposal: { kg: 60, amounts: [9, 9, 8] }, index: 0, current: [] };
 
-test('uten historikk er vekten tom og reps er målet', () => {
-  expect(suggestSet(base)).toEqual({ kg: null, reps: 10, meters: null, seconds: null });
-  expect(reason(base, true)).toContain('omtrent 4 reps igjen');
-});
-test('samme som sist, sett for sett', () => {
-  const last = [set(60, 10), set(60, 9), set(57.5, 8)];
-  expect(suggestSet({ ...base, last, index: 2 })).toMatchObject({ kg: 57.5, reps: 8 });
-  expect(suggestSet({ ...base, last: last.slice(0, 2), index: 2 })).toMatchObject({ kg: 60, reps: 9 });
+test('forslaget gjelder sett for sett', () => {
+  expect(suggestSet(base)).toEqual({ kg: 60, reps: 9, meters: null, seconds: null });
+  expect(suggestSet({ ...base, index: 2 })).toMatchObject({ kg: 60, reps: 8 });
+  expect(suggestSet({ ...base, index: 4 })).toMatchObject({ reps: 8 });
+  expect(suggestSet({ ...base, proposal: { kg: null, amounts: [6] } }).kg).toBeNull();
 });
 test('vekten jeg nettopp brukte, følger med til neste sett', () => {
-  expect(suggestSet({ ...base, last: [set(60, 10)], current: [set(65, 8)], index: 1 })).toMatchObject({ kg: 65, reps: 10 });
+  expect(suggestSet({ ...base, current: [{ kg: 65, completedAt: 1 }], index: 1 })).toMatchObject({ kg: 65, reps: 9 });
 });
-test('tidligere vekt gir 20 % lavere forslag, rundet ned', () => {
-  const reference = { kg: 60, text: '3 × 12', unconfirmed: true };
-  expect(suggestSet({ ...base, reference }).kg).toBe(47.5);
-  expect(reason({ ...base, reference }, true)).toContain('ubekreftet');
-  expect(suggestSet({ ...base, reference, last: [set(50, 8)] }).kg).toBe(50);
+test('gjør det vondt i økten, blir resten av settene lettere, men bare én gang', () => {
+  expect(suggestSet({ ...base, painAt: 5 }).kg).toBe(52.5);
+  expect(suggestSet({ ...base, current: [{ kg: 60, completedAt: 1 }], painAt: 5, index: 1 }).kg).toBe(52.5);
+  expect(suggestSet({ ...base, current: [{ kg: 60, completedAt: 1 }, { kg: 52.5, completedAt: 9 }], painAt: 5, index: 2 }).kg).toBe(52.5);
+  expect(suggestSet({ ...base, type: 'assistert', scale: { step: 5 }, proposal: { kg: 30, amounts: [8] }, painAt: 5 }).kg).toBe(40);
+  expect(suggestSet({ ...base, scale: { loads: [{ kg: 60, perSide: [] }] }, painAt: 5 }).kg).toBeNull();
 });
 test('kroppsvekt har aldri kg, og bæring har meter', () => {
-  expect(suggestSet({ ...base, type: 'kroppsvekt' }).kg).toBeNull();
-  expect(suggestSet({ ...base, type: 'distanse', goal: { min: 20, max: 30 }, last: [set(20, null, 25)] })).toEqual({ kg: 20, reps: null, meters: 25, seconds: null });
+  expect(suggestSet({ ...base, type: 'kroppsvekt', proposal: { kg: null, amounts: [8] } })).toMatchObject({ kg: null, reps: 8 });
+  expect(suggestSet({ ...base, type: 'distanse', proposal: { kg: 20, amounts: [25] } })).toEqual({ kg: 20, reps: null, meters: 25, seconds: null });
 });
 test('beinpress 100 kg, steg 5: lette sett 50 × 8 og 75 × 4', () => {
   expect(lightSets(100, 'vekt', { step: 5 }, 'full')).toEqual([{ kg: 50, reps: 8 }, { kg: 75, reps: 4 }]);

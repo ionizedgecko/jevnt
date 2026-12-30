@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { num, parseNum } from '../logic/format';
-import { platesFor, type Scale, stepWeight } from '../logic/weights';
+import { type Scale, stepWeight } from '../logic/weights';
 import { Sheet } from './Sheet';
 
 interface Props {
@@ -8,11 +8,13 @@ interface Props {
   onSave: (n: number) => void; onClose: () => void;
   /** Endre vektsteget for øvelsen. Mangler når vektene regnes ut fra skivene. */
   onStep?: (step: number) => void;
+  /** Skivene for vekten som er skrevet inn. */
+  plates?: (kg: number | null) => string | null;
 }
 
 export const STEPS = [0.5, 1, 1.25, 2, 2.5, 5, 10];
 
-export function Keypad({ title, unit, value, scale, decimals, onSave, onClose, onStep }: Props) {
+export function Keypad({ title, unit, value, scale, decimals, onSave, onClose, onStep, plates }: Props) {
   const [text, setText] = useState(value === null ? '' : num(value));
   const [fresh, setFresh] = useState(true);
   const [steps, setSteps] = useState(false);
@@ -28,8 +30,7 @@ export function Keypad({ title, unit, value, scale, decimals, onSave, onClose, o
   const erase = () => { setText(fresh ? '' : text.slice(0, -1)); setFresh(false); };
   const step = (dir: 1 | -1) => { setText(num(stepWeight(scale, current ?? 0, dir))); setFresh(true); };
 
-  const plates = current === null ? null : platesFor(scale, current);
-  const loads = 'loads' in scale ? scale.loads : null;
+  const note = plates?.(current);
   return (
     <Sheet title={title} onClose={onClose}>
       <div class="row">
@@ -37,13 +38,7 @@ export function Keypad({ title, unit, value, scale, decimals, onSave, onClose, o
         <output class="keypad-value grow" aria-live="polite">{text || '–'} <small>{unit}</small></output>
         <button class="step" aria-label="Mer" onClick={() => step(1)}>+</button>
       </div>
-      {loads && current !== null && (
-        <p class="small muted center">
-          {plates
-            ? plates.length ? `På hver side: ${group(plates)}` : 'Uten skiver'
-            : `Kan ikke bygges med skivene dine. Nærmeste under: ${num(loads.findLast((l) => l.kg <= current)?.kg ?? loads[0]!.kg)} kg`}
-        </p>
-      )}
+      {note && <p class="small muted center">{note}</p>}
       {onStep && 'step' in scale && !steps && (
         <button class="plain small" onClick={() => setSteps(true)}>Vektsteg: {num(scale.step)} kg. Endre</button>
       )}
@@ -61,10 +56,4 @@ export function Keypad({ title, unit, value, scale, decimals, onSave, onClose, o
       <button class="primary wide" disabled={current === null} onClick={() => current !== null && onSave(current)}>Bruk</button>
     </Sheet>
   );
-}
-
-function group(plates: number[]): string {
-  const counts = new Map<number, number>();
-  for (const p of plates) counts.set(p, (counts.get(p) ?? 0) + 1);
-  return [...counts].map(([kg, n]) => `${n} × ${num(kg)} kg`).join(' + ');
 }

@@ -40,11 +40,13 @@ test('økning krever øvre repsgrense i alle sett og ikke Tungt', () => {
   expect(mayIncrease([10, 9, 10], 3, 10, 'lett')).toBe(false);
   expect(mayIncrease([10, 10], 3, 10, 'lett')).toBe(false);
 });
-test('setningen er et råd som passer øvelsen, og lover ikke at appen endrer noe', () => {
-  expect(feelText('lett', 'rolig', 'vekt', 10)).toBe('Akkurat riktig i rolig start. Behold vekten.');
+test('setningen sier hva neste forslag blir', () => {
+  expect(feelText('lett', 'rolig', 'vekt', 10)).toBe('Akkurat riktig i rolig start. Neste forslag er samme vekt.');
   expect(feelText('tungt', 'rolig', 'assistert', 8)).toContain('mer hjelp');
-  expect(feelText('passe', 'styrke', 'kroppsvekt', 12)).not.toContain('vekten');
-  for (const f of ['tungt', 'passe', 'lett'] as const) for (const p of ['rolig', 'styrke'] as const) for (const t of ['vekt', 'assistert', 'kroppsvekt'] as const) {
-    expect(feelText(f, p, t, 10)).not.toMatch(/appen|automatisk|senkes|økes/i);
-  }
+  expect(feelText('tungt', 'styrke', 'vekt', 10)).toBe('Nær grensen i dag. Vekten øker ikke neste gang.');
+  expect(feelText('passe', 'styrke', 'vekt', 10)).toContain('mer vekt når alle settene når 10');
+  expect(feelText('passe', 'styrke', 'kroppsvekt', 12)).not.toContain('vekt');
+});
+test('setningen lover aldri mer vekt når noe stopper økningen', () => {
+  for (const s of ['vondt', 'lett', 'tyngst', 'gammel'] as const) for (const f of ['tungt', 'passe', 'lett'] as const) for (const p of ['rolig', 'styrke'] as const) expect(feelText(f, p, 'vekt', 10, s)).not.toContain('mer vekt');
 });

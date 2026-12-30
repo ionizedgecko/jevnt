@@ -39,9 +39,15 @@ export const addSet = (ex: SessionExercise, values: SetValues) => edit(ex.sessio
   });
 });
 
+/** En økt lagt inn i etterkant fjerner ikke «Gjør vondt» fra en tidligere økt. */
+async function withMark(s: Session, e: SessionExercise): Promise<SessionExercise> {
+  const exercise = await db.exercises.get(e.exerciseId);
+  return exercise ? { ...e, marked: (await exerciseHistory(s, exercise, s.startedAt)).pain } : e;
+}
+
 export const addExerciseTo = (sessionId: string, exerciseId: string) => edit(sessionId, async (s) => {
   const list = await sessionExercises(sessionId);
-  const e = newExercise(s, exerciseId, list.length);
+  const e = await withMark(s, newExercise(s, exerciseId, list.length));
   await db.sessionExercises.add({ ...e, plannedSets: 0, targets: { ...e.targets, restSec: await restFor(s.locationId, exerciseId, e.targets.restSec) } });
 });
 
@@ -88,7 +94,10 @@ export async function setTime(sessionId: string, startedAt: number, endedAt: num
     if (!editable(s)) return;
     const moved = startedAt - s.startedAt;
     await patchSession(sessionId, { startedAt, endedAt, ...(s.status === 'fullført' ? { editedAt: Date.now() } : {}) });
-    if (moved) await db.sets.where('sessionId').equals(sessionId).modify((x) => { x.completedAt += moved; });
+    if (moved) {
+      await db.sets.where('sessionId').equals(sessionId).modify((x) => { x.completedAt += moved; });
+      await db.sessionExercises.where('sessionId').equals(sessionId).modify((x) => { if (x.clearedAt) x.clearedAt += moved; });
+    }
     await refreshBonus([s.startedAt, startedAt]);
     await setNext(chain);
   });
@@ -96,7 +105,7 @@ export async function setTime(sessionId: string, startedAt: number, endedAt: num
 
 /** Starter en økt jeg gjorde tidligere, som utkast. Den teller ikke før den lagres. */
 export async function createDraft(locationId: string, workoutId: string | null, startedAt: number, endedAt: number | null): Promise<string> {
-  return db.transaction('rw', [db.sessions, db.sessionExercises, db.settings, db.workoutTemplates, db.templateExercises, db.trainingBlocks, db.locations], async () => {
+  return db.transaction('rw', [db.sessions, db.sessionExercises, db.settings, db.workoutTemplates, db.templateExercises, db.trainingBlocks, db.locations, db.sets, db.exercises], async () => {
     const earlier = (await db.sessions.toArray()).filter((s) => s.startedAt < startedAt);
     const workout = workoutId ? await db.workoutTemplates.get(workoutId) : undefined;
     const blocks = await db.trainingBlocks.orderBy('start').toArray();
@@ -106,7 +115,7 @@ export async function createDraft(locationId: string, workoutId: string | null, 
       blockId: (blocks.findLast((b) => b.start <= startedAt) ?? blocks[0])?.id ?? null, rating: null, note: '', currentIndex: 0, restEndsAt: null,
     };
     await db.sessions.add(session);
-    if (workout) await db.sessionExercises.bulkAdd((await db.templateExercises.where('workoutId').equals(workout.id).sortBy('order')).map((t, i) => newExercise(session, t.exerciseId, i, t)));
+    if (workout) await db.sessionExercises.bulkAdd(await Promise.all((await db.templateExercises.where('workoutId').equals(workout.id).sortBy('order')).map((t, i) => withMark(session, newExercise(session, t.exerciseId, i, t)))));
     return session.id;
   });
 }

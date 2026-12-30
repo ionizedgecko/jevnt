@@ -152,6 +152,7 @@ nav.tabs a[aria-current="page"] { color: var(--accent); }
 
 .feels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .feels button { min-height: 76px; padding: .5rem .25rem; border-radius: 18px; }
+.feels button.flat { min-height: 52px; }
 .feels small { display: block; font-size: .875rem; font-weight: 400; color: var(--muted); }
 .feels button[aria-pressed="true"] small { color: var(--on-pick-muted); }
 
@@ -175,6 +176,7 @@ nav.tabs a[aria-current="page"] { color: var(--accent); }
 .steps .done { background: var(--mid); }
 .steps .now { background: var(--accent); }
 .facts { display: grid; gap: .3rem; }
+.why { color: var(--text); }
 .sets { display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr); }
 .set-line { margin: 0; padding: .4rem 0; min-height: 46px; color: var(--soft); }
 .set-line.muted { color: var(--muted); font-weight: 400; }

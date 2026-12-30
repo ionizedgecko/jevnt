@@ -8,16 +8,20 @@ import { ExerciseArt, GuideSheet } from '../../components/ExerciseArt';
 import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { unlockAudio } from '../../components/signal';
-import { dayText, goalText, kgUnit, setText } from '../../components/text';
+import { dayText, goalText, kgUnit, plateText, setsText, setText } from '../../components/text';
+import { LOADS } from '../../data/joints';
 import { db } from '../../db/db';
 import { exerciseHistory } from '../../db/history';
-import { completeSet, patchExercise, patchSession, patchSet, setStep, swapExercise, undoSet, type SetValues } from '../../db/sessions';
+import { clearPain, completeSet, patchExercise, patchSession, patchSet, setStep, swapExercise, undoSet, type SetValues } from '../../db/sessions';
+import { alternativesFor, readinessOf, soreJoints } from '../../logic/form';
 import { kg, num } from '../../logic/format';
+import { equipmentAt } from '../../logic/place';
 import { goalFor } from '../../logic/plan';
 import { feelOf } from '../../logic/feel';
-import { lightMode, lightSets, reason, suggestSet } from '../../logic/suggest';
+import { propose } from '../../logic/progression';
+import { lightMode, lightSets, suggestSet } from '../../logic/suggest';
 import { type Scale, scaleFor, stepWeight } from '../../logic/weights';
-import type { Exercise, Location, Session, SessionExercise, SetRow, SetType } from '../../types';
+import type { Exercise, Joint, Location, Session, SessionExercise, SetRow, SetType } from '../../types';
 import { PainSheet } from './PainSheet';
 import { SetSheet } from './SetSheet';
 
@@ -30,6 +34,10 @@ export const FIELD: Record<Exclude<Field, 'kg'>, { unit: string; name: string; s
   reps: { unit: 'reps', name: 'Reps', step: 1 }, meters: { unit: 'm', name: 'Meter', step: 5 }, seconds: { unit: 'sek', name: 'Sekunder', step: 5 },
 };
 
+/** «Gjør vondt» fra en tidligere økt, når jeg ikke har fjernet den. */
+export const markOf = (ex: SessionExercise): { joint: Joint | null } | null => (ex.clearedAt ? null : ex.marked ?? null);
+const inJoint = (j: Joint | null | undefined) => (j ? ` (${j})` : '');
+
 interface Props { hideArt: boolean; session: Session; ex: SessionExercise; exercise: Exercise; loc: Location; sets: SetRow[];
   header: ComponentChildren; mini: ComponentChildren; next: { action: string; onClick: () => void; skip?: { action: string; onClick: () => void } };
   swipe: { onTouchStart: (e: TouchEvent) => void; onTouchEnd: (e: TouchEvent) => void };
@@ -40,19 +48,48 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   const [editing, setEditing] = useState<{ slot: number; field: Field } | null>(null);
   const [panel, setPanel] = useState<'smerte' | 'bytt' | 'notat' | 'bilder' | 'guide' | null>(null);
   const [opened, setOpened] = useState<number | null>(null);
-  // Økter som var i gang da appen ble oppdatert, mangler `prior`.
-  const found = useLive(async () => (ex.prior ? null : exerciseHistory(session, exercise)), [session.id, exercise.id, !ex.prior]);
-  const history = ex.prior ?? found;
-  if (!history) return <main>{header}</main>;
+  const [anyway, setAnyway] = useState(false);
+  // Økter som var i gang da appen ble oppdatert, mangler grunnlaget for forslaget.
+  const ready = !!ex.prior?.past;
+  const found = useLive(async () => (ready ? null : exerciseHistory(session, exercise)), [session.id, exercise.id, ready]);
+  const history = ready ? ex.prior : found;
+  const others = useLive(async () => {
+    const list = await db.exercises.bulkGet(exercise.alternatives);
+    const inSession = (await db.sessionExercises.where('sessionId').equals(session.id).toArray()).filter((e) => e.plannedSets > 0).map((e) => e.exerciseId);
+    const all = list.filter((e) => e !== undefined);
+    const hurting = await Promise.all(all.map(async (e) => ((await exerciseHistory(session, e)).pain ? [e.id] : [])));
+    return { all, inSession, hurting: hurting.flat() };
+  }, [session.id, exercise.id]);
+  if (!history || !others) return <main>{header}</main>;
 
   const slots = Math.max(ex.plannedSets, ...sets.map((s) => s.order + 1), 0);
   const goal = goalFor(ex.targets, session.phase);
   const scale = scaleFor(loc, exercise);
-  const reference = loc.references[exercise.id];
   const bySlot = new Map(sets.map((s) => [s.order, s]));
   const work = sets.filter((s) => s.type === 'arbeid');
   const amountField: Exclude<Field, 'kg'> = exercise.type === 'distanse' ? 'meters' : exercise.type === 'tid' ? 'seconds' : 'reps';
   const hasKg = exercise.type !== 'kroppsvekt';
+
+  const marked = ready ? markOf(ex) : ex.clearedAt ? null : history.pain;
+  const readiness = readinessOf(session.form);
+  const proposal = propose({
+    type: exercise.type, scale, phase: session.phase, goal, now: session.startedAt, history: history.past ?? [], strength: history.strength ?? [], readiness,
+    pain: !!marked, cleared: !!ex.clearedAt, chose: ex.chose, reference: loc.references[exercise.id],
+  });
+  const sore = soreJoints(session.form, LOADS[exercise.id] ?? []);
+  const hurting = ex.pain ?? marked;
+  const choices = alternativesFor(exercise, others.all, {
+    available: equipmentAt(loc.id), inSession: others.inSession, hurting: others.hurting, loads: LOADS,
+    joints: [...(session.form && session.form.body !== 'god' ? session.form.joints : []), ...(hurting?.joint ? [hurting.joint] : [])],
+  });
+  const showOther = work.length === 0 && (!!hurting || !!sore);
+  /** Alternativet er hovedforslaget. Jeg kan gjøre øvelsen likevel. */
+  const resting = showOther && !anyway && (!!proposal.rest || !!sore?.rest);
+  const otherText = proposal.rest ? proposal.reason : sore?.rest ? `Ikke belast ${sore.joints.join(' eller ')} i dag, og ta kontakt med behandleren din.`
+    : ex.pain ? `Markert i dag: gjør vondt${inJoint(ex.pain.joint)}.` : marked ? `Markert med «Gjør vondt»${inJoint(marked.joint)}.` : `Vondt i ${sore?.joints.join(' og ')} i dag, og øvelsen belaster det.`;
+  const swapTo = async (id: string) => { await patchSession(session.id, { currentIndex: await swapExercise(session, ex, id) }); };
+  const showStuck = !!proposal.stuck && work.length === 0 && !resting && !ex.pain;
+  const oneDown = proposal.kg === null ? null : stepWeight(scale, proposal.kg, exercise.type === 'assistert' ? 1 : -1);
 
   let workIndex = 0;
   let carried: number | null | undefined;
@@ -60,7 +97,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
     const done = bySlot.get(slot);
     const draft = drafts[slot] ?? {};
     const type = done?.type ?? draft.type ?? 'arbeid';
-    const s = suggestSet({ type: exercise.type, goal, index: workIndex, current: work.filter((w) => w.order < slot), last: history.last, reference, scale });
+    const s = suggestSet({ type: exercise.type, scale, proposal, index: workIndex, current: work.filter((w) => w.order < slot), painAt: ex.pain?.at });
     // En vekt jeg har skrevet inn, følger med til de neste settene.
     if (carried !== undefined && type === 'arbeid' && !done) s.kg = carried;
     const { type: _type, ...typed } = draft;
@@ -108,6 +145,8 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   const nameOf = (r: (typeof rows)[number]) => (r.type === 'arbeid' ? `Sett ${r.number}` : LINE_NAME[r.type]);
   const amountUnit = `${FIELD[amountField].unit}${exercise.perSide ? ' per side' : ''}`;
   const kgName = kgUnit(exercise);
+  const target = (r: (typeof rows)[number]) => !!proposal.orMore && r.type === 'arbeid' && !drafts[r.slot]?.reps && r.values.kg === proposal.kg;
+  const heaviest = hasKg && active === undefined && work.at(-1)?.kg !== null && work.at(-1)?.kg !== undefined && stepWeight(scale, work.at(-1)!.kg!, exercise.type === 'assistert' ? -1 : 1) === work.at(-1)!.kg;
 
   return (
     <>
@@ -117,17 +156,34 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
           <h1>{exercise.name}</h1>
           <p class="soft body">Mål: {goalText({ ...goal, sets: ex.plannedSets || goal.sets }, exercise.type, exercise.perSide)}, skal kjennes {session.phase === 'rolig' ? 'lett' : 'passe'}</p>
         </div>
-        <ExerciseArt id={exercise.id} name={exercise.name} hidden={hideArt} onOpen={() => setPanel('guide')} />
+        {showOther && (
+          <section class="panel" aria-label="Alternativ øvelse">
+            <p class="warn">{otherText}</p>
+            {choices.length > 0 && !resting && choices.slice(0, 1).map((c) => <button key={c.id} class="wide" onClick={() => swapTo(c.id)}>Bytt til {c.name}</button>)}
+            {choices.length === 0 && <p class="soft small">Ingen av alternativene passer her i dag. Hopp gjerne over øvelsen.</p>}
+            {marked && !ex.pain && <button class="plain" onClick={() => clearPain(ex, true)}>Gjør ikke vondt lenger</button>}
+          </section>
+        )}
+        <ExerciseArt id={exercise.id} name={exercise.name} hidden={hideArt || showOther || showStuck} onOpen={() => setPanel('guide')} />
         <div class="facts small muted">
-          {ex.pain && <p class="warn">Markert: gjør vondt{ex.pain.joint ? ` (${ex.pain.joint})` : ''}. Ikke øk vekten.</p>}
-          {!ex.pain && history.pain && <p class="warn">Forrige gang gjorde denne vondt{history.pain.joint ? ` (${history.pain.joint})` : ''}. Vurder et alternativ.</p>}
-          {history.last.length > 0 && <p class="soft">Sist, {dayText(history.lastAt!)}: {history.last.map(setText).join(', ')}</p>}
-          {work.length === 0 && <p>{reason({ type: exercise.type, last: history.last, reference, scale }, session.phase === 'rolig')}</p>}
-          {work.length === 0 && light.length > 0 && <p class="soft">Lette sett først: {light.map((l) => `${kg(l.kg)}${exercise.type === 'assistert' ? ' hjelp' : ''} × ${l.reps}`).join(', ')}</p>}
+          {work.length > 0 && ex.pain && <p class="warn">Markert i dag: gjør vondt{inJoint(ex.pain.joint)}. {hasKg ? 'Resten av settene er lettere.' : 'Ta det roligere, eller stopp.'}</p>}
+          {history.last.length > 0 && <p class="soft">Sist, {dayText(history.lastAt!)}: {setsText(history.last)}</p>}
+          {work.length === 0 && !resting && <p class="why">{ex.pain ? (active?.values.kg === null && hasKg ? 'Det finnes ingen lettere vekt. Bytt gjerne øvelse.' : `Gjør vondt i dag: ${exercise.type === 'assistert' ? 'mer hjelp' : hasKg ? 'lavere vekt' : 'ta det roligere'}.`) : proposal.rest ? 'Gjør du den likevel, er vekten lavere.' : proposal.reason.replaceAll(' %', '\u00a0%')}</p>}
+          {work.length === 0 && !resting && light.length > 0 && <p class="soft">Lette sett først: {light.map((l) => `${kg(l.kg)}${exercise.type === 'assistert' ? ' hjelp' : ''} × ${l.reps}`).join(', ')}</p>}
           {history.note && <p class="soft">Notat fra sist: {history.note}</p>}
         </div>
 
-        <section class="sets" aria-label="Sett">
+        {showStuck && (
+          <section class="panel" aria-label="Øvelsen står stille">
+            <p>Tre økter på rad uten flere reps. Hva vil du gjøre?</p>
+            <button onClick={() => patchExercise(ex.id, { chose: 'fortsett' })}>Fortsett som nå</button>
+            {oneDown !== null && oneDown !== proposal.kg && <button onClick={() => { setDrafts({}); void patchExercise(ex.id, { chose: 'ned' }); }}>Gå til {num(oneDown)} {kgName}, og bygg opp igjen</button>}
+            <button onClick={() => setPanel('bytt')}>Bytt øvelse</button>
+          </section>
+        )}
+        {ex.chose && work.length === 0 && <button class="plain small how" onClick={() => patchExercise(ex.id, { chose: null })}>Angre valget: {ex.chose === 'ned' ? 'ett steg ned' : 'fortsett som nå'}</button>}
+
+        {!resting && <section class="sets" aria-label="Sett">
           {rows.map((r) => (r.done ? (
             <button key={r.slot} class="item set-line" aria-label={`${nameOf(r)} fullført, ${setText(r.done)}. Trykk for å endre`} onClick={() => setOpened(r.slot)}>
               <span>{nameOf(r)}</span>
@@ -144,21 +200,22 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
                 <div key={field} class="adjuster">
                   <button class="step" aria-label={field === 'kg' ? 'Mindre vekt' : `Færre ${FIELD[field].name.toLowerCase()}`} onClick={() => nudge(r, field, -1)}>−</button>
                   <button class="number" aria-label={`${field === 'kg' ? 'Vekt' : FIELD[field].name} i sett ${r.slot + 1}`} onClick={() => setEditing({ slot: r.slot, field })}>
-                    <b>{r.values[field] === null ? '–' : num(r.values[field]!)}</b> <small>{field === 'kg' ? kgName : amountUnit}</small>
+                    <b>{r.values[field] === null ? '–' : num(r.values[field]!)}</b> <small>{field === 'kg' ? kgName : `${amountUnit}${target(r) ? ' eller flere' : ''}`}</small>
                   </button>
                   <button class="step" aria-label={field === 'kg' ? 'Mer vekt' : `Flere ${FIELD[field].name.toLowerCase()}`} onClick={() => nudge(r, field, 1)}>+</button>
                 </div>
               ))}
+              {hasKg && plateText(scale, exercise.equipment, r.values.kg) && <p class="small muted center">{plateText(scale, exercise.equipment, r.values.kg)}</p>}
             </div>
           ) : (
-            <div key={r.slot} class="item set-line muted"><span>{nameOf(r)}</span><span class="nowrap">{r.values.kg === null && hasKg ? '' : setText({ ...r.values, kg: hasKg ? r.values.kg : null })}</span></div>
+            <div key={r.slot} class="item set-line muted"><span>{nameOf(r)}</span><span class="nowrap">{r.values.kg === null && hasKg ? '' : setText({ ...r.values, kg: hasKg ? r.values.kg : null })}{target(r) ? ' eller flere' : ''}</span></div>
           )))}
           <div class="row">
             <button class="plain small" onClick={() => patchExercise(ex.id, { plannedSets: slots + 1 })}>+ Sett</button>
             <button class="plain small" disabled={!lastRow || !!lastRow.done} onClick={() => patchExercise(ex.id, { plannedSets: slots - 1 })}>− Sett</button>
             <button class="plain small push" onClick={() => db.settings.update('app', { hideArt: !hideArt, updatedAt: Date.now() })}>{hideArt ? 'Vis bilder' : 'Skjul bilder'}</button>
           </div>
-        </section>
+        </section>}
         <p class="small muted">{exercise.cue}</p>
       </main>
       <div class="foot last">
@@ -168,14 +225,19 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
           <button class="plain" onClick={() => setPanel('notat')}>{ex.note ? 'Notat ✓' : 'Notat'}</button>
           <button class="plain warn" onClick={() => setPanel('smerte')}>Gjør vondt</button>
         </div>
-        {active
+        {resting ? (
+          <>
+            {choices[0] ? <button class="primary" onClick={() => swapTo(choices[0]!.id)}>Bytt til {choices[0].name}</button> : <button class="primary" onClick={next.onClick}>{next.action}</button>}
+            <button class="plain" onClick={() => setAnyway(true)}>Gjør øvelsen likevel</button>
+          </>
+        ) : active
           ? <button class="primary" onClick={() => complete(active)}>Fullfør {active.type === 'arbeid' ? `sett ${active.number}` : TYPE_NAME[active.type].toLowerCase()}</button>
           : <button class="primary" onClick={next.onClick}>{next.action}</button>}
-        {!active && next.skip && <div class="actions"><button class="plain" onClick={next.skip.onClick}>{next.skip.action}</button></div>}
+        {!active && !resting && next.skip && <div class="actions"><button class="plain" onClick={next.skip.onClick}>{next.skip.action}</button></div>}
       </div>
 
       {openedRow?.done && (
-        <SetSheet title={nameOf(openedRow)} set={openedRow.done} phase={session.phase} type={exercise.type} max={goal.max} kgName={kgName} hasKg={hasKg}
+        <SetSheet title={nameOf(openedRow)} set={openedRow.done} phase={session.phase} type={exercise.type} max={goal.max} stop={hurting ? 'vondt' : session.light ? 'lett' : heaviest ? 'tyngst' : null} kgName={kgName} hasKg={hasKg}
           amount={{ field: amountField, name: FIELD[amountField].name, unit: amountUnit }}
           onEdit={(field) => setEditing({ slot: openedRow.slot, field })} onFeel={(feel) => patchSet(openedRow.done!.id, { feel })} onRemove={() => undo(openedRow.done!)} removeText="Angre settet" onClose={() => setOpened(null)} />
       )}
@@ -190,13 +252,14 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
       {editing && edited && (
         <Keypad key={`${editing.slot}${editing.field}`} title={editing.field === 'kg' ? `Vekt, ${kgName}` : FIELD[editing.field].name}
           unit={editing.field === 'kg' ? 'kg' : FIELD[editing.field].unit} decimals={editing.field === 'kg'}
+          plates={editing.field === 'kg' ? (n) => plateText(scale, exercise.equipment, n) : undefined}
           value={edited.values[editing.field]} scale={editScale} onSave={save} onClose={() => setEditing(null)}
           onStep={editing.field === 'kg' && 'step' in scale ? (s) => void setStep(loc.id, exercise.id, s) : undefined} />
       )}
-      {panel === 'smerte' && <PainSheet ex={ex} onClose={() => setPanel(null)} onSwap={() => setPanel('bytt')} />}
+      {panel === 'smerte' && <PainSheet ex={ex} marked={marked} onClose={() => setPanel(null)} onSwap={() => setPanel('bytt')} />}
       {panel === 'bytt' && (
         <ExercisePicker title="Bytt øvelse i dag" current={exercise} onClose={() => setPanel(null)}
-          onPick={async (id) => { setPanel(null); await patchSession(session.id, { currentIndex: await swapExercise(session, ex, id) }); }} />
+          onPick={async (id) => { setPanel(null); await swapTo(id); }} />
       )}
     </>
   );

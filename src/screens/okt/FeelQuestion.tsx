@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ASK_MS, FEELS, feelOf, feelText } from '../../logic/feel';
+import { ASK_MS, FEELS, feelOf, feelText, type Stop } from '../../logic/feel';
 import type { ExerciseType, Feel, Phase, SetRow } from '../../types';
 
 interface Props {
   set: SetRow; title: string; phase: Phase; type: ExerciseType; max: number;
+  stop?: Stop;
   onAnswer: (feel: Feel | null) => void;
   /** Kalles når spørsmålet har stått ubesvart en stund. Mangler når jeg har åpnet det selv. */
   onExpire?: () => void;
 }
 
-export function FeelQuestion({ set, title, phase, type, max, onAnswer, onExpire }: Props) {
+export function FeelQuestion({ set, title, phase, type, max, stop, onAnswer, onExpire }: Props) {
   const [help, setHelp] = useState(false);
   const feel = feelOf(set);
   const expire = useRef(onExpire);
@@ -30,7 +31,7 @@ export function FeelQuestion({ set, title, phase, type, max, onAnswer, onExpire 
           <button key={f.id} aria-pressed={feel === f.id} onClick={() => onAnswer(feel === f.id ? null : f.id)}><span>{f.name}<small>{f.more}</small></span></button>
         ))}
       </div>
-      <p class="soft small" role="status">{feel ? feelText(feel, phase, type, max) : ''}</p>
+      <p class="soft small" role="status">{feel ? feelText(feel, phase, type, max, stop) : ''}</p>
       {help && <p class="small soft">Tallene er hvor mange flere reps du kunne klart med god teknikk før du måtte stoppe. Svaret viser om vekten passer. Det er helt frivillig.</p>}
     </div>
   );

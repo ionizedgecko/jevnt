@@ -1,18 +1,20 @@
 import { useState } from 'preact/hooks';
 import { Bars } from '../../components/Bars';
 import { useEndSession } from '../../components/EndSession';
+import { FormSheet, formText } from '../../components/FormSheet';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { PlaceButton, PlaceSheet } from '../../components/PlaceSheet';
 import { Sheet } from '../../components/Sheet';
 import { goalText, startedText } from '../../components/text';
 import { todayView } from '../../db/queries';
+import { readinessOf } from '../../logic/form';
 import { startStretch } from '../../db/routine';
 import { startSession } from '../../db/sessions';
 
 export function Idag() {
   const v = useLive(todayView, []);
-  const [panel, setPanel] = useState<'sted' | 'økt' | 'tøying' | null>(null);
+  const [panel, setPanel] = useState<'sted' | 'økt' | 'tøying' | 'form' | null>(null);
   const end = useEndSession(v?.progress);
   if (!v) return <main />;
   const { loc, next, settings, active, period, progress } = v;
@@ -46,6 +48,12 @@ export function Idag() {
         </div>
         {active?.kind === 'tøying' && <p class="soft">Tøyingen teller ikke som styrkeøkt. Neste styrkeøkt er {next.workout.name}.</p>}
         {!active && (
+          <div class="stack">
+            <button class="item notice" onClick={() => setPanel('form')}><span>Dagsform</span><span class="soft right">{formText(v.form)}</span><Icon name="hoyre" small /></button>
+            {readinessOf(v.form) === 'dårlig' && <p class="soft small">Hvile er et godt valg i dag. Vil du trene, blir økten lett: høyst 2 sett og lavere vekt.</p>}
+          </div>
+        )}
+        {!active && (
           <ul class="list">
             {next.rows.map((r) => (
               <li key={r.template.id} class="row between"><span>{r.exercise.name}</span><span class="muted nowrap">{goalText(r.goal, r.exercise.type)}</span></li>
@@ -72,6 +80,7 @@ export function Idag() {
 
       {end.sheet}
       {panel === 'sted' && <PlaceSheet places={v.locations} current={loc.id} temporary={loc.id !== settings.locationId} onClose={() => setPanel(null)} />}
+      {panel === 'form' && <FormSheet form={v.form} onClose={() => setPanel(null)} />}
       {panel === 'tøying' && (
         <Sheet title="Bare tøying" onClose={() => setPanel(null)}>
           <p class="soft small">Teller ikke som styrkeøkt. Alle øvelsene kan gjøres {loc.id === 'hjemme' ? 'hjemme' : 'på treningssenteret'}.</p>

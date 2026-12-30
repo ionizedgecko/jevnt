@@ -1,11 +1,12 @@
 import { countsInPeriod, goalFor, isBonus, isStrength, periodPosition, phaseFor, sessionsThisWeek } from '../logic/plan';
+import { readinessOf, setsToday } from '../logic/form';
 import { estimateMinutes } from '../logic/estimate';
 import { lightMode } from '../logic/suggest';
 import { dateKey } from '../logic/week';
-import type { Exercise, Location, Phase, Settings, WorkoutTemplate } from '../types';
+import type { Exercise, Location, Phase, Readiness, Settings, WorkoutTemplate } from '../types';
 import { db } from './db';
 import { routinesOf, stretchPlan } from './routine';
-import { activeSession, sessionProgress } from './sessions';
+import { activeSession, formToday, sessionProgress } from './sessions';
 
 const LIGHT = { full: 2, ett: 1, ingen: 0 } as const;
 
@@ -13,15 +14,15 @@ export function currentLocationId(s: Settings): string {
   return s.today?.date === dateKey(Date.now()) ? s.today.locationId : s.locationId;
 }
 
-export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Location, switchSec?: number) {
+export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Location, switchSec?: number, readiness: Readiness | null = null) {
   const home = loc.id !== 'senter';
   const items = await db.templateExercises.where('workoutId').equals(w.id).sortBy('order');
   const exercises = await db.exercises.bulkGet(items.map((i) => i.exerciseId));
   const rows = items.map((t, n) => {
     const exercise = exercises[n] as Exercise;
     // Egen hviletid går foran den i programmet.
-    const template = { ...t, restSec: loc.rest?.[t.exerciseId] ?? t.restSec };
-    return { exercise, template, standardRest: t.restSec, goal: goalFor(t, phase) };
+    const template = { ...t, sets: setsToday(t.sets, readiness), easySets: setsToday(t.easySets, readiness), restSec: loc.rest?.[t.exerciseId] ?? t.restSec };
+    return { exercise, template, standardRest: t.restSec, goal: goalFor(template, phase) };
   });
   const minutes = estimateMinutes(rows.map((r, n) => ({
     targets: r.template, perSide: r.exercise.perSide, lightSets: LIGHT[lightMode(n, r.exercise.equipment, home)],
@@ -43,11 +44,13 @@ export async function todayView() {
   const next = workouts.find((w) => w.id === active?.workoutId) ?? workouts[loc.nextIndex % workouts.length]!;
   const period = periodPosition(sessions, length);
   const firstPeriod = sessions.filter(countsInPeriod).length < length;
+  const form = formToday(settings);
   const finished = sessions.filter((s) => s.status === 'fullført' && isStrength(s)).length;
   return {
     progress: active && await sessionProgress(active),
     settings, locations: locations.sort((a, b) => b.id.localeCompare(a.id)), loc, active, workouts, phase,
-    next: await workoutView(next, phase, loc, settings.switchSec),
+    form,
+    next: await workoutView(next, phase, loc, settings.switchSec, readinessOf(form)),
     week: sessionsThisWeek(sessions, now), bonus: isBonus(sessions, now, settings.weeklyGoal),
     period: { position: period, length, easy: firstPeriod ? settings.easySessions : 0 },
     stretch: [10, 20].map((minutes) => ({ minutes, about: stretchPlan(loc, workouts, minutes, settings.switchSec).minutes })),

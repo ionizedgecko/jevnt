@@ -6,17 +6,19 @@ import { Sheet } from '../../components/Sheet';
 import { patchSession, patchSet, programRest, setRestNow } from '../../db/sessions';
 import { feelOf, setToAsk } from '../../logic/feel';
 import { clock } from '../../logic/format';
+import { scaleFor, stepWeight } from '../../logic/weights';
 import { goalFor } from '../../logic/plan';
 import { adjustRest } from '../../logic/rest';
-import type { Exercise, Session, SessionExercise, SetRow } from '../../types';
+import type { Exercise, Location, Session, SessionExercise, SetRow } from '../../types';
+import { markOf } from './ExerciseView';
 import { FeelQuestion } from './FeelQuestion';
 
 interface Props {
-  session: Session; set: SetRow; ex: SessionExercise; exercise: Exercise; exerciseDone: boolean; left: number;
+  session: Session; loc: Location; set: SetRow; ex: SessionExercise; exercise: Exercise; exerciseDone: boolean; left: number;
   header: ComponentChildren; next: { label: string; detail: string; action: string; skip?: { action: string; onClick: () => void } }; onProceed: () => void;
 }
 
-export function RestView({ session, set, ex, exercise, exerciseDone, left, header, next, onProceed }: Props) {
+export function RestView({ session, loc, set, ex, exercise, exerciseDone, left, header, next, onProceed }: Props) {
   const asks = exerciseDone && set.type === 'arbeid' && exercise.type !== 'distanse' && exercise.type !== 'tid';
   const [visible, setVisible] = useState(() => asks && (feelOf(set) !== null || setToAsk([set], 0, Date.now()) !== null));
   const [panel, setPanel] = useState(false);
@@ -24,6 +26,8 @@ export function RestView({ session, set, ex, exercise, exerciseDone, left, heade
   const end = session.restEndsAt!;
   const total = Math.max(1, (end - set.completedAt) / 1000);
   const over = left === 0;
+  const top = set.kg !== null && stepWeight(scaleFor(loc, exercise), set.kg, exercise.type === 'assistert' ? -1 : 1) === set.kg;
+  const stop = ex.pain || markOf(ex) ? 'vondt' : session.light ? 'lett' : top ? 'tyngst' : null;
   const change = (s: number) => patchSession(session.id, { restEndsAt: adjustRest(end, Date.now(), s) });
   return (
     <>
@@ -40,7 +44,7 @@ export function RestView({ session, set, ex, exercise, exerciseDone, left, heade
           <button class="plain small" onClick={() => setPanel(true)}>Fast hviletid: {clock(ex.targets.restSec)}. Endre</button>
         </div>
         {visible && (
-          <FeelQuestion set={set} title="Hvordan kjentes siste sett?" phase={session.phase} type={exercise.type} max={goalFor(ex.targets, session.phase).max}
+          <FeelQuestion set={set} title="Hvordan kjentes siste sett?" phase={session.phase} type={exercise.type} max={goalFor(ex.targets, session.phase).max} stop={stop}
             onAnswer={(feel) => patchSet(set.id, { feel })} onExpire={() => setVisible(false)} />
         )}
       </main>

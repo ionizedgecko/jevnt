@@ -1,0 +1,30 @@
+import type { Joint } from '../types';
+
+/** Leddene øvelsene belaster mest. Brukes bare til å foreslå et alternativ når et ledd er vondt. Det er et treningsforslag, ikke et medisinsk råd. */
+export const LOADS: Record<string, Joint[]> = {
+  beinpress: ['kne', 'hofte', 'ankel', 'fot'],
+  'rdl-manualer': ['rygg', 'hofte', 'fingre', 'håndledd'],
+  brystpress: ['skulder', 'albue', 'håndledd'],
+  kabelroing: ['albue', 'fingre', 'håndledd', 'rygg'],
+  'farmers-carry': ['fot', 'ankel', 'fingre', 'håndledd', 'rygg', 'nakke'],
+  nedtrekk: ['skulder', 'albue', 'fingre', 'håndledd'],
+  'goblet-squat': ['kne', 'hofte', 'ankel', 'fot', 'rygg', 'håndledd'],
+  'hip-thrust': ['hofte', 'rygg'],
+  manualpress: ['skulder', 'albue', 'håndledd', 'fingre'],
+  'assistert-pullup': ['skulder', 'albue', 'fingre', 'håndledd'],
+  'skulderpress-maskin': ['skulder', 'albue', 'nakke'],
+  pallof: ['fingre'],
+  'rdl-stang': ['rygg', 'hofte', 'fingre', 'håndledd'],
+  'glute-bridge-stang': ['hofte', 'rygg'],
+  'glute-bridge': ['hofte'],
+  'floor-press': ['skulder', 'albue', 'håndledd', 'fingre'],
+  'enarms-roing': ['rygg', 'albue', 'fingre', 'håndledd'],
+  skulderpress: ['skulder', 'albue', 'håndledd', 'nakke'],
+  'dead-bug': ['rygg'],
+  'pushup-knestaende': ['håndledd', 'skulder', 'albue', 'kne'],
+  'kabel-pull-through': ['hofte', 'rygg', 'fingre'],
+  'glute-drive': ['hofte'],
+  'roing-bryststotte': ['albue', 'fingre', 'håndledd'],
+  'statisk-hold': ['fingre', 'håndledd', 'nakke'],
+  sidehev: ['skulder', 'nakke'],
+};

@@ -38,25 +38,25 @@ export function setToAsk(sets: (S & Pick<SetRow, 'id' | 'completedAt'>)[], workL
   return latest.id;
 }
 
-/** Hva svaret betyr nå. Appen endrer ikke vekten selv ennå, så teksten er et råd, ikke et løfte. */
-export function feelText(feel: Feel, phase: Phase, type: ExerciseType, max: number): string {
-  const weighted = type === 'vekt' || type === 'assistert';
+/** Hvorfor svaret ikke gir mer vekt neste gang. «gammel» er en økt som rettes i etterkant. */
+export type Stop = 'vondt' | 'lett' | 'tyngst' | 'gammel' | null;
+
+/** Hva svaret betyr for neste forslag. */
+export function feelText(feel: Feel, phase: Phase, type: ExerciseType, max: number, stop: Stop = null): string {
+  if (stop === 'gammel') return '';
+  if (stop === 'vondt') return 'Notert. Øvelsen er markert med «Gjør vondt», så ingenting øker neste gang.';
+  if (stop === 'lett') return 'Notert. En lett økt brukes ikke til å øke noe neste gang.';
+  const help = type === 'assistert', weighted = type === 'vekt' || help;
   if (phase === 'rolig') {
-    if (feel === 'tungt') {
-      return type === 'assistert' ? 'Tyngre enn målet i rolig start. Velg gjerne mer hjelp neste gang.'
-        : weighted ? 'Tyngre enn målet i rolig start. Velg gjerne en lettere vekt neste gang.'
-          : 'Tyngre enn målet i rolig start. Ta gjerne litt færre reps neste gang.';
-    }
-    const start = feel === 'lett' ? 'Akkurat riktig i rolig start.' : 'Litt tyngre enn målet, men greit.';
-    return `${start} ${type === 'assistert' ? 'Behold hjelpen.' : weighted ? 'Behold vekten.' : 'Fortsett slik.'}`;
+    if (feel === 'tungt') return `Tyngre enn målet i rolig start. ${help ? 'Neste forslag er mer hjelp.' : weighted ? 'Neste forslag er lavere vekt.' : 'Ta det litt roligere neste gang.'}`;
+    return `${feel === 'lett' ? 'Akkurat riktig i rolig start.' : 'Litt tyngre enn målet, men greit.'} ${help ? 'Neste forslag er samme hjelp.' : weighted ? 'Neste forslag er samme vekt.' : 'Fortsett slik.'}`;
   }
-  const keep = type === 'assistert' ? 'Behold hjelpen' : weighted ? 'Behold vekten' : 'Hold deg på samme nivå';
-  if (feel === 'tungt') return `Nær grensen i dag. ${keep} til det kjennes bedre.`;
-  const more = type === 'assistert' ? 'Mindre hjelp passer' : weighted ? 'Mer vekt passer' : 'En tyngre variant passer';
-  return `${feel === 'passe' ? 'Akkurat riktig.' : 'Du har mer å gå på.'} ${more} når alle settene når ${max} reps.`;
+  if (feel === 'tungt') return `Nær grensen i dag. ${help ? 'Hjelpen blir ikke mindre' : weighted ? 'Vekten øker ikke' : 'Målet øker ikke'} neste gang.`;
+  const start = feel === 'passe' ? 'Akkurat riktig.' : 'Du har mer å gå på.';
+  return weighted && stop !== 'tyngst' ? `${start} Neste gang: flere reps, eller ${help ? 'mindre hjelp' : 'mer vekt'} når alle settene når ${max}.` : `${start} Neste gang: flere reps.`;
 }
 
-/** Regel for rolig start: Tungt gir 10 % lavere belastning, Passe og Lett beholder. Kobles til forslagene i fase 2. */
+/** Regel for rolig start: Tungt gir 10 % lavere belastning, Passe og Lett beholder. */
 export function easyStartKg(kg: number, feel: Feel | null, type: ExerciseType, scale: Scale): number {
   if (feel !== 'tungt') return kg;
   if (type === 'assistert') return stepWeight(scale, stepWeight(scale, kg, 1), 1);

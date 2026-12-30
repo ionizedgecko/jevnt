@@ -1,55 +1,37 @@
-import type { ExerciseType, Reference, SetRow } from '../types';
-import { num } from './format';
+import type { ExerciseType, SetRow } from '../types';
+import { easier, type Proposal } from './progression';
 import { roundDown, type Scale, stepWeight } from './weights';
 
 export interface Values { kg: number | null; reps: number | null; meters: number | null; seconds: number | null }
-type Prior = Pick<SetRow, 'kg' | 'reps' | 'meters' | 'seconds' | 'type'>;
 
 export interface SuggestInput {
-  type: ExerciseType;
-  goal: { min: number; max: number };
+  type: ExerciseType; scale: Scale;
+  proposal: Pick<Proposal, 'kg' | 'amounts'>;
   /** Hvilket arbeidssett det er, fra 0. */
   index: number;
-  /** Arbeidssett gjort i denne økten. */
-  current: Prior[];
-  /** Arbeidssett fra forrige økt med øvelsen på dette stedet. */
-  last: Prior[];
-  reference?: Reference;
-  scale: Scale;
+  /** Arbeidssett gjort før dette i økten. */
+  current: Pick<SetRow, 'kg' | 'completedAt'>[];
+  /** Når jeg markerte «Gjør vondt» i denne økten. */
+  painAt?: number;
 }
 
-/** Tidligere vekt brukes med 20 % reduksjon, siden den er fra før en pause. */
-export function fromReference(ref: Reference, scale: Scale): number {
-  return roundDown(scale, ref.kg * 0.8);
-}
-
-/** Fase 1: samme som sist. Reglene for økning kommer i fase 2. */
+/** Ett sett: vekten jeg nettopp brukte, ellers forslaget. Har noe gjort vondt i dag, blir resten av settene lettere. */
 export function suggestSet(i: SuggestInput): Values {
-  const prev = i.current.at(-1);
-  const last = i.last[i.index] ?? i.last.at(-1);
-  const amount = (key: 'reps' | 'meters' | 'seconds') => last?.[key] ?? i.goal.min;
   const weighted = i.type === 'vekt' || i.type === 'assistert' || i.type === 'distanse';
-  const kg = prev?.kg ?? last?.kg ?? (i.reference ? fromReference(i.reference, i.scale) : null);
+  let kg = i.current.at(-1)?.kg ?? i.proposal.kg;
+  if (i.painAt !== undefined && kg !== null) {
+    const help = i.type === 'assistert';
+    const used = i.current.flatMap((s) => (s.kg !== null && s.completedAt <= i.painAt! ? [s.kg] : []));
+    const low = easier(i.type, i.scale, used.length ? (help ? Math.max(...used) : Math.min(...used)) : i.proposal.kg);
+    kg = low === null ? null : help ? Math.max(kg, low) : Math.min(kg, low);
+  }
+  const amount = i.proposal.amounts[i.index] ?? i.proposal.amounts.at(-1) ?? 1;
   return {
     kg: weighted ? kg : null,
-    reps: i.type === 'distanse' || i.type === 'tid' ? null : amount('reps'),
-    meters: i.type === 'distanse' ? amount('meters') : null,
-    seconds: i.type === 'tid' ? amount('seconds') : null,
+    reps: i.type === 'distanse' || i.type === 'tid' ? null : amount,
+    meters: i.type === 'distanse' ? amount : null,
+    seconds: i.type === 'tid' ? amount : null,
   };
-}
-
-/** Kort begrunnelse for forslaget. */
-export function reason(i: Pick<SuggestInput, 'type' | 'last' | 'reference' | 'scale'>, easy: boolean): string {
-  if (i.last.length) return 'Samme som sist. Juster hvis det føles feil.';
-  if (i.reference) {
-    const r = i.reference;
-    return `Tidligere ${num(r.kg)} kg${r.unconfirmed ? ' (ubekreftet)' : ''}, ${r.text}. Starter 20 % lavere etter pausen.`;
-  }
-  const left = easy ? 'omtrent 4' : '2–3';
-  if (i.type === 'assistert') return `Første gang: finn en hjelp der du har ${left} reps igjen.`;
-  if (i.type === 'vekt') return `Første gang: finn en vekt der du har ${left} reps igjen.`;
-  if (i.type === 'distanse') return 'Første gang: finn en vekt du bærer trygt hele veien.';
-  return `Stopp når du har ${left} reps igjen.`;
 }
 
 export interface LightSet { kg: number; reps: number }

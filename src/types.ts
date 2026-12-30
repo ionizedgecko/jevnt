@@ -1,3 +1,5 @@
+import type { Past } from './logic/progression';
+
 /** Datamodellen. Alle rader har stabil id og tidspunkt for opprettelse og endring (ms). */
 export interface Row { id: string; createdAt: number; updatedAt: number }
 
@@ -46,6 +48,15 @@ export interface Targets {
 export interface TemplateExercise extends Row, Targets { workoutId: string; exerciseId: string; order: number }
 
 export type Phase = 'rolig' | 'styrke';
+export type Readiness = 'god' | 'middels' | 'dårlig';
+/** Dagsformen jeg oppga før økten. */
+export interface Form {
+  energy: Readiness; body: Readiness;
+  /** Leddene som er vonde i dag. */
+  joints: Joint[];
+  /** Hovent, varmt eller tydelig verre enn vanlig. */
+  swollen?: boolean;
+}
 export interface Session extends Row {
   locationId: string; workoutId: string | null; name: string;
   startedAt: number; endedAt: number | null;
@@ -63,6 +74,8 @@ export interface Session extends Row {
   stretch?: StretchPlan;
   /** Lagret uten å telle i ukemål, periode og A/B-rekke. Settene er fortsatt historikk for vektene. */
   uncounted?: boolean;
+  /** Mangler når jeg hoppet over dagsformen. */
+  form?: Form | null;
   /** Når en avsluttet økt sist ble rettet. */
   editedAt?: number;
   /** Lagt inn i etterkant. */
@@ -70,11 +83,21 @@ export interface Session extends Row {
 }
 
 /** Det jeg så om øvelsen da økten startet: forrige gang, notat og smertemarkering. */
-export interface Prior { last: SetRow[]; lastAt: number | null; note: string; pain: SessionExercise['pain'] }
+export interface Prior { last: SetRow[]; lastAt: number | null; note: string; pain: SessionExercise['pain'];
+  /** Grunnlaget for vektforslaget. Mangler i økter som var i gang før forslagene kom. */
+  past?: Past[]; strength?: number[];
+}
 
 export interface SessionExercise extends Row {
   sessionId: string; exerciseId: string; order: number; note: string;
-  pain: { joint: Joint | null } | null;
+  /** `at` er når jeg markerte. Vekter brukt før det foreslås ikke igjen i økten. */
+  pain: { joint: Joint | null; at?: number } | null;
+  /** «Gjør vondt» fra en tidligere økt, som fortsatt gjaldt da øvelsen ble lagt i økten. */
+  marked?: { joint: Joint | null } | null;
+  /** Når jeg fjernet markeringen. */
+  clearedAt?: number | null;
+  /** Valget mitt da øvelsen sto stille. */
+  chose?: 'fortsett' | 'ned' | null;
   /** Kopi av målene som gjaldt da. */
   targets: Targets;
   plannedSets: number;
@@ -128,6 +151,8 @@ export interface Settings extends Row {
   /** Sted som bare gjelder én dag, som «ÅÅÅÅ-MM-DD». */
   today: { locationId: string; date: string } | null;
   weeklyGoal: number; easySessions: number;
+  /** Dagsformen gjelder bare datoen, som «ÅÅÅÅ-MM-DD». */
+  form?: (Form & { date: string }) | null;
   sound: boolean; vibration: boolean;
   /** Sekunder mellom stegene i oppvarming og tøying. Mangler den, brukes standarden. */
   switchSec?: number; theme: 'mørk' | 'lys';

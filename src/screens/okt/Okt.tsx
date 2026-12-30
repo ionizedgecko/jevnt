@@ -13,7 +13,7 @@ import { changesAt, endPart, routinesOf, stretchView } from '../../db/routine';
 import { clock } from '../../logic/format';
 import { goalFor, isStrength } from '../../logic/plan';
 import type { Exercise, RoutinePart } from '../../types';
-import { ExerciseView } from './ExerciseView';
+import { ExerciseView, markOf } from './ExerciseView';
 import { Header } from './Header';
 import { RestView } from './RestView';
 import { RoutineView, showPart } from './RoutineView';
@@ -131,7 +131,7 @@ export function Okt() {
     const next = exerciseDone ? nextAfter(restIndex)
       : { label: `Sett ${doneIn(latest.sessionExerciseId) + 1} av ${exs[restIndex]!.plannedSets}`, detail: '', action: 'Start neste sett', onClick: () => move(restIndex) };
     view = (
-      <RestView key={latest.id} session={session} set={latest} ex={exs[restIndex]!} exercise={exercises[restIndex]!} exerciseDone={exerciseDone} left={left}
+      <RestView key={latest.id} session={session} loc={loc} set={latest} ex={exs[restIndex]!} exercise={exercises[restIndex]!} exerciseDone={exerciseDone} left={left}
         header={header(`${exercises[restIndex]!.name}${exerciseDone ? ' ferdig' : ''}`, restIndex, () => { setLeftRestOf(latest.id); move(restIndex); })} next={next}
         onProceed={async () => { await patchSession(session.id, { restEndsAt: null }); next.onClick(); }} />
     );
@@ -173,7 +173,7 @@ export function Okt() {
             {exs.map((e, i) => (
               <li key={e.id} class="row" style="gap:0">
                 <button class="item" aria-current={part === 'styrke' && i === index} onClick={() => { if (latest) setLeftRestOf(latest.id); show('styrke'); move(i); setPanel(null); }}>
-                  <span>{exercises[i]?.name}<small>{doneIn(e.id)} av {Math.max(e.plannedSets, doneIn(e.id))} sett{e.pain ? ', gjør vondt' : ''}</small></span>
+                  <span>{exercises[i]?.name}<small>{doneIn(e.id)} av {Math.max(e.plannedSets, doneIn(e.id))} sett{e.pain || markOf(e) ? ', gjør vondt' : ''}</small></span>
                 </button>
                 <button class="icon" aria-label={`Flytt ${exercises[i]?.name} opp`} disabled={i === 0} onClick={() => moveExercise(session.id, i, i - 1)}>↑</button>
                 <button class="icon" aria-label={`Flytt ${exercises[i]?.name} ned`} disabled={i === exs.length - 1} onClick={() => moveExercise(session.id, i, i + 1)}>↓</button>

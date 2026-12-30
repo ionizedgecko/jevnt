@@ -1,6 +1,8 @@
-import type { Joint, Phase, RoutinePart, Session, SessionExercise, SetRow, SetType, Targets } from '../types';
+import type { Form, Joint, Phase, RoutinePart, Session, SessionExercise, SetRow, SetType, Settings, Targets } from '../types';
 import type { Table } from 'dexie';
+import { readinessOf, setsToday } from '../logic/form';
 import { adjustRest } from '../logic/rest';
+import { dateKey } from '../logic/week';
 import { goalFor, isBonus, isStrength, nextIndex, phaseFor, undoLeft, workDone } from '../logic/plan';
 import { db, row } from './db';
 import { exerciseHistory } from './history';
@@ -24,10 +26,12 @@ export async function startSession(locationId: string, workoutId: string | null)
     const phase: Phase = phaseFor(all, settings.easySessions);
     const workout = workoutId ? await db.workoutTemplates.get(workoutId) : undefined;
     const block = await db.trainingBlocks.orderBy('start').last();
+    const form = formToday(settings);
     const session: Session = {
       ...row(), locationId, workoutId: workout?.id ?? null, name: workout?.name ?? 'Egen økt',
       startedAt: now, endedAt: null, status: 'aktiv', phase, bonus: isBonus(all, now, settings.weeklyGoal),
-      short: false, light: false, blockId: block?.id ?? null, rating: null, note: '', currentIndex: 0, restEndsAt: null,
+      short: false, light: readinessOf(form) === 'dårlig', blockId: block?.id ?? null, rating: null, note: '', currentIndex: 0, restEndsAt: null,
+      ...(form ? { form } : {}),
     };
     await db.sessions.add(session);
     if (workout) {
@@ -39,19 +43,32 @@ export async function startSession(locationId: string, workoutId: string | null)
   });
 }
 
+/** Dagsformen jeg har oppgitt i dag, eller null. */
+export function formToday(s: Settings): Form | null {
+  if (s.form?.date !== dateKey(Date.now())) return null;
+  const { date: _date, ...form } = s.form;
+  return form;
+}
+
+export async function setForm(form: Form | null): Promise<void> {
+  await db.settings.update('app', { form: form && { ...form, date: dateKey(Date.now()) }, updatedAt: Date.now() });
+}
+
 const DEFAULT_TARGETS: Targets = { sets: 3, min: 6, max: 10, easySets: 2, easyMin: 10, easyMax: 10, restSec: 120 };
 
 /** Forrige gang hentes når øvelsen legges i økten, og endres ikke mens økten pågår. */
 async function withPrior(session: Session, e: SessionExercise): Promise<SessionExercise> {
   const exercise = await db.exercises.get(e.exerciseId);
-  return exercise ? { ...e, prior: await exerciseHistory(session, exercise) } : e;
+  if (!exercise) return e;
+  const prior = await exerciseHistory(session, exercise);
+  return { ...e, prior, marked: prior.pain };
 }
 
 export function newExercise(session: Session, exerciseId: string, order: number, t: Targets = DEFAULT_TARGETS): SessionExercise {
   const targets: Targets = {
     sets: t.sets, min: t.min, max: t.max, easySets: t.easySets, easyMin: t.easyMin, easyMax: t.easyMax, restSec: t.restSec,
   };
-  return { ...row(), sessionId: session.id, exerciseId, order, note: '', pain: null, targets, plannedSets: goalFor(targets, session.phase).sets };
+  return { ...row(), sessionId: session.id, exerciseId, order, note: '', pain: null, targets, plannedSets: setsToday(goalFor(targets, session.phase).sets, readinessOf(session.form)) };
 }
 
 export async function patchSession(id: string, patch: Partial<Session>): Promise<void> {
@@ -143,8 +160,8 @@ export async function swapExercise(session: Session, old: SessionExercise, exerc
     const fresh = await withPrior(session, newExercise(session, exerciseId, at, { ...ex.targets, restSec: await restFor(session.locationId, exerciseId, ex.targets.restSec) }));
     if (done.length === 0) {
       // Smertemarkeringen gjelder den gamle øvelsen, og må bevares selv om den ikke ble gjort.
-      if (!ex.pain) {
-        await patchExercise(ex.id, { exerciseId, note: '', targets: fresh.targets, prior: fresh.prior });
+      if (!ex.pain && !ex.clearedAt) {
+        await patchExercise(ex.id, { exerciseId, note: '', targets: fresh.targets, prior: fresh.prior, marked: fresh.marked, chose: null });
         return at;
       }
       await patchExercise(ex.id, { plannedSets: 0 });
@@ -181,8 +198,12 @@ export async function removeExercise(ex: SessionExercise): Promise<boolean> {
   });
 }
 
-export async function setPain(ex: SessionExercise, pain: { joint: Joint | null } | null): Promise<void> {
-  await patchExercise(ex.id, { pain });
+export async function setPain(ex: SessionExercise, joint: Joint | null): Promise<void> {
+  await patchExercise(ex.id, { pain: { joint, at: ex.pain?.at ?? Date.now() }, clearedAt: null });
+}
+/** Fjerner markeringen, både den fra i dag og den fra en tidligere økt. */
+export async function clearPain(ex: SessionExercise, marked: boolean): Promise<void> {
+  await patchExercise(ex.id, { pain: null, clearedAt: marked ? Date.now() : null });
 }
 
 export async function markRoutine(sessionId: string, part: RoutinePart, name: string, status: 'fullført' | 'hoppet over' | null): Promise<void> {

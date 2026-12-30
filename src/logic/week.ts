@@ -11,3 +11,8 @@ export function dateKey(time: number): string {
   const d = new Date(time);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+/** Hele kalenderdager mellom to tidspunkter, uansett klokkeslett og sommertid. */
+export function daysBetween(from: number, to: number): number {
+  return Math.round((new Date(to).setHours(12, 0, 0, 0) - new Date(from).setHours(12, 0, 0, 0)) / 86_400_000);
+}

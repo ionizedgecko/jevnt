@@ -212,7 +212,7 @@ export function Okt() {
         </Sheet>
       )}
       {panel === 'legg-til' && (
-        <ExercisePicker title="Legg til øvelse" onClose={() => setPanel(null)}
+        <ExercisePicker title="Legg til øvelse" place={loc.id} onClose={() => setPanel(null)}
           onPick={async (id) => { setPanel(null); show('styrke'); if (latest) setLeftRestOf(latest.id); await patchSession(session.id, { currentIndex: await addExercise(session, id) }); }} />
       )}
       {panel === 'kondisjon' && <AddCardio session={session} onClose={() => setPanel(null)} />}

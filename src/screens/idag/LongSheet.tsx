@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { READ_HINT, ReadRow } from '../../components/ExerciseArt';
 import { ActivityChips } from '../../components/CardioFields';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
@@ -33,8 +34,9 @@ export function LongSheet({ v, onClose }: { v: Awaited<ReturnType<typeof todayVi
     const pick = async (e: string) => { await save(slot < x.ids.length ? x.ids.map((old, n) => (n === slot ? e : old)) : [...x.ids, e]); setSlot(null); };
     return (
       <Sheet title={chosen[slot] ? `Bytt ${lower(chosen[slot]!.name)}` : 'Velg ekstra øvelse'} onClose={() => setSlot(null)}>
+        <p class="small muted">{READ_HINT}</p>
         <ul class="list">
-          {x.pool.filter((e) => !x.ids.includes(e.id)).map((e) => <li key={e.id}><button class="item" onClick={() => pick(e.id)}><span>{e.name}<small>{muscleText(e)}</small></span><span class="soft small">{goal(e)}</span></button></li>)}
+          {x.pool.filter((e) => !x.ids.includes(e.id)).map((e) => <li key={e.id}><ReadRow exercise={e} place={loc.id} sub={<small>{muscleText(e)}. {goal(e)}</small>}><button class="pick" aria-label={`Velg ${e.name}`} onClick={() => pick(e.id)}>Velg</button></ReadRow></li>)}
         </ul>
         <button class="wide" onClick={() => setSlot(null)}>Tilbake</button>
       </Sheet>
@@ -48,8 +50,8 @@ export function LongSheet({ v, onClose }: { v: Awaited<ReturnType<typeof todayVi
         <>
           <h3>Ekstra øvelser{x.exact ? '' : ' (valgfritt)'}</h3>
           {chosen.length > 0 && <ul class="list">{chosen.map((e, n) => (
-            <li key={e.id} class="row between"><span>{e.name}<small class="sub">{goal(e)}</small></span>
-              <span class="row"><button class="small" aria-label={`Bytt ${e.name}`} onClick={() => setSlot(n)}>Bytt</button>{!x.exact && <button class="icon" aria-label={`Fjern ${e.name}`} onClick={() => save(x.ids.filter((o) => o !== e.id))}><Icon name="lukk" small /></button>}</span></li>
+            <li key={e.id}><ReadRow exercise={e} place={loc.id} sub={<small>{goal(e)}</small>}>
+              <span class="row"><button class="pick" aria-label={`Bytt ${e.name}`} onClick={() => setSlot(n)}>Bytt</button>{!x.exact && <button class="icon" aria-label={`Fjern ${e.name}`} onClick={() => save(x.ids.filter((o) => o !== e.id))}><Icon name="lukk" small /></button>}</span></ReadRow></li>
           ))}</ul>}
           {!x.exact && x.ids.length < MOST_EXTRAS && <button class="wide" onClick={() => setSlot(x.ids.length)}>Legg til ekstra øvelse</button>}
           {x.exact && x.own && <button class="plain" onClick={() => setExtras(loc.id, w.workout.id, null)}>Tilbake til standard</button>}

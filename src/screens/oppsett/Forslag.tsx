@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { READ_HINT, ReadRow } from '../../components/ExerciseArt';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
 import { goalText, lower, muscleText } from '../../components/text';
@@ -39,12 +40,13 @@ export function Forslag({ view, answers, plan, depth, onCancel }: { view: SetupV
         <div class="tabline" role="tablist" aria-label="Økter">{p.workouts.map((x, n) => <button key={x.id} role="tab" aria-selected={x === w} onClick={() => setTab(n)}>{x.name}</button>)}</div>
         <p class="muted small">{mine.places.length === 1 ? `${NAME[p.id] ?? p.id}. ` : ''}Anslått tid: {min} min.{(mine.start === 'rolig' || (mine.start === 'fortsett' && view.easy)) && easy < min ? ` I rolig start: ${easy} min.` : ''}</p>
         {w.missing.map((t) => <p key={t} class="notice warn" role="status">{t}</p>)}
+        <p class="small muted">{READ_HINT}</p>
         <ul class="list end flush">
           {w.rows.map((r) => {
             const e = EX.get(r.exerciseId)!, tips = care(e.id);
             return (
               <li key={r.key} class="plan-row">
-                <div class="row between"><span class="grow">{e.name}<span class="sub">{goalText(r.targets, e.type, e.perSide)}{r.targets.slow ? ', rolig tempo' : ''}</span></span>{!tips.length && <button class="small" aria-label={`Bytt ${lower(e.name)}`} onClick={() => setSwap(r)}>Bytt</button>}</div>
+                <ReadRow exercise={e} place={p.id} sub={<span class="sub">{goalText(r.targets, e.type, e.perSide)}{r.targets.slow ? ', rolig tempo' : ''}</span>}>{!tips.length && <button class="pick" aria-label={`Bytt ${lower(e.name)}`} onClick={() => setSwap(r)}>Bytt</button>}</ReadRow>
                 {r.why && <p class="small soft">{r.why}</p>}
                 {tips.length > 0 && <div class="care"><p class="small"><strong class="warn">Ta hensyn</strong></p>{tips.map((t) => <p key={t.joint} class="small soft">{t.joint[0]!.toUpperCase() + t.joint.slice(1)} belastes {t.grade}: {lower(t.tip)}</p>)}
                   <div class="row"><button class="small grow" aria-label={`Bytt ${lower(e.name)}`} onClick={() => setSwap(r)}>Bytt</button><button class="small grow" aria-label={`Ta ut ${lower(e.name)}`} onClick={() => change(removeRow(w, r, base, avoid))}>Ta ut</button></div></div>}
@@ -63,8 +65,10 @@ export function Forslag({ view, answers, plan, depth, onCancel }: { view: SetupV
       </div>
       {swap && (
         <Sheet title={`Bytt ${lower(EX.get(swap.exerciseId)!.name)}`} onClose={() => setSwap(null)}>
+          {list.length > 0 && <p class="small muted">{READ_HINT}</p>}
           {list.length ? <ul class="list">{list.map((id) => { const e = EX.get(id)!, hit = jointsHit(id, joints); return (
-            <li key={id}><button class="item" onClick={() => { change(swapRow(w, swap, id, base, avoid)); setSwap(null); }}><span>{e.name}<small>{muscleText(e)}</small>{hit.length > 0 && <small>{care(id).map((t) => `${t.joint} belastes ${t.grade}`).join(', ')}</small>}</span>{joints.length > 0 && loadOn(id, joints) < loadOn(swap.exerciseId, joints) && <span class="tag">Mindre</span>}<Icon name="hoyre" small /></button></li>
+            <li key={id}><ReadRow exercise={e} place={p.id} sub={<><small>{muscleText(e)}</small>{hit.length > 0 && <small>{care(id).map((t) => `${t.joint} belastes ${t.grade}`).join(', ')}</small>}{joints.length > 0 && loadOn(id, joints) < loadOn(swap.exerciseId, joints) && <span class="tag">Mindre</span>}</>}>
+              <button class="pick" aria-label={`Velg ${e.name}`} onClick={() => { change(swapRow(w, swap, id, base, avoid)); setSwap(null); }}>Velg</button></ReadRow></li>
           ); })}</ul> : <p>Ingen andre øvelser for samme del av kroppen passer her.</p>}
           <button class="wide" onClick={() => { change(removeRow(w, swap, base, avoid)); setSwap(null); }}>Ta ut øvelsen</button>
         </Sheet>

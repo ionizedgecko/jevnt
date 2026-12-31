@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { READ_HINT, ReadRow } from '../../components/ExerciseArt';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { LadderSheet } from '../../components/LadderSheet';
@@ -106,19 +107,20 @@ function SwapSheet({ review, onClose }: { review: Review; onClose: () => void })
   return (
     <Sheet title="Bytt øvelser" onClose={onClose}>
       <p class="soft small">Velg høyst to. De som har stått stille eller gjort vondt, står først. Den nye øvelsen starter med sin egen historikk.</p>
+      <p class="small muted">{READ_HINT}</p>
       <ul class="list">
         {options.map((o) => {
           const mine = picked.find((p) => p.from.id === o.exercise.id);
           const free = o.options.filter((x) => !picked.some((p) => p.to.id === x.id && p !== mine));
           return (
             <li key={o.exercise.id}>
-              <button class="item" aria-expanded={open === o.exercise.id} disabled={full && !mine} onClick={() => setOpen(open === o.exercise.id ? null : o.exercise.id)}>
-                <span>{o.exercise.name}{mine ? <small class="good">Byttes med {mine.to.name}</small> : o.pain || o.stuck ? <small>{[o.pain ? 'Har gjort vondt' : '', o.stuck ? 'Står stille' : ''].filter(Boolean).join(', ')}</small> : null}</span><Icon name="ned" small />
-              </button>
+              <ReadRow exercise={o.exercise} place={review.place.id} sub={mine ? <small class="good">Byttes med {mine.to.name}</small> : o.pain || o.stuck ? <small>{[o.pain ? 'Har gjort vondt' : '', o.stuck ? 'Står stille' : ''].filter(Boolean).join(', ')}</small> : null}>
+                <button class="pick" aria-label={`Bytt ${o.exercise.name}`} aria-expanded={open === o.exercise.id} disabled={full && !mine} onClick={() => setOpen(open === o.exercise.id ? null : o.exercise.id)}>Bytt</button>
+              </ReadRow>
               {open === o.exercise.id && (
-                <div class="chips">
+                <div class="swap-options">
                   {free.length === 0 && <p class="small muted">Alternativet er alt valgt for en annen øvelse.</p>}
-                  {free.map((x) => <button key={x.id} aria-pressed={mine?.to.id === x.id} onClick={() => { setPicked([...picked.filter((p) => p.from.id !== o.exercise.id), { from: o.exercise, to: x }]); setOpen(null); }}>{x.name}</button>)}
+                  {free.map((x) => <ReadRow key={x.id} exercise={x} place={review.place.id}><button class="pick" aria-pressed={mine?.to.id === x.id} aria-label={`Velg ${x.name}`} onClick={() => { setPicked([...picked.filter((p) => p.from.id !== o.exercise.id), { from: o.exercise, to: x }]); setOpen(null); }}>{mine?.to.id === x.id ? 'Valgt' : 'Velg'}</button></ReadRow>)}
                   {mine && <button class="plain" onClick={() => { setPicked(picked.filter((p) => p !== mine)); setOpen(null); }}>Behold {o.exercise.name}</button>}
                 </div>
               )}

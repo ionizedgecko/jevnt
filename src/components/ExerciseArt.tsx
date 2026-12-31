@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { imagesOf } from '../db/images';
 import { gearAnswer } from '../data/gear';
@@ -80,7 +81,13 @@ export function GuidePicture({ exercise: x }: { exercise: Subject }) {
   );
 }
 
-interface TextProps { exercise: Subject; place: string; onImages: () => void; /** Viser resten av forklaringen med en gang. */ full?: boolean }
+/** «Kort sagt»: én setning om hva øvelsen er. */
+export function Say({ id }: { id: string }) {
+  const say = useArt()?.SHORT[id]?.say;
+  return say ? <p class="body say">{say}</p> : null;
+}
+
+interface TextProps { exercise: Subject; place: string; /** Mangler når arket bare er til å lese. Da kan ingenting endres herfra. */ onImages?: () => void; /** Viser resten av forklaringen med en gang. */ full?: boolean }
 /** Kort versjon først: muskler, steg, vanlig feil og tilpasning. Resten ligger bak «Les mer». */
 export function GuideText({ exercise: x, place, onImages, full }: TextProps) {
   const art = useArt();
@@ -92,8 +99,9 @@ export function GuideText({ exercise: x, place, onImages, full }: TextProps) {
   const muscles = g?.muscles ?? [x.primary, ...(x.secondary ?? [])].filter(Boolean).join(', ');
   return (
     <>
-      {muscles && <p><span class="muted">Muskler: </span>{muscles.charAt(0).toUpperCase() + muscles.slice(1)}</p>}
-      {loc && <GearChoice id={x.id} loc={loc} />}
+      {muscles && <p><span class="muted">{onImages ? 'Muskler' : 'Kjennes i'}: </span>{muscles.charAt(0).toUpperCase() + muscles.slice(1)}</p>}
+      {!onImages && art.SHORT[x.id] && <p><span class="muted">Du trenger: </span>{art.SHORT[x.id]!.needs}</p>}
+      {onImages && loc && <GearChoice id={x.id} loc={loc} />}
       {g && (
         <>
           <ol class="routine">{steps.map((s) => <li key={s}>{s}</li>)}</ol>
@@ -111,7 +119,7 @@ export function GuideText({ exercise: x, place, onImages, full }: TextProps) {
           <div><h3>Når du bør stoppe</h3><p class="soft">{more.stop}</p><p class="soft">{art.ALWAYS_STOP}</p></div>
         </div>
       ) : <button class="wide" onClick={() => setOpen(true)}>Les mer</button>)}
-      <button class="wide" onClick={onImages}>Egne bilder</button>
+      {onImages && <button class="wide" onClick={onImages}>Egne bilder</button>}
     </>
   );
 }
@@ -121,9 +129,37 @@ export function GuideSheet({ onClose, ...text }: TextProps & { onClose: () => vo
   return (
     <Sheet title={exercise.name} onClose={onClose}>
       {exercise.en && <p class="en">{exercise.en}</p>}
+      <Say id={exercise.id} />
       {!full && <GuidePicture exercise={exercise} />}
       <GuideText {...text} />
       {full && <GuidePicture exercise={exercise} />}
     </Sheet>
   );
 }
+
+/** Ark som bare er til å lese. Det starter, velger og endrer ingenting. */
+function ReadSheet({ exercise, place, onClose }: { exercise: Subject; place: string; onClose: () => void }) {
+  return (
+    <Sheet title={exercise.name} onClose={onClose}>
+      {exercise.en && exercise.en !== exercise.name && <p class="en">{exercise.en}</p>}
+      <GuidePicture exercise={exercise} />
+      <Say id={exercise.id} />
+      <GuideText exercise={exercise} place={place} />
+    </Sheet>
+  );
+}
+
+interface ReadProps { exercise: Subject; place?: string; /** Under navnet. */ sub?: ComponentChildren; /** Til høyre i raden, for eksempel målet. */ right?: ComponentChildren;
+  /** Egen knapp utenfor raden, for eksempel «Velg». */ children?: ComponentChildren }
+/** En rad i en liste. Et trykk på navnet åpner arket om øvelsen. Å velge den er alltid en egen knapp ved siden av. */
+export function ReadRow({ exercise, place = '', sub, right, children }: ReadProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div class="read-row">
+      <button class="item" aria-haspopup="dialog" onClick={() => setOpen(true)}><span>{exercise.name}{sub}</span>{right && <span class="muted nowrap">{right}</span>}<Icon name="info" small class="soft" /></button>
+      {children}
+      {open && <ReadSheet exercise={exercise} place={place} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+export const READ_HINT = 'Trykk på navnet for å lese om øvelsen.';

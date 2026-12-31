@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { READ_HINT, ReadRow } from '../../components/ExerciseArt';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
@@ -37,7 +38,10 @@ function AvoidSheet({ value, onChange, onClose }: { value: string[]; onChange: (
   return (
     <Sheet title="Øvelser du ikke vil ha" onClose={onClose}>
       <input type="search" placeholder="Søk etter øvelse eller muskel" aria-label="Søk" value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
-      <Choice label="Øvelser" options={list.map((e) => ({ id: e.id, name: e.name, sub: e.primary }))} value={value} onChange={(id) => onChange(toggle(value, id))} />
+      <p class="small muted">{READ_HINT}</p>
+      <ul class="list end">{list.map((e) => { const on = value.includes(e.id); return (
+        <li key={e.id}><ReadRow exercise={e} sub={<small>{e.primary}</small>}><button class="pick" aria-pressed={on} aria-label={`Velg bort ${e.name}`} onClick={() => onChange(toggle(value, e.id))}>{on ? 'Valgt bort' : 'Velg bort'}</button></ReadRow></li>
+      ); })}</ul>
       {list.length === 0 && <p class="muted">Ingen treff.</p>}
       <div class="stick"><button class="primary" onClick={onClose}>Ferdig{value.length ? ` (${value.length})` : ''}</button></div>
     </Sheet>

@@ -3,6 +3,7 @@ import { Bars } from '../../components/Bars';
 import { RestartNotice } from '../../components/EasyRestart';
 import { EndNotice } from '../../components/EndDate';
 import { useEndSession } from '../../components/EndSession';
+import { ReadRow } from '../../components/ExerciseArt';
 import { FormSheet, formText } from '../../components/FormSheet';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
@@ -72,11 +73,12 @@ export function Idag() {
           </div>
         )}
         {!active && (
-          <ul class="list">
-            {next.rows.map((r) => (
-              <li key={r.template.id} class="row between"><span>{r.exercise.name}{r.template.slow && <span class="sub">Rolig tempo</span>}</span><span class="muted nowrap">{goalText(r.goal, r.exercise.type)}</span></li>
-            ))}
-          </ul>
+          <section class="group" aria-label="Øvelsene i økten">
+            <p class="small muted">Trykk på en øvelse for å lese om den.</p>
+            <ul class="list">
+              {next.rows.map((r) => <li key={r.template.id}><ReadRow exercise={r.exercise} place={loc.id} sub={r.template.slow && <span class="sub">Rolig tempo</span>} right={goalText(r.goal, r.exercise.type)} /></li>)}
+            </ul>
+          </section>
         )}
         {loc.id === 'hjemme' && !loc.barbell && !loc.dumbbells && !loc.kitSeen && (loc.has?.stang !== false || loc.has?.manualer !== false) && (
           <button class="item notice" onClick={() => go('utstyr')}><span>Legg inn utstyret hjemme<span class="sub">Da foreslår appen bare vekter du kan bygge.</span></span><Icon name="hoyre" small /></button>

@@ -347,3 +347,11 @@ main.exercise h1.long { font-size: min(1.3rem, 5.8vw); }
 .plan-row button.small { min-height: 44px; font-size: 1rem; }
 .care { display: grid; gap: .35rem; border-left: 3px solid var(--warn); padding-left: .75rem; }
 .plate-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 10px; align-items: end; }
+
+/* Rader om øvelser: navnet åpner arket, og «Velg» er en egen knapp ved siden av. */
+.read-row { display: flex; align-items: center; gap: 10px; }
+.read-row > .item { flex: 1; min-width: 0; }
+.read-row > .item > span:first-child { overflow-wrap: anywhere; }
+.pick { flex: none; min-height: 44px; font-size: 1rem; padding: .4rem .9rem; }
+.swap-options { padding: .8rem 0 .3rem .9rem; margin-top: .3rem; border-left: 3px solid var(--raised); display: grid; gap: 1.1rem; }
+.say { font-weight: 500; }

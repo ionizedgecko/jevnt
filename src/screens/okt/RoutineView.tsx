@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ExerciseArt, GuideSheet } from '../../components/ExerciseArt';
+import { ExerciseArt, GuideSheet, READ_HINT, ReadRow } from '../../components/ExerciseArt';
 import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { signal, unlockAudio } from '../../components/signal';
@@ -74,7 +74,7 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
         <main>
           {header(view.title, moves.length, -1, moves.map(() => true))}
           <div><h1>{view.title}en er ferdig</h1>{view.part === 'toying' && <p class="soft body">Fint. Reis deg rolig opp.</p>}</div>
-          {names.length > 0 && <ul class="list">{names.map((n) => <li key={n}>{n}</li>)}</ul>}
+          {names.length > 0 && <ul class="list">{names.map((n) => <li key={n}><MoveRow name={n} place={loc.id} /></li>)}</ul>}
         </main>
         <div class="foot last">
           {undoLine}
@@ -185,7 +185,7 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
           {!fixed && <h3>Endringer i {lower}en</h3>}
           {fixed ? <p class="soft small">Dette er den korte listen for «Bare 20 min».</p> : changes ? (
             <>
-              <ChangeList changes={changes} />
+              <ChangeList changes={changes} place={loc.id} />
               <div class="stick"><button class="wide" onClick={() => setPanel('standard')}>Tilbake til standardlisten</button></div>
             </>
           ) : <p class="soft">Du bruker standardlisten.</p>}
@@ -203,8 +203,9 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
       )}
       {panel === 'bytt' && (
         <Sheet title={`Bytt ${move.name}`} onClose={() => setPanel(null)}>
+          <p class="small muted">{READ_HINT}</p>
           <ul class="list">
-            {others.map((m) => <li key={m.id}><button class="item" onClick={() => change(move.id, m.id, `Byttet til ${m.name}`)}><span>{m.name}<small>{m.cue}</small></span></button></li>)}
+            {others.map((m) => <li key={m.id}><ReadRow exercise={m} place={loc.id}><button class="pick" aria-label={`Velg ${m.name}`} onClick={() => change(move.id, m.id, `Byttet til ${m.name}`)}>Velg</button></ReadRow></li>)}
           </ul>
         </Sheet>
       )}
@@ -212,11 +213,17 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
   );
 }
 
-function ChangeList({ changes }: { changes: NamedChanges }) {
+/** Raden for en oppvarming eller tøyning jeg bare har navnet på. Et navn som ikke finnes lenger, vises uten ark. */
+function MoveRow({ name, place, sub, children }: { name: string; place: string; sub?: ComponentChildren; children?: ComponentChildren }) {
+  const m = MOVES.find((x) => x.name === name);
+  return m ? <ReadRow exercise={m} place={place} sub={sub}>{children}</ReadRow> : <div class="row between"><span>{name}{sub}</span>{children}</div>;
+}
+
+function ChangeList({ changes, place }: { changes: NamedChanges; place: string }) {
   return (
     <ul class="list">
-      {changes.swapped.map((s) => <li key={`${s.from}>${s.to}`} class="row between"><span>{s.to}{s.from && <small class="sub">I stedet for {s.from}</small>}</span><span class="tag">Endret</span></li>)}
-      {changes.removed.map((name) => <li key={name} class="row between"><span class="muted">{name}</span><span class="tag off">Fjernet</span></li>)}
+      {changes.swapped.map((s) => <li key={`${s.from}>${s.to}`} ><MoveRow name={s.to} place={place} sub={s.from && <small class="sub">I stedet for {s.from}</small>}><span class="tag">Endret</span></MoveRow></li>)}
+      {changes.removed.map((name) => <li key={name} ><MoveRow name={name} place={place}><span class="tag off">Fjernet</span></MoveRow></li>)}
     </ul>
   );
 }

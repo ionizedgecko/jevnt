@@ -308,7 +308,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
       )}
       {panel === 'smerte' && <PainSheet ex={ex} marked={marked} left={!!active} begun={sets.length > 0} onClose={() => setPanel(null)} onSwap={() => setPanel('bytt')} />}
       {panel === 'bytt' && (
-        <ExercisePicker title="Bytt øvelse i dag" current={exercise} first={hurting || sore ? (free ? choices : gentle).map((c) => c.id) : undefined} onClose={() => setPanel(null)}
+        <ExercisePicker title="Bytt øvelse i dag" place={loc.id} current={exercise} first={hurting || sore ? (free ? choices : gentle).map((c) => c.id) : undefined} onClose={() => setPanel(null)}
           onPick={async (id) => { setPanel(null); await swapTo(id); }} />
       )}
     </>

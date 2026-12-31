@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { READ_HINT, ReadRow } from '../../components/ExerciseArt';
 import { EndDateSheet } from '../../components/EndDate';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
@@ -36,7 +37,8 @@ export function Klargjor({ id }: { id: string }) {
           <h2>Programmet</h2>
           <div class="tabline" role="tablist" aria-label="Økter">{v.workouts.map((x, i) => <button key={x.workout.id} role="tab" aria-selected={x === w} onClick={() => setTab(i)}>{x.workout.name}</button>)}</div>
           <p class="muted small">{w.workout.short}, ca. {w.minutes.total} min</p>
-          <ul class="list end">{w.rows.map((r) => <li key={r.template.id} class="row between"><span>{r.exercise.name}</span><span class="soft nowrap">{goalText(r.goal, r.exercise.type)}</span></li>)}</ul>
+          <p class="small muted">{READ_HINT}</p>
+          <ul class="list end">{w.rows.map((r) => <li key={r.template.id}><ReadRow exercise={r.exercise} place={loc.id} right={goalText(r.goal, r.exercise.type)} /></li>)}</ul>
           {offer && <Switch checked={pull.at >= 0} onChange={(on) => void (on ? setStepTo(loc, 'pull', pull.steps[0]!.id, false) : removePull(loc))}>Pull-up-trinn i økt B<span class="sub">Første trinn: {pull.steps[0]!.name.toLowerCase()}, 2 × 10–20 sek. Stangen må sitte fast og tåle kroppsvekten din.</span></Switch>}
         </section>
         <section class="group">

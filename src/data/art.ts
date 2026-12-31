@@ -3,3 +3,4 @@ export { figureSvg } from '../logic/figure';
 export { DRAWINGS } from './drawings';
 export { GUIDES } from './guides';
 export { ALWAYS_STOP, MORE } from './more';
+export { SHORT } from './short';

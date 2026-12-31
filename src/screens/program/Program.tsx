@@ -7,7 +7,7 @@ import { RestartChoice } from '../../components/EasyRestart';
 import { BandSwitch } from '../../components/BandSwitch';
 import { LadderSheet } from '../../components/LadderSheet';
 import { PlaceButton, PlaceList } from '../../components/PlaceSheet';
-import { GuidePicture, GuideText } from '../../components/ExerciseArt';
+import { GuidePicture, GuideText, Say } from '../../components/ExerciseArt';
 import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { atPlace, goalText, muscleText } from '../../components/text';
@@ -78,6 +78,7 @@ export function Program() {
       {row && scale && (
         <Sheet title={row.exercise.name} onClose={() => setOpen(null)}>
           {row.exercise.en && <p class="en">{row.exercise.en}</p>}
+          <Say id={row.exercise.id} />
           <GuidePicture exercise={row.exercise} />
           <ul class="list">
             <li class="row between"><span>Mål</span><span class="soft">{goalText(row.goal, row.exercise.type, row.exercise.perSide)}</span></li>

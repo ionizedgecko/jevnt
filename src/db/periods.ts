@@ -158,7 +158,7 @@ export async function ladderView(loc: Location) {
     // Er flere trinn med, gjelder det øverste.
     const at = steps.findLastIndex((s) => rows.some((r) => r.exerciseId === s.id && !r.slow)), step = steps[at], exercise = step && known.get(step.id);
     const past = exercise ? (await exerciseHistory({ id: '', locationId: loc.id }, exercise)).past.filter((p) => !p.slow) : [];
-    return { id, name: LADDERS[id].name, steps: steps.map((s) => ({ ...s, name: known.get(s.id)!.name })), at, ready: !!step && at < steps.length - 1 && ladderReady(past, step, exercise?.type === 'tid') };
+    return { id, name: LADDERS[id].name, steps: steps.map((s) => { const { name, en, primary, secondary } = known.get(s.id)!; return { ...s, name, en, primary, secondary }; }), at, ready: !!step && at < steps.length - 1 && ladderReady(past, step, exercise?.type === 'tid') };
   }));
   return { rows, workouts, others, names: new Map(exercises.map((e) => [e.id, e.name])), ladders: list.filter((l) => l.steps.length) };
 }

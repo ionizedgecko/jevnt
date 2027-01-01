@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ExerciseArt, GuideSheet, READ_HINT, ReadRow } from '../../components/ExerciseArt';
 import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
+import { lower } from '../../components/text';
 import { signal, unlockAudio } from '../../components/signal';
 import { GearChoice } from '../../components/GearChoice';
 import { GEAR, gearAnswer } from '../../data/gear';
@@ -60,7 +61,7 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
 
   const moves = [...new Set(steps.map((s) => s.move.id))];
   const moveDone = moves.map((m) => steps.filter((s) => s.move.id === m).every((s) => doneKeys.has(s.key)));
-  const lower = view.title.toLowerCase();
+  const part = view.title.toLowerCase();
   const change = async (id: string, to: string | null, text: string) => { setPanel(null); setUndo({ ...await changeMove(session, view, id, to), text }); };
   // Angre vises til jeg går videre til et annet steg eller starter klokken.
   const undoLine = undo && !running && undo.key === (session.run?.key ?? null) ? (
@@ -79,7 +80,7 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
         <div class="foot last">
           {undoLine}
           {mini}
-          <div class="actions"><button class="plain" onClick={() => restartPart(session, view.part)}>Gjør {lower}en på nytt</button></div>
+          <div class="actions"><button class="plain" onClick={() => restartPart(session, view.part)}>Gjør {part}en på nytt</button></div>
           <button class="primary" onClick={next.onClick}>{next.action}</button>
         </div>
       </>
@@ -153,7 +154,7 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
       <div class="foot last">
         <div class="actions tight">
           <button class="plain" onClick={customize}>Tilpass</button>
-          <button class="plain" onClick={onSkipAll}>Hopp over {moves.indexOf(move.id) === 0 ? lower : 'resten'}</button>
+          <button class="plain" onClick={onSkipAll}>Hopp over {moves.indexOf(move.id) === 0 ? part : 'resten'}</button>
         </div>
         {!timed ? (
           <button class="primary" onClick={() => leave('fullført')}>Ferdig</button>
@@ -182,7 +183,7 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
               </div></>}
             </>
           )}
-          {!fixed && <h3>Endringer i {lower}en</h3>}
+          {!fixed && <h3>Endringer i {part}en</h3>}
           {fixed ? <p class="soft small">Dette er den korte listen for «Bare 20 min».</p> : changes ? (
             <>
               <ChangeList changes={changes} place={loc.id} />
@@ -202,7 +203,7 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
         </Sheet>
       )}
       {panel === 'bytt' && (
-        <Sheet title={`Bytt ${move.name}`} onClose={() => setPanel(null)}>
+        <Sheet title={`Bytt ${lower(move.name)}`} onClose={() => setPanel(null)}>
           <p class="small muted">{READ_HINT}</p>
           <ul class="list">
             {others.map((m) => <li key={m.id}><ReadRow exercise={m} place={loc.id}><button class="pick" aria-label={`Velg ${m.name}`} onClick={() => change(move.id, m.id, `Byttet til ${m.name}`)}>Velg</button></ReadRow></li>)}

@@ -23,17 +23,24 @@ export function accessStatus(a: Dates, now: number): AccessStatus {
 }
 export const currentAccess = (list: Access[] | undefined, now: number): Access | undefined => live(list).find((a) => covers(a, dateKey(now)));
 
-/** «1. mars til 30. juni», «Fra 1. mars, uten sluttdato» eller «Frem til 30. juni». */
-export function accessText(a: Dates, now: number): string {
-  if (!a.from) return a.to ? `Frem til ${dateText(a.to, now)}` : 'Uten sluttdato';
-  return a.to ? `${dateText(a.from, now)} til ${dateText(a.to, now)}` : `Fra ${dateText(a.from, now)}, uten sluttdato`;
+const RANK: Record<AccessStatus, number> = { nå: 0, kommer: 1, utløpt: 2 };
+/** Rekkefølgen på tilgangssiden: den som gjelder nå, så de som kommer (den nærmeste først), så de tidligere (den siste først). */
+export const accessOrder = (list: Access[] | undefined, now: number): Access[] => accessList(list).sort((a, b) => {
+  const x = accessStatus(a, now), y = accessStatus(b, now);
+  return RANK[x] - RANK[y] || (x === 'kommer' ? newest(b, a) : newest(a, b));
+});
+
+/** «1. mars 2031 til 30. juni 2031», «Fra 1. mars 2031, uten sluttdato» eller «Frem til 30. juni 2031». */
+export function accessText(a: Dates): string {
+  if (!a.from) return a.to ? `Frem til ${dateText(a.to)}` : 'Uten sluttdato';
+  return a.to ? `${dateText(a.from)} til ${dateText(a.to)}` : `Fra ${dateText(a.from)}, uten sluttdato`;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const real = (d: string) => DATE.test(d) && !Number.isNaN(noon(d)) && dateKey(noon(d)) === d;
 
 /** Hva som er galt med datoene, eller null når tilgangen kan lagres. `id` er tilgangen som endres. */
-export function accessError(list: Access[] | undefined, next: Dates, now: number, id?: string): string | null {
+export function accessError(list: Access[] | undefined, next: Dates, id?: string): string | null {
   const before = live(list).find((a) => a.id === id);
   // Bare den som fantes før tilgangene kom, kan mangle fra-dato.
   if (next.from === null ? !before || before.from !== null : !real(next.from)) return 'Velg en fra-dato.';
@@ -42,7 +49,7 @@ export function accessError(list: Access[] | undefined, next: Dates, now: number
   const hit = live(list).find((a) => a.id !== id && starts(a) <= ends(next) && starts(next) <= ends(a));
   if (!hit) return null;
   if (hit.to === null && starts(hit) < starts(next)) return 'En tilgang du har fra før, har ingen sluttdato. Sett en sluttdato på den først.';
-  return `Datoene overlapper med en tilgang du har fra før: ${accessText(hit, now)}. Endre datoene, så de ikke går over i hverandre.`;
+  return `Datoene overlapper med en tilgang du har fra før: ${accessText(hit)}. Endre datoene, så de ikke går over i hverandre.`;
 }
 
 /** Varselet før slutt og spørsmålet etterpå. Ingenting når en ny tilgang tar over med en gang. */
@@ -52,6 +59,7 @@ export function accessEnd(list: Access[] | undefined, now: number): (EndState & 
   const days = daysBetween(now, noon(a.to));
   if (days > WARN_DAYS) return null;
   if (live(list).some((x) => x.id !== a.id && x.from && x.from > a.to! && daysBetween(noon(a.to!), noon(x.from)) <= 1)) return null;
+  if (days > 0 && a.warnAnswered === a.to) return null;
   return days > 0 ? { kind: 'varsel', date: a.to, days, full: false, access: a }
     : { kind: 'spør', date: a.to, days, full: !a.endAsked || a.endAsked === day, access: a };
 }

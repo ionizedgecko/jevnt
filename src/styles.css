@@ -355,3 +355,9 @@ main.exercise h1.long { font-size: min(1.3rem, 5.8vw); }
 .pick { flex: none; min-height: 44px; font-size: 1rem; padding: .4rem .9rem; }
 .swap-options { padding: .8rem 0 .3rem .9rem; margin-top: .3rem; border-left: 3px solid var(--raised); display: grid; gap: 1.1rem; }
 .say { font-weight: 500; }
+
+/* Varselet om sluttdatoen: kort nok til at alle knappene er synlige over «Start økt». */
+.end-notice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: .75rem; }
+.end-notice h2 { font-size: 1rem; padding-inline: .25rem; }
+.end-notice h2, .end-notice h2 + button:nth-last-child(3) { grid-column: 1 / -1; }
+.end-notice button { min-height: 48px; padding: .25rem; font-size: .9375rem; }

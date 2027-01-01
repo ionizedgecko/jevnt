@@ -21,14 +21,14 @@ export async function knownGyms(except?: string): Promise<{ gym: string; name: s
 
 /** Hva som mangler før tilgangen kan lagres. */
 export function formError(list: Access[] | undefined, f: AccessForm, known: unknown[], id?: string): string | null {
-  return accessError(list, datesOf(f), Date.now(), id) ?? (known.length && f.gym === null ? 'Velg om det er samme senter eller et annet.' : null);
+  return accessError(list, datesOf(f), id) ?? (known.length && f.gym === null ? 'Velg om det er samme senter eller et annet.' : null);
 }
 
 /** Legger til eller endrer en tilgang. Datoene kontrolleres på nytt mot det som ligger lagret. */
 export async function saveAccess(f: AccessForm, id?: string): Promise<void> {
   await db.transaction('rw', db.locations, async () => {
     const list = (await db.locations.get('senter'))?.access ?? [], now = Date.now();
-    const wrong = accessError(list, datesOf(f), now, id);
+    const wrong = accessError(list, datesOf(f), id);
     if (wrong) throw new Error(wrong);
     const gym = f.gym === NEW_GYM ? crypto.randomUUID() : f.gym ?? list.find((a) => a.id === id)?.gym ?? FIRST_GYM;
     const dates = datesOf(f), name = f.name.trim();
@@ -49,6 +49,6 @@ export async function deleteAccess(id: string): Promise<void> {
   });
 }
 
-export const patchAccess = (id: string, patch: Partial<Pick<Access, 'startAnswered' | 'endAnswered' | 'endAsked'>>) => db.locations.where('id').equals('senter').modify((l) => { l.access = l.access?.map((a) => (a.id === id ? { ...a, ...patch } : a)); });
+export const patchAccess = (id: string, patch: Partial<Pick<Access, 'startAnswered' | 'endAnswered' | 'endAsked' | 'warnAnswered'>>) => db.locations.where('id').equals('senter').modify((l) => { l.access = l.access?.map((a) => (a.id === id ? { ...a, ...patch } : a)); });
 /** Jeg har byttet hit etter sluttdatoen, så spørsmålet om den er besvart. */
 export const endedAnswered = (list: Access[] | undefined, now: number): Access[] | undefined => list?.map((a) => (a.to && a.to <= dateKey(now) ? { ...a, endAnswered: true } : a));

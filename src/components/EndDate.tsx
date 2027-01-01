@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import { patchAccess } from '../db/access';
-import { answerEnd, answerStart, markEndAsked, setEndDate, type todayView } from '../db/queries';
+import { answerEnd, answerStart, dismissWarning, markEndAsked, setEndDate, type todayView } from '../db/queries';
 import { dateText } from '../logic/move';
 import { dateKey } from '../logic/week';
 import type { Access, Location } from '../types';
-import { AccessSheet } from './AccessSheet';
 import { go } from './hooks';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
@@ -29,36 +28,25 @@ export function EndDateSheet({ loc, onClose }: { loc: Location; onClose: () => v
 }
 
 type End = NonNullable<Awaited<ReturnType<typeof todayView>>['end']>;
-/** Varselet før sluttdatoen, og spørsmålet når den er kommet. */
+/** Varselet før sluttdatoen, og spørsmålet når den er kommet. Ligger øverst på «I dag», så ingen knapp havner bak «Start økt». */
 export function EndNotice({ end, active }: { end: End; active: boolean }) {
-  const { from, to, days, date, access } = end;
+  const { from, to, days, date, access } = end, warning = end.kind === 'varsel';
   const [edit, setEdit] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [open, setOpen] = useState(end.full);
-  useEffect(() => { if (end.kind !== 'spør') return; if (!access) void markEndAsked(from.id); else if (!access.endAsked) void patchAccess(access.id, { endAsked: dateKey(Date.now()) }); }, [end.kind, from.id]);
-  const day = dateText(date, Date.now());
-  if (end.kind === 'varsel') {
-    if (active || !to) return null;
-    return <button class="item notice" onClick={() => go(`klargjor/${to.id}`)}><span>Siste dag {atPlace(from)} er {day}<span class="sub">Om {days} {days === 1 ? 'dag' : 'dager'}. Gjør klart {atPlace(to)}</span></span><Icon name="hoyre" small /></button>;
-  }
-  const title = days === 0 ? `I dag er siste dag ${atPlace(from)}` : `Siste dag ${atPlace(from)} var ${day}`;
+  const [open, setOpen] = useState(warning || end.full);
+  useEffect(() => { if (warning) return; if (!access) void markEndAsked(from.id); else if (!access.endAsked) void patchAccess(access.id, { endAsked: dateKey(Date.now()) }); }, [end.kind, from.id]);
+  if (warning && active) return null;
+  const title = warning ? `Siste dag ${atPlace(from)} er ${dateText(date)}` : days === 0 ? `I dag er siste dag ${atPlace(from)}` : `Siste dag ${atPlace(from)} var ${dateText(date)}`;
   return (
     <>
       {open ? (
-        <section class="panel" aria-label="Sluttdato">
+        <section class="panel end-notice" aria-label="Sluttdato">
           <h2>{title}</h2>
-          <div class="pair">
-            {to && <button onClick={() => answerEnd(from, to.id, access?.id)}>Bytt til {toPlace(to)}</button>}
-            <button onClick={() => answerEnd(from, null, access?.id)}>Behold {toPlace(from)}</button>
-            <button onClick={() => setEdit(true)}>Endre dato</button>
-            {access && <button onClick={() => setAdding(true)}>Legg til ny tilgang</button>}
-            {to && !active && <button onClick={() => go(`klargjor/${to.id}`)}>Se programmet</button>}
-          </div>
-          <p class="soft small">{active ? `Økten som pågår, fullføres ${atPlace(from)} uansett hva du velger.` : 'Vekter, historikk og periode beholdes uansett hva du velger.'}</p>
+          {to && <button onClick={() => answerEnd(from, to.id, access?.id)}>Bytt til {toPlace(to)}</button>}
+          <button onClick={() => (warning ? dismissWarning(from, date, access?.id) : answerEnd(from, null, access?.id))}>Ikke nå</button>
+          <button onClick={() => (access ? go('tilgang') : setEdit(true))}>{access ? 'Endre tilgang' : 'Endre dato'}</button>
         </section>
       ) : <button class="item notice" onClick={() => setOpen(true)}><span>{cap(title)}<span class="sub">Velg hvor du trener videre</span></span><Icon name="hoyre" small /></button>}
-      {edit && (access ? <AccessSheet access={access} onClose={() => setEdit(false)} /> : <EndDateSheet loc={from} onClose={() => setEdit(false)} />)}
-      {adding && <AccessSheet onClose={() => setAdding(false)} />}
+      {edit && <EndDateSheet loc={from} onClose={() => setEdit(false)} />}
     </>
   );
 }

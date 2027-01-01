@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { imagesOf } from '../db/images';
 import { gearAnswer } from '../data/gear';
 import { db } from '../db/db';
@@ -92,6 +92,9 @@ interface TextProps { exercise: Subject; place: string; /** Mangler når arket b
 export function GuideText({ exercise: x, place, onImages, full }: TextProps) {
   const art = useArt();
   const [open, setOpen] = useState(!!full);
+  // Resten ligger under skjermkanten. Uten dette ser det ut som om ingenting skjer.
+  const rest = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (open && !full) rest.current?.scrollIntoView({ block: 'start' }); }, [open]);
   const loc = useLive(async () => (await db.locations.get(place)) ?? null, [place]);
   if (!art || loc === undefined) return null;
   const g = art.GUIDES[x.id], more = art.MORE[x.id];
@@ -110,7 +113,7 @@ export function GuideText({ exercise: x, place, onImages, full }: TextProps) {
         </>
       )}
       {more && (open ? (
-        <div class="stack more">
+        <div ref={rest} class="stack more">
           <div><h3>Utgangsstilling</h3><p class="soft">{more.start}</p></div>
           <div><h3>Bevegelse</h3><p class="soft">{more.move}</p></div>
           <div><h3>Pust</h3><p class="soft">{more.breath}</p></div>

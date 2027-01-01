@@ -4,7 +4,7 @@ import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { LadderSheet } from '../../components/LadderSheet';
 import { Sheet } from '../../components/Sheet';
-import { toPlace } from '../../components/text';
+import { toPlace, lower } from '../../components/text';
 import { chooseEasyWeek, chooseFocus, chooseSwaps, keepGoing, periodReview, type Review, swapOptions, undoChoice } from '../../db/periods';
 import { num } from '../../logic/format';
 import { type Focus, FOCUS } from '../../logic/periods';
@@ -115,7 +115,7 @@ function SwapSheet({ review, onClose }: { review: Review; onClose: () => void })
           return (
             <li key={o.exercise.id}>
               <ReadRow exercise={o.exercise} place={review.place.id} sub={mine ? <small class="good">Byttes med {mine.to.name}</small> : o.pain || o.stuck ? <small>{[o.pain ? 'Har gjort vondt' : '', o.stuck ? 'Står stille' : ''].filter(Boolean).join(', ')}</small> : null}>
-                <button class="pick" aria-label={`Bytt ${o.exercise.name}`} aria-expanded={open === o.exercise.id} disabled={full && !mine} onClick={() => setOpen(open === o.exercise.id ? null : o.exercise.id)}>Bytt</button>
+                <button class="pick" aria-label={`Bytt ${lower(o.exercise.name)}`} aria-expanded={open === o.exercise.id} disabled={full && !mine} onClick={() => setOpen(open === o.exercise.id ? null : o.exercise.id)}>Bytt</button>
               </ReadRow>
               {open === o.exercise.id && (
                 <div class="swap-options">

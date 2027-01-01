@@ -104,6 +104,8 @@ export async function answerEnd(from: Location, moveToId: string | null, accessI
     if (moveToId) await setLocation(moveToId, false);
   });
 }
+/** «Ikke nå» før datoen: varselet er borte til selve dagen. */
+export const dismissWarning = (from: Location, date: string, accessId?: string) => (accessId ? patchAccess(accessId, { warnAnswered: date }) : db.locations.update(from.id, { warnAnswered: date, updatedAt: Date.now() }));
 /** Svaret når en ny tilgang har startet. */
 export async function answerStart(accessId: string, move: boolean): Promise<void> {
   await db.transaction('rw', db.locations, db.settings, async () => {

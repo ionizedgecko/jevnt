@@ -51,7 +51,7 @@ export function LongSheet({ v, onClose }: { v: Awaited<ReturnType<typeof todayVi
           <h3>Ekstra øvelser{x.exact ? '' : ' (valgfritt)'}</h3>
           {chosen.length > 0 && <ul class="list">{chosen.map((e, n) => (
             <li key={e.id}><ReadRow exercise={e} place={loc.id} sub={<small>{goal(e)}</small>}>
-              <span class="row"><button class="pick" aria-label={`Bytt ${e.name}`} onClick={() => setSlot(n)}>Bytt</button>{!x.exact && <button class="icon" aria-label={`Fjern ${e.name}`} onClick={() => save(x.ids.filter((o) => o !== e.id))}><Icon name="lukk" small /></button>}</span></ReadRow></li>
+              <span class="row"><button class="pick" aria-label={`Bytt ${lower(e.name)}`} onClick={() => setSlot(n)}>Bytt</button>{!x.exact && <button class="icon" aria-label={`Fjern ${e.name}`} onClick={() => save(x.ids.filter((o) => o !== e.id))}><Icon name="lukk" small /></button>}</span></ReadRow></li>
           ))}</ul>}
           {!x.exact && x.ids.length < MOST_EXTRAS && <button class="wide" onClick={() => setSlot(x.ids.length)}>Legg til ekstra øvelse</button>}
           {x.exact && x.own && <button class="plain" onClick={() => setExtras(loc.id, w.workout.id, null)}>Tilbake til standard</button>}

@@ -25,5 +25,5 @@ test('gjelder bare stedet jeg vanligvis trener på, og når datoen finnes', () =
 test('foreslår hjemme, og er ikke låst til to steder', () => {
   const places = [{ id: 'uten' }, { id: 'hjemme' }, { id: 'senter' }];
   expect(moveTo(places, 'senter')?.id).toBe('hjemme'); expect(moveTo(places, 'hjemme')?.id).toBe('uten'); expect(moveTo([{ id: 'senter' }], 'senter')).toBeUndefined();
-  expect(dateText('2031-06-30', at('2031-01-01'))).toBe('30. juni'); expect(dateText('2031-06-30', at('2030-12-01'))).toBe('30. juni 2031');
+  expect(dateText('2031-06-30')).toBe('30. juni 2031');
 });

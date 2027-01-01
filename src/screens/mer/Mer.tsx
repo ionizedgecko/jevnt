@@ -111,8 +111,8 @@ export function Mer() {
       <section class="group">
         <h2>Treningssteder</h2>
         <ul class="list end">
-          <li><button class="item" onClick={() => go('tilgang')}><span>Tilgang til treningssenter<small>{now ? accessText(now, Date.now()) : accessList(access).length ? 'Ingen tilgang nå' : 'Ikke lagt inn'}</small></span><Icon name="hoyre" small /></button></li>
-          {v.places.filter((l) => l.id !== 'senter').map((l) => <li key={l.id}><button class="item" onClick={() => setEnding(l)}><span>{l.name}<small>Sluttdato</small></span><span class="soft right">{l.endDate ? dateText(l.endDate, Date.now()) : 'Ingen'}</span><Icon name="hoyre" small /></button></li>)}</ul>
+          <li><button class="item" onClick={() => go('tilgang')}><span>Tilgang til treningssenter<small>{now ? accessText(now) : accessList(access).length ? 'Ingen tilgang nå' : 'Ikke lagt inn'}</small></span><Icon name="hoyre" small /></button></li>
+          {v.places.filter((l) => l.id !== 'senter').map((l) => <li key={l.id}><button class="item" onClick={() => setEnding(l)}><span>{l.name}<small>Sluttdato</small></span><span class="soft right">{l.endDate ? dateText(l.endDate) : 'Ingen'}</span><Icon name="hoyre" small /></button></li>)}</ul>
       </section>
 
       <section class="group">

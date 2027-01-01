@@ -25,7 +25,7 @@ export function PlaceList({ places, current, onPick, sub }: ListProps) {
 export function PlaceSheet({ places, current, temporary, onClose }: { places: Location[]; current: string; temporary: boolean; onClose: () => void }) {
   const [onlyToday, setOnlyToday] = useState(temporary);
   const now = Date.now(), list = places.find((l) => l.id === 'senter')?.access, has = currentAccess(list, now), expired = !has && accessList(list).length > 0;
-  const text = (l: Location) => (l.id !== 'senter' ? null : has ? `Tilgang: ${accessText(has, now).replace(/^./, (c) => c.toLowerCase())}` : expired ? 'Ingen tilgang registrert nå. Kan velges likevel, for eksempel med dagskort.' : null);
+  const text = (l: Location) => (l.id !== 'senter' ? null : has ? `Tilgang: ${accessText(has).replace(/^./, (c) => c.toLowerCase())}` : expired ? 'Ingen tilgang registrert nå. Kan velges likevel, for eksempel med dagskort.' : null);
   return (
     <Sheet title="Hvor trener du?" onClose={onClose}>
       <Switch checked={onlyToday} onChange={(on) => { setOnlyToday(on); if (!on && temporary) void setLocation(current, false); }}>

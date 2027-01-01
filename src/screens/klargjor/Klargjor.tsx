@@ -63,7 +63,7 @@ export function Klargjor({ id }: { id: string }) {
           ) : <><p class="soft">Utstyret er ikke lagt inn. Legg inn stang, manualer og skiver, så foreslår appen bare vekter du kan bygge.</p><button class="wide" onClick={() => go('utstyr')}>Legg inn utstyr hjemme</button></>}
           {!bareAt(loc.id) && <p class="small muted">Vekter fra maskinene brukes ikke her. Tidligere vekter starter minst 20 % lavere, og appen spør ekstra tydelig hvordan settene kjennes de første gangene.</p>}
         </section>
-        {from && last && <section class="group"><h2>Siste dag {atPlace(from)}</h2><button class="item notice" onClick={() => setEdit(true)}><span>{dateText(last, Date.now())}</span><span class="soft">Endre dato</span><Icon name="hoyre" small /></button></section>}
+        {from && last && <section class="group"><h2>Siste dag {atPlace(from)}</h2><button class="item notice" onClick={() => setEdit(true)}><span>{dateText(last)}</span><span class="soft">Endre dato</span><Icon name="hoyre" small /></button></section>}
       </main>
       {edit && from && (access ? <AccessSheet access={access} onClose={() => setEdit(false)} /> : <EndDateSheet loc={from} onClose={() => setEdit(false)} />)}
     </>

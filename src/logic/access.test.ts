@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Access } from '../types';
-import { FIRST_GYM, accessEnd, accessError, accessList, accessStart, accessStatus, accessText, byGym, firstAccess, gymAt, gyms, importedAccess, isMachine, removeAccess, withAccess } from './access';
+import { FIRST_GYM, accessEnd, accessError, accessList, accessOrder, accessStart, accessStatus, accessText, byGym, firstAccess, gymAt, gyms, importedAccess, isMachine, removeAccess, withAccess } from './access';
 
 const t = (d: string) => new Date(`${d}T10:00:00`).getTime();
 const a = (id: string, from: string | null, to: string | null, more: Partial<Access> = {}): Access => ({ id, from, to, name: '', gym: FIRST_GYM, ...more });
@@ -8,26 +8,31 @@ const first = a('a', null, '2031-02-10'), second = a('b', '2031-08-10', null, { 
 
 describe('datoene', () => {
   it('sier fra om overlapp, også på samme dag', () => {
-    expect(accessError([first], { from: '2031-02-10', to: null }, t('2031-01-01'))).toMatch(/overlapper/);
-    expect(accessError([first], { from: '2031-02-11', to: null }, t('2031-01-01'))).toBeNull();
-    expect(accessError([a('a', '2031-05-01', '2031-06-01')], { from: '2031-04-01', to: null }, t('2031-01-01'))).toMatch(/overlapper/);
+    expect(accessError([first], { from: '2031-02-10', to: null })).toMatch(/overlapper/);
+    expect(accessError([first], { from: '2031-02-11', to: null })).toBeNull();
+    expect(accessError([a('a', '2031-05-01', '2031-06-01')], { from: '2031-04-01', to: null })).toMatch(/overlapper/);
   });
-  it('ber om sluttdato på en åpen tilgang', () => expect(accessError([second], { from: '2031-09-01', to: null }, t('2031-08-20'))).toMatch(/ingen sluttdato/));
+  it('ber om sluttdato på en åpen tilgang', () => expect(accessError([second], { from: '2031-09-01', to: null })).toMatch(/ingen sluttdato/));
   it('regner ikke med seg selv eller slettede', () => {
-    expect(accessError([second], { from: '2031-08-12', to: null }, t('2031-08-20'), 'b')).toBeNull();
-    expect(accessError([{ ...second, deleted: true }], { from: '2031-08-12', to: null }, t('2031-08-20'))).toBeNull();
+    expect(accessError([second], { from: '2031-08-12', to: null }, 'b')).toBeNull();
+    expect(accessError([{ ...second, deleted: true }], { from: '2031-08-12', to: null })).toBeNull();
   });
   it('krever fra-dato, unntatt på den aller første', () => {
-    expect(accessError([first], { from: null, to: null }, 0)).toBe('Velg en fra-dato.');
-    expect(accessError([first], { from: null, to: '2031-03-01' }, 0, 'a')).toBeNull();
-    expect(accessError([], { from: '2031-02-30', to: null }, 0)).toBe('Velg en fra-dato.');
+    expect(accessError([first], { from: null, to: null })).toBe('Velg en fra-dato.');
+    expect(accessError([first], { from: null, to: '2031-03-01' }, 'a')).toBeNull();
+    expect(accessError([], { from: '2031-02-30', to: null })).toBe('Velg en fra-dato.');
   });
-  it('avviser slutt før start', () => expect(accessError([], { from: '2031-03-02', to: '2031-03-01' }, 0)).toMatch(/samme dag/));
+  it('avviser slutt før start', () => expect(accessError([], { from: '2031-03-02', to: '2031-03-01' })).toMatch(/samme dag/));
   it('viser status, tekst og nyeste først', () => {
     expect([accessStatus(first, t('2031-02-10')), accessStatus(first, t('2031-02-11')), accessStatus(second, t('2031-02-11'))]).toEqual(['nå', 'utløpt', 'kommer']);
-    expect(accessText(first, t('2031-01-01'))).toBe('Frem til 10. februar');
-    expect(accessText(second, t('2031-01-01'))).toBe('Fra 10. august, uten sluttdato');
+    expect(accessText(first)).toBe('Frem til 10. februar 2031');
+    expect(accessText(second)).toBe('Fra 10. august 2031, uten sluttdato');
     expect(accessList([first, second]).map((x) => x.id)).toEqual(['b', 'a']);
+    expect(accessError([first], { from: '2031-02-01', to: null })).toContain('Frem til 10. februar 2031');
+  });
+  it('på siden: nå, så kommer (nærmeste først), så tidligere (siste først)', () => {
+    const l = [a('gammel', '2029-01-01', '2029-06-01'), a('senere', '2032-01-01', null), a('snart', '2031-09-01', '2031-10-01'), a('nå', '2031-03-01', '2031-08-01'), a('nylig', '2030-01-01', '2030-06-01')];
+    expect(accessOrder(l, t('2031-04-01')).map((x) => x.id)).toEqual(['nå', 'snart', 'senere', 'nylig', 'gammel']);
   });
 });
 
@@ -37,6 +42,11 @@ describe('slutt', () => {
     expect(accessEnd([first], t('2031-01-27'))).toMatchObject({ kind: 'varsel', days: 14 });
     expect(accessEnd([first], t('2031-02-10'))).toMatchObject({ kind: 'spør', full: true });
     expect(accessEnd([{ ...first, endAsked: '2031-02-10' }], t('2031-02-11'))).toMatchObject({ kind: 'spør', full: false });
+  });
+  it('«Ikke nå» før datoen gjemmer varselet til selve dagen, og en ny dato varsler igjen', () => {
+    const x = { ...first, warnAnswered: '2031-02-10' };
+    expect(accessEnd([x], t('2031-02-05'))).toBeNull(); expect(accessEnd([x], t('2031-02-10'))).toMatchObject({ kind: 'spør' });
+    expect(accessEnd([{ ...x, to: '2031-02-12' }], t('2031-02-05'))).toMatchObject({ kind: 'varsel' });
   });
   it('tier når jeg har svart, når det ikke er noen slutt, og når en ny tar over', () => {
     expect(accessEnd([{ ...first, endAnswered: true }], t('2031-02-12'))).toBeNull();

@@ -36,6 +36,7 @@ export function Idag() {
           <span class="muted body">{date[0]!.toUpperCase() + date.slice(1)}</span>
           {active ? <span class="soft body">{loc.name}</span> : <PlaceButton name={loc.name} onClick={() => setPanel('sted')} />}
         </div>
+        {v.end && <EndNotice key={`${v.end.from.id}${v.end.date}${v.end.kind}`} end={v.end} active={!!active} />}
         <div>
           <h1 class="huge">{active ? `${active.name} pågår` : next.workout.name}</h1>
           {active && progress ? (
@@ -52,7 +53,6 @@ export function Idag() {
             <span>{Math.min(v.week, settings.weeklyGoal)} av {settings.weeklyGoal} denne uka{extra > 0 ? ` + ${extra} bonus` : ''}</span>
           </div>
         </div>
-        {v.end && <EndNotice key={`${v.end.from.id}${v.end.date}${v.end.kind}`} end={v.end} active={!!active} />}
         {v.start && <StartNotice access={v.start} />}
         {!active && <RestartNotice easy={v.easy} />}
         {v.review !== null && <button class="item notice" onClick={() => go(`gjennomgang/${v.review}`)}><span>Periode {v.review} er ferdig<span class="sub">Se gjennomgangen. Programmet fortsetter uansett.</span></span><Icon name="hoyre" small /></button>}

@@ -198,6 +198,8 @@ export interface Access { id: string;
   /** Kom fra startfilen, og kan oppdateres av den til jeg har endret noe selv. */
   imported?: boolean;
   startAnswered?: boolean; endAnswered?: boolean;
+  /** Til-datoen jeg har svart «Ikke nå» på før den er kommet. Spørsmålet på selve dagen kommer likevel. */
+  warnAnswered?: string;
   /** Dagen hele spørsmålet om slutten først ble vist. */
   endAsked?: string;
   /** Slettet, men har økter. Vises aldri, og brukes bare til å vite hvilket senter øktene hører til. */
@@ -224,6 +226,8 @@ export interface Location extends Row {
   arrivedAt?: number;
   /** Sluttdatoen jeg har svart på. Da spør ikke appen om den igjen. */
   endAnswered?: string;
+  /** Som `warnAnswered` i Access. */
+  warnAnswered?: string;
   /** Dagen hele spørsmålet om sluttdatoen først ble vist. */
   endAsked?: string;
   /** Jeg har selv endret sluttdatoen, så startfilen skal ikke overskrive den. */

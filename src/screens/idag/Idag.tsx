@@ -81,8 +81,8 @@ export function Idag() {
             </ul>
           </section>
         )}
-        {loc.id === 'hjemme' && !loc.barbell && !loc.dumbbells && !loc.kitSeen && (loc.has?.stang !== false || loc.has?.manualer !== false) && (
-          <button class="item notice" onClick={() => go('utstyr')}><span>Legg inn utstyret hjemme<span class="sub">Da foreslår appen bare vekter du kan bygge.</span></span><Icon name="hoyre" small /></button>
+        {loc.id === 'hjemme' && !loc.barbell && !loc.dumbbells && !loc.kitSeen && (
+          <button class="item notice" onClick={() => go('utstyr')}><span>Legg inn utstyret hjemme<span class="sub">Da foreslår appen bare vekter du har.</span></span><Icon name="hoyre" small /></button>
         )}
         {v.backupDue && (
           <button class="item notice" onClick={() => go('mer')}><span>Ta en sikkerhetskopi<span class="sub">Det er gått ti økter eller mer siden sist.</span></span><Icon name="hoyre" small /></button>

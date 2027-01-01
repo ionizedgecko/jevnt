@@ -4,7 +4,7 @@ import type { Hurt, Past } from './logic/progression';
 export interface Row { id: string; createdAt: number; updatedAt: number }
 
 export type Muscle = 'bryst' | 'rygg' | 'skuldre' | 'biceps' | 'triceps' | 'forside lår' | 'bakside lår' | 'sete' | 'legger' | 'mage' | 'underarmer';
-export type Equipment = 'maskin' | 'kabel' | 'en manual' | 'to manualer' | 'stang' | 'assistert' | 'kropp' | 'bære';
+export type Equipment = 'maskin' | 'kabel' | 'en manual' | 'to manualer' | 'stang' | 'assistert' | 'kropp' | 'bære' | 'kettlebell';
 export type ExerciseType = 'vekt' | 'assistert' | 'kroppsvekt' | 'distanse' | 'tid';
 export type Joint = 'kne' | 'fot' | 'ankel' | 'hofte' | 'rygg' | 'skulder' | 'albue' | 'håndledd' | 'fingre' | 'nakke';
 
@@ -171,7 +171,10 @@ export interface Dumbbells { count?: 1 | 2; handle: number; plates: Plate[]; sin
 /** Vekt fra før appen ble tatt i bruk. Merkes «tidligere». */
 export interface Reference { kg: number; text: string; unconfirmed?: boolean }
 
-export type HomeGear = 'stang' | 'manualer' | 'strikk' | 'pullupstang' | 'tredemølle' | 'sykkel';
+export type HomeGear = 'stang' | 'manualer' | 'kettlebell' | 'benk' | 'justerbar' | 'trinnkasse' | 'pullupstang' | 'strikk' | 'kabel' | 'tredemølle' | 'sykkel' | 'romaskin' | 'ellipsemaskin';
+/** Manualer uten løse skiver. Har jeg bare én av en vekt, er `two` falsk. */
+export type HandWeights = { kind: 'fast'; list: { kg: number; two: boolean }[] } | { kind: 'justerbar'; min: number; max: number; step: number; two: boolean };
+export type Band = 'lett' | 'middels' | 'tung';
 
 /** Svarene fra oppsettet. Et felt som mangler, er hoppet over. */
 export type FocusArea = 'bein' | 'sete' | 'rygg' | 'bryst' | 'skuldre' | 'mage';
@@ -211,6 +214,12 @@ export interface Location extends Row {
   access?: Access[];
   name: string; programId: string; nextIndex: number; endDate: string | null;
   barbell: Barbell | null; dumbbells: Dumbbells | null;
+  /** Manualer med fast vekt eller justerbare manualer. Går foran `dumbbells`. */
+  hand?: HandWeights;
+  /** Kettlebellene jeg har, i kg, lettest først. */
+  kettlebells?: number[];
+  /** Strikkene jeg har. */
+  bands?: Band[];
   /** Vektsteg valgt for enkelte øvelser. Ellers brukes standarden for utstyret. */
   steps: Record<string, number>;
   references: Record<string, Reference>;

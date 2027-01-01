@@ -5,6 +5,7 @@ import { MARCH, type Move, MOVES } from '../data/moves';
 import type { Answers, Exercise, FocusArea, HomeGear, Location, Phase, RoutinePart, Targets } from '../types';
 import { asGood, better, LAST, level, loadOn, muchOn, NEVER, type Part, partOf, sameKind, samePart } from './joints';
 import { estimateMinutes } from './estimate';
+import { HOME_GEAR } from './kit';
 import { equipmentAt, hasGear } from './place';
 import { goalFor } from './plan';
 import { planFor, secondsOf, stepsOf } from './routine';
@@ -102,16 +103,21 @@ export type Step = (typeof STEPS)[number];
 const SHORT: Step[] = ['sted', 'dager', 'start', 'ledd'];
 /** `access` er sann når appen ikke vet om jeg har tilgang til senteret nå eller senere. */
 export function stepsFor(a: Answers, access = false): Step[] {
-  return STEPS.filter((s) => SHORT.includes(s) || (s === 'tilgang' ? access && !!a.places?.includes('senter') : false) || (s !== 'tilgang' && (a.mode === 'tilpasset' && (s !== 'utstyr' || !!a.places?.includes('hjemme')))));
+  return STEPS.filter((s) => SHORT.includes(s) || (s === 'tilgang' ? access && !!a.places?.includes('senter') : false) || (s !== 'tilgang' && (a.mode === 'tilpasset' && s !== 'utstyr')) || (s === 'utstyr' && !!a.places?.includes('hjemme')));
 }
 /** Bare svarene som gjelder nå. Det jeg svarte før jeg ombestemte meg, tas ikke med. */
 export function cleanAnswers(a: Answers): Answers {
   const { mode, places, main, days, start, joints, avoid, goal, focus, time, experience, gear, stretch, cardio } = a, asked = stepsFor(a);
   const all: Answers = { mode, places: places?.length ? places : undefined, main: places && main && places.includes(main) ? main : places?.[0], days, start, joints: joints?.length ? joints : undefined, avoid: avoid?.length ? avoid : undefined,
-    ...(mode === 'tilpasset' ? { goal, focus, time, experience, stretch, cardio, gear: asked.includes('utstyr') ? gear : undefined } : {}) };
+    ...(mode === 'tilpasset' ? { goal, focus, time, experience, stretch, cardio } : {}), gear: asked.includes('utstyr') ? gear : undefined };
   return Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined)) as unknown as Answers;
 }
 
+/** Er det ikke huket av noe hjemme fra før, og jeg hopper over spørsmålet, regnes det som ingenting. */
+export function withGear(a: Answers, locations: Here['loc'][]): Answers {
+  const has = locations.find((l) => l.id === 'hjemme')?.has;
+  return !a.gear && a.places?.includes('hjemme') && has && HOME_GEAR.every((g) => !has[g]) ? { ...a, gear: [] } : a;
+}
 /** Hjemme uten vekter er det samme som «Uten utstyr». */
 export function placesFor(a: Answers, known: Pick<Known, 'main'>): { ids: string[]; main: string; bare: boolean } {
   const bare = !!a.gear && !a.gear.includes('stang') && !a.gear.includes('manualer'), as = (id: string) => (id === 'hjemme' && bare ? 'uten' : id);
@@ -123,7 +129,7 @@ export function placeWith(a: Answers, loc: Here['loc']): Here['loc'] {
   if (!a.gear) return loc;
   const on = (g: HomeGear) => a.gear!.includes(g);
   if (loc.id === 'uten') return { ...loc, band: on('strikk') };
-  return loc.id === 'hjemme' ? { ...loc, has: Object.fromEntries((['stang', 'manualer', 'strikk', 'pullupstang', 'tredemølle', 'sykkel'] as const).map((g) => [g, on(g)])) } : loc;
+  return loc.id === 'hjemme' ? { ...loc, has: Object.fromEntries(HOME_GEAR.map((g) => [g, on(g)])) } : loc;
 }
 
 const NAME: Record<string, string> = { senter: 'Treningssenter', hjemme: 'Hjemme', uten: 'Uten utstyr' };

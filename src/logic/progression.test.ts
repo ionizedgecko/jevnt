@@ -367,3 +367,12 @@ describe('tilbake etter lang tid', () => {
     expect(p.reason).toContain('Sist brukt på et annet senter: 60 kg.');
   });
 });
+
+test('er ikke vektene hjemme lagt inn, foreslås bare vekter jeg har brukt', () => {
+  const o: Partial<Input> = { scale: { step: 2, free: true } }, say = (h: Past[]) => propose({ type: 'vekt', scale: o.scale!, phase: 'styrke', goal: G, now: NOW, history: h });
+  expect(say([past(9, [8, 8, 8], 'passe')]).kg).toBe(9);
+  expect(say([past(9, [10, 10, 10], 'passe')])).toMatchObject({ kg: null, rule: 'øk', reason: 'Klar for litt tyngre. Velg neste vekt du har. Sist: 9 kg.' });
+  const hurt = { ...past(14, [8, 8, 8], null), pain: true };
+  expect(say([hurt, past(9, [10, 10, 10], 'lett', { days: 14 })]).kg).toBe(9);
+  expect(say([hurt])).toMatchObject({ kg: null }); expect(say([hurt]).reason).toContain('Velg en lettere vekt du har. Sist: 14 kg.');
+});

@@ -12,6 +12,7 @@ import { db } from '../../db/db';
 import { removePull, setStepTo } from '../../db/periods';
 import { prepareView } from '../../db/queries';
 import { num } from '../../logic/format';
+import { kitText } from '../../logic/kit';
 import { accessList, accessStatus } from '../../logic/access';
 import { AccessSheet } from '../../components/AccessSheet';
 import { dateText } from '../../logic/move';
@@ -51,11 +52,12 @@ export function Klargjor({ id }: { id: string }) {
               <p class="soft">Du trenger gulv, en vegg og en stødig stol. Sett stolen mot veggen, så den ikke kan gli.</p>
               <BandSwitch loc={loc} />
             </>
-          ) : loc.barbell || loc.dumbbells ? (
+          ) : kitText(loc) ? (
             <>
               <ul class="list end">
                 {loc.barbell && <li><span>Vektstang, opp til {top('stang')} kg</span><div class="muted small">Stang {num(loc.barbell.bar)} kg og låser {num(loc.barbell.collars)} kg. Skiver: {plates(loc.barbell.plates)}</div></li>}
                 {loc.dumbbells && <li><span>Manualer, opp til {top('to manualer')} kg hver</span><div class="muted small">Håndtak {num(loc.dumbbells.handle)} kg. Skiver: {plates(loc.dumbbells.plates)}. Én manual: opp til {top('en manual')} kg</div></li>}
+                {!loc.dumbbells && kitText({ ...loc, barbell: null }) && <li><span>{kitText({ ...loc, barbell: null })}</span></li>}
                 {loc.dumbbells && <li class="flat"><Switch checked={loc.dumbbells.singleConfirmed} onChange={(on) => db.locations.update(loc.id, { dumbbells: { ...loc.dumbbells!, singleConfirmed: on }, updatedAt: Date.now() })}>Alle skivene får plass på én manual<span class="sub">Slå på når du har sjekket det</span></Switch></li>}
               </ul>
               <button class="wide" onClick={() => go('utstyr')}>Endre utstyr hjemme</button>

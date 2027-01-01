@@ -25,7 +25,7 @@ import { goalFor } from '../../logic/plan';
 import { feelOf } from '../../logic/feel';
 import { painNote, propose } from '../../logic/progression';
 import { lightMode, lightSets, suggestSet } from '../../logic/suggest';
-import { type Scale, scaleFor, setupFor, stepWeight } from '../../logic/weights';
+import { isFree, type Scale, scaleFor, setupFor, stepWeight } from '../../logic/weights';
 import type { Exercise, Joint, Location, Session, SessionExercise, SetRow, SetType } from '../../types';
 import { PainSheet } from './PainSheet';
 import { SetSheet } from './SetSheet';
@@ -130,7 +130,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
     return { slot, done, type, values, number: workIndex };
   });
   const firstKg = rows.find((r) => r.type === 'arbeid')?.values.kg ?? null;
-  const light = lightSets(firstKg, exercise.type, scale, lightMode(ex.order, exercise.equipment, session.locationId !== 'senter', session.short));
+  const light = isFree(scale) ? [] : lightSets(firstKg, exercise.type, scale, lightMode(ex.order, exercise.equipment, session.locationId !== 'senter', session.short));
   const active = rows.find((r) => !r.done);
   const loose = hasKg && !!setupFor(loc, exercise, firstKg ?? 0);
   /** Vekten som ligger på stangen nå, fra settet før. */
@@ -198,7 +198,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
           {care.map((t) => <p key={t.joint} class="soft"><b class="warn">Ta hensyn.</b> {t.joint[0]!.toUpperCase() + t.joint.slice(1)} belastes {t.grade}: {lower(t.tip)}</p>)}
           {!skipped && work.length > 0 && ex.pain && <p class="warn">Markert i dag: gjør vondt{inJoint(ex.pain.joint)}. {hasKg ? 'Resten av settene er lettere.' : 'Ta det roligere, eller stopp.'}</p>}
           {history.last.length > 0 && <p class="soft">Sist, {dayText(history.lastAt!)}: {setsText(history.last)}{history.past?.find((p) => p.sets.length)?.tempo ? ', rolig tempo' : ''}</p>}
-          {!skipped && work.length === 0 && !resting && <p class="why">{ex.pain ? (active?.values.kg === null && hasKg ? 'Det finnes ingen lettere vekt. Bytt gjerne øvelse.' : `Gjør vondt i dag: ${exercise.type === 'assistert' ? 'mer hjelp' : hasKg ? 'lavere vekt' : 'ta det roligere'}.`) : proposal.rest ? 'Gjør du den likevel, er vekten lavere.' : proposal.reason.replaceAll(' %', '\u00a0%')}</p>}
+          {!skipped && work.length === 0 && !resting && <p class="why">{ex.pain ? (active?.values.kg === null && hasKg ? isFree(scale) ? 'Velg en lettere vekt du har, eller bytt øvelse.' : 'Det finnes ingen lettere vekt. Bytt gjerne øvelse.' : `Gjør vondt i dag: ${exercise.type === 'assistert' ? 'mer hjelp' : hasKg ? 'lavere vekt' : 'ta det roligere'}.`) : proposal.rest ? 'Gjør du den likevel, er vekten lavere.' : proposal.reason.replaceAll(' %', '\u00a0%')}</p>}
           {work.length === 0 && !resting && light.length > 0 && <p class="soft">Lette sett først: {light.map((l) => `${kg(l.kg)}${exercise.type === 'assistert' ? ' hjelp' : ''} × ${l.reps}`).join(', ')}{loose && !light.some((l) => !setupFor(loc, exercise, l.kg)?.ok) && <>. <button class="text-link" onClick={() => setPanel('skiver')}>Vis skivene</button></>}</p>}
           {proposal.tempo && !resting && !skipped && active && <p class="why"><b>Rolig tempo:</b> 3 sekunder ned, hold i 1.</p>}
           {sorePast && !resting && <p class="warn">{hurtText(exercise.type, sorePast)}</p>}
@@ -225,7 +225,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
           <section class="panel" aria-label="Øvelsen står stille">
             <p>Tre økter på rad uten flere reps. Hva vil du gjøre?</p>
             <button onClick={() => patchExercise(ex.id, { chose: 'fortsett' })}>Fortsett som nå</button>
-            {oneDown !== null && oneDown !== proposal.kg && <button onClick={() => { setDrafts({}); void patchExercise(ex.id, { chose: 'ned' }); }}>Gå til {num(oneDown)} {kgName}, og bygg opp igjen</button>}
+            {!isFree(scale) && oneDown !== null && oneDown !== proposal.kg && <button onClick={() => { setDrafts({}); void patchExercise(ex.id, { chose: 'ned' }); }}>Gå til {num(oneDown)} {kgName}, og bygg opp igjen</button>}
             <button onClick={() => setPanel('bytt')}>Bytt øvelse</button>
           </section>
         )}

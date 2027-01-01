@@ -15,11 +15,10 @@ import { imageSummary } from '../../db/images';
 import { importStartFile } from '../../db/seed';
 import { describeBackup, parseBackup, type Backup } from '../../logic/backup';
 import { estimateBackup, sizeText } from '../../logic/image';
-import { num } from '../../logic/format';
+import { kitText } from '../../logic/kit';
 import { accessList, accessText, currentAccess } from '../../logic/access';
 import { dateText } from '../../logic/move';
 import { byPlace } from '../../logic/place';
-import { loadsFor } from '../../logic/weights';
 import type { Location, Settings } from '../../types';
 
 const dateTime = (t: number | string) => new Date(t).toLocaleString('nb-NO', { dateStyle: 'medium', timeStyle: 'short' });
@@ -61,7 +60,6 @@ export function Mer() {
     return `Kopien ${b.filename} er sendt til nedlastinger. Kontroller at den ligger der, og flytt den gjerne til et trygt sted.`;
   });
   const info = pending && describeBackup(pending);
-  const single = home && loadsFor(home, 'en manual')?.at(-1)?.kg;
 
   return (
     <main>
@@ -117,11 +115,9 @@ export function Mer() {
 
       <section class="group">
         <h2>Utstyr hjemme</h2>
-        <p class="small muted">{home?.barbell && home.has?.stang !== false
-          ? `Stang opp til ${num(loadsFor(home, 'stang')!.at(-1)!.kg)} kg.${home.dumbbells && home.has?.manualer !== false ? `${home.dumbbells.count === 1 ? '' : ` To manualer opp til ${num(loadsFor(home, 'to manualer')!.at(-1)!.kg)} kg hver.`} Én manual opp til ${num(single!)} kg.` : ''}`
-          : home?.dumbbells && home.has?.manualer !== false ? `${home.dumbbells.count === 1 ? '' : `To manualer opp til ${num(loadsFor(home, 'to manualer')!.at(-1)!.kg)} kg hver. `}Én manual opp til ${num(single!)} kg.` : home?.kitSeen ? 'Uten løse skiver. Du velger vektene selv.' : 'Ikke lagt inn ennå.'}</p>
+        <p class="small muted">{(home && kitText(home)) || (home?.kitSeen ? 'Vektene er ikke lagt inn. Du velger dem selv.' : 'Ikke lagt inn ennå.')}</p>
         <ul class="list end">
-          <li><button class="item" onClick={() => go('utstyr')}><span>Endre utstyr hjemme<small>Stang, manualer, skiver og annet</small></span><Icon name="hoyre" small /></button></li>
+          <li><button class="item" onClick={() => go('utstyr')}><span>Endre utstyr hjemme<small>Vekter, benk, strikk og kondisjon</small></span><Icon name="hoyre" small /></button></li>
           {home?.dumbbells && (
             <li class="flat"><Switch checked={home.dumbbells.singleConfirmed} onChange={(on) => db.locations.update('hjemme', { dumbbells: { ...home.dumbbells!, singleConfirmed: on }, updatedAt: Date.now() })}>
               Alle skivene får plass på én manual<span class="sub">Slå på når du har sjekket det</span>

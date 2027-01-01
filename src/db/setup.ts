@@ -140,7 +140,7 @@ export async function usePrevious(): Promise<void> {
 export async function saveKit(f: KitForm, kit: Kit): Promise<void> {
   await db.transaction('rw', db.locations, async () => {
     const at = { updatedAt: Date.now() };
-    await db.locations.update('hjemme', { barbell: kit.barbell, dumbbells: kit.dumbbells, has: { ...f.has }, kitSeen: true, ...at });
+    await db.locations.update('hjemme', { barbell: kit.barbell, dumbbells: kit.dumbbells, hand: kit.hand, kettlebells: kit.kettlebells, bands: kit.bands, has: { ...f.has }, kitSeen: true, ...at });
     if (!!(await db.locations.get('uten'))?.band !== f.has.strikk) await db.locations.update('uten', { band: f.has.strikk, ...at });
   });
 }

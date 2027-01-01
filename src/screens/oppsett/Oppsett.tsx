@@ -13,9 +13,9 @@ import { closeSetup, firstAnswers, setupView } from '../../db/setup';
 import { type AccessForm, emptyAccess, formError, knownGyms } from '../../db/access';
 import { accessList, accessStatus } from '../../logic/access';
 import { byPlace } from '../../logic/place';
-import { cleanAnswers, propose, type Step, stepsFor } from '../../logic/setup';
+import { cleanAnswers, withGear, propose, type Step, stepsFor } from '../../logic/setup';
 import type { Answers, HomeGear } from '../../types';
-import { GEAR } from '../utstyr/Utstyr';
+import { GEAR_GROUPS, HOME_GEAR } from '../../logic/kit';
 import { Forslag } from './Forslag';
 
 /** Går tilbake til starten av oppsettet i nettleserens historikk, så tilbakeknappen ikke åpner gamle steg igjen. */
@@ -61,7 +61,7 @@ export function Oppsett({ step }: { step?: string }) {
   const [access, setAccess] = useState<AccessForm>(emptyAccess);
   const [wrong, setWrong] = useState<string | null>(null);
   const known = useLive(() => knownGyms(), []);
-  const clean = a && cleanAnswers(a), key = JSON.stringify(clean);
+  const clean = a && v && withGear(cleanAnswers(a), v.known.locations), key = JSON.stringify(clean);
   const plan = useMemo(() => (v && clean ? propose(clean, v.bases, v.known) : null), [v?.known.main, v?.bases, key]);
   // Et steg uten svar i minnet betyr at appen er åpnet på nytt midt i. Da starter oppsettet forfra, og ingenting er endret.
   useEffect(() => { if (step && !a) go('oppsett', true); }, [step, !a]);
@@ -76,8 +76,8 @@ export function Oppsett({ step }: { step?: string }) {
           <div><h1>{v.old ? 'Oppsett' : 'Velkommen til Jevnt'}</h1><p class="soft body">Svar på noen spørsmål, så lager appen et forslag til program. Alt kan hoppes over.</p></div>
           <p class="notice small">{ABOUT}</p>
           <ul class="list end">
-            <li><button class="item" onClick={() => begin('standard')}><span>Standard<small>Få spørsmål: sted, dager, start og hensyn</small></span><Icon name="hoyre" small /></button></li>
-            <li><button class="item" onClick={() => begin('tilpasset')}><span>Tilpasset<small>Også mål, fokus, tid, utstyr, tøying og kondisjon</small></span><Icon name="hoyre" small /></button></li>
+            <li><button class="item" onClick={() => begin('standard')}><span>Standard<small>Få spørsmål: sted, dager, start, hensyn og utstyr hjemme</small></span><Icon name="hoyre" small /></button></li>
+            <li><button class="item" onClick={() => begin('tilpasset')}><span>Tilpasset<small>Også mål, fokus, tid, erfaring, tøying og kondisjon</small></span><Icon name="hoyre" small /></button></li>
           </ul>
           <p class="small muted">{v.old ? 'Ingenting endres før du trykker «Bruk programmet». Økter, vekter og rekorder beholdes uansett.' : 'Du kan kjøre oppsettet senere, under Mer.'}</p>
           {!v.old && <button class="item notice" onClick={() => go('mer')}><span>Jeg har en sikkerhetskopi<span class="sub">Hent den inn under Mer</span></span><Icon name="hoyre" small /></button>}
@@ -90,7 +90,7 @@ export function Oppsett({ step }: { step?: string }) {
   const list = v.access, filled = !!(access.from || access.to);
   const steps = stepsFor(a, !accessList(list).some((x) => accessStatus(x, Date.now()) !== 'utløpt')), set = (p: Partial<Answers>) => setA({ ...a, ...p });
   const cancel = (depth: number) => { leave(depth, v.old ? 'mer' : 'oppsett'); if (!v.old) setA(null); };
-  if (step === 'forslag') return plan && <Forslag key={key} view={v} answers={cleanAnswers(a)} plan={plan} depth={steps.length + 1} access={filled && steps.includes('tilgang') ? access : undefined} onCancel={() => cancel(steps.length + 1)} />;
+  if (step === 'forslag') return plan && <Forslag key={key} view={v} answers={clean!} plan={plan} depth={steps.length + 1} access={filled && steps.includes('tilgang') ? access : undefined} onCancel={() => cancel(steps.length + 1)} />;
 
   const at = Math.max(0, steps.indexOf(step as Step)), now = steps[at]!, next = () => go(`oppsett/${steps[at + 1] ?? 'forslag'}`);
   const page = (title: string, sub: string | null, body: ComponentChildren, skip: Partial<Answers>) => (
@@ -148,9 +148,9 @@ export function Oppsett({ step }: { step?: string }) {
     case 'erfaring': return page('Hvor mye har du trent?', null, one('experience', 'Erfaring', [{ id: 'ny', name: 'Ny', sub: 'Starter med en lettere push-up' }, { id: 'litt', name: 'Litt erfaring' }, { id: 'vant', name: 'Vant til å trene' }]), { experience: undefined });
     case 'utstyr': {
       const has = v.known.locations.find((l) => l.id === 'hjemme')?.has;
-      const value = a.gear ?? (has ? GEAR.filter((g) => has[g.id]).map((g) => g.id) : []);
-      return page('Hva har du hjemme?', 'Vektene legger du inn senere, under Mer.', <>
-        <Choice label="Utstyr" options={GEAR} value={value} onChange={(id) => set({ gear: toggle(value, id as HomeGear) })} />
+      const value = a.gear ?? (has ? HOME_GEAR.filter((g) => has[g]) : []);
+      return page('Hva har du hjemme?', 'Huk av det du har. Vektene legger du inn etterpå, under Mer og «Utstyr hjemme».', <>
+        {GEAR_GROUPS.map((g) => <section key={g.name} class="group"><h2>{g.name}</h2><Choice label={g.name} options={g.items} value={value} onChange={(id) => set({ gear: toggle(value, id as HomeGear) })} /></section>)}
         <button class="wide" aria-pressed={a.gear?.length === 0} onClick={() => set({ gear: [] })}>Ingenting av dette</button>
       </>, { gear: undefined });
     }

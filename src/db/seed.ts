@@ -3,6 +3,7 @@ import { LADDERS } from '../data/ladders';
 import { PROGRAMS } from '../data/programs';
 import { importedAccess } from '../logic/access';
 import { ladderPlan } from '../logic/ladder';
+import { NOTHING } from '../logic/kit';
 import { parseStartFile } from '../logic/startfile';
 import type { Location } from '../types';
 import { db, row } from './db';
@@ -10,8 +11,11 @@ import { db, row } from './db';
 /** Økes når innebygde øvelser endres. */
 const SEED_VERSION = 6;
 
-const location = (id: string, name: string): Location => ({
+/** Et sted slik det er i en ny installasjon: uten utstyr hjemme og uten vekter. */
+export const location = (id: string, name: string): Location => ({
   ...row(id), name, programId: id, nextIndex: 0, endDate: null, barbell: null, dumbbells: null, steps: id === 'senter' ? { pallof: 2.5 } : {}, references: {},
+  // En ny installasjon starter uten utstyr. Steder som finnes fra før, røres ikke.
+  ...(id === 'hjemme' ? { has: NOTHING } : {}),
 });
 
 /** Push-up-trinnet jeg er på: først der jeg vanligvis trener, ellers det høyeste i et annet program. */
@@ -71,7 +75,9 @@ export async function importStartFile(text: string): Promise<string> {
       const { endDate, ...rest } = l;
       // En sluttdato jeg har endret i appen, går foran den i startfilen.
       const old = await db.locations.get(id), edited = old?.endEdited;
-      await db.locations.update(id, { ...rest, ...(endDate === undefined || edited ? {} : { endDate }), ...(id === 'senter' && endDate !== undefined && !edited ? { access: importedAccess(old?.access, endDate) } : {}), updatedAt: Date.now() });
+      // Startfilen har eget utstyr. Da gjelder det, og resten er ikke besvart.
+      const blank = id === 'hjemme' && (l.barbell || l.dumbbells) && !old?.kitSeen && Object.values(old?.has ?? {}).every((x) => !x);
+      await db.locations.update(id, { ...rest, ...(blank ? { has: undefined } : {}), ...(endDate === undefined || edited ? {} : { endDate }), ...(id === 'senter' && endDate !== undefined && !edited ? { access: importedAccess(old?.access, endDate) } : {}), updatedAt: Date.now() });
       const loc = await db.locations.get(id);
       if (routines && loc) {
         await db.workoutTemplates.where('programId').equals(loc.programId).modify((w) => {

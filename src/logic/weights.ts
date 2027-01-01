@@ -1,8 +1,8 @@
-import type { Equipment, Location, Plate } from '../types';
+import type { Equipment, HandWeights, Location, Plate } from '../types';
 
 /** Vektsteg når det ikke er valgt et eget for øvelsen. */
 export const DEFAULT_STEP: Record<Equipment, number> = {
-  maskin: 5, kabel: 5, 'en manual': 2, 'to manualer': 2, stang: 2.5, assistert: 5, kropp: 1, bære: 2,
+  maskin: 5, kabel: 5, 'en manual': 2, 'to manualer': 2, stang: 2.5, assistert: 5, kropp: 1, bære: 2, kettlebell: 4,
 };
 
 /** Øvelser som skal være veldig lette, trenger mindre steg. */
@@ -38,13 +38,21 @@ export function buildLoads(empty: number, plates: Plate[], implementsCount: numb
   return [...best.values()].sort((a, b) => a.kg - b.kg);
 }
 
-type Kit = Pick<Location, 'barbell' | 'dumbbells'>;
+type Kit = Pick<Location, 'barbell' | 'dumbbells'> & Partial<Pick<Location, 'hand' | 'kettlebells'>>;
+const whole = (list: number[]): Load[] => [...new Set(list)].sort((a, b) => a - b).map((kg) => ({ kg, perSide: [] }));
+function handLoads(h: HandWeights, two: boolean): Load[] | null {
+  if (h.kind === 'fast') { const l = h.list.filter((x) => !two || x.two); return l.length ? whole(l.map((x) => x.kg)) : null; }
+  if (two && !h.two) return null;
+  return whole(Array.from({ length: Math.floor((h.max - h.min) / h.step + 1e-9) + 1 }, (_, n) => round(h.min + n * h.step, 2)).concat(h.max));
+}
 
 /** Mulige vekter fra skivene på stedet, eller null når vekten går i faste steg. */
 export function loadsFor(gear: Kit, equipment: Equipment): Load[] | null {
   if (equipment === 'stang' && gear.barbell) {
     return buildLoads(gear.barbell.bar + gear.barbell.collars, gear.barbell.plates, 1);
   }
+  if (equipment === 'kettlebell') return gear.kettlebells?.length ? whole(gear.kettlebells) : null;
+  if (gear.hand && (equipment === 'en manual' || equipment === 'to manualer')) return handLoads(gear.hand, equipment === 'to manualer');
   const d = gear.dumbbells;
   if (!d) return null;
   if (equipment === 'to manualer' && d.count === 1) return null;
@@ -57,19 +65,22 @@ export function loadsFor(gear: Kit, equipment: Equipment): Load[] | null {
 }
 
 /** Vektene som kan velges. `bar` er stangen: da er den letteste vekten stangen alene, og stegene regnes derfra. */
-export type Scale = { loads: Load[] } | { step: number; bar?: number };
+export type Scale = { loads: Load[] } | { step: number; bar?: number; /** Vektene som finnes, er ikke lagt inn. Da foreslås bare vekter jeg har brukt. */ free?: boolean };
+export const isFree = (s: Scale): boolean => 'step' in s && !!s.free;
+const LOOSE: Equipment[] = ['stang', 'en manual', 'to manualer', 'kettlebell'];
 
 const DEFAULT_BAR = 20;
 /** Minste steg på en vanlig stang: 1,25 kg på hver side. */
 export const BAR_STEP = 2.5;
-type Place = Kit & Pick<Location, 'steps' | 'bars'>;
+type Place = Kit & Pick<Location, 'steps' | 'bars'> & Partial<Pick<Location, 'id'>>;
 export const barOf = (loc: Pick<Location, 'bars'>, exerciseId: string): number => loc.bars?.[exerciseId] ?? DEFAULT_BAR;
 
 export function scaleFor(loc: Place, exercise: { id: string; equipment: Equipment }): Scale {
   const loads = loadsFor(loc, exercise.equipment);
   if (loads) return { loads };
+  const free = loc.id === 'hjemme' && LOOSE.includes(exercise.equipment) ? { free: true } : {};
   const step = loc.steps[exercise.id] ?? SMALL_STEP[exercise.id] ?? DEFAULT_STEP[exercise.equipment];
-  return exercise.equipment === 'stang' ? { step: Math.max(BAR_STEP, step), bar: barOf(loc, exercise.id) } : { step };
+  return exercise.equipment === 'stang' ? { step: Math.max(BAR_STEP, step), bar: barOf(loc, exercise.id), ...free } : { step, ...free };
 }
 
 /** Nærmeste mulige vekt som ikke er tyngre enn målet. Er alt tyngre, gis den letteste. */
@@ -120,6 +131,7 @@ export function setupFor(loc: Place, exercise: { id: string; equipment: Equipmen
   const gear = exercise.equipment;
   if (gear !== 'stang' && gear !== 'en manual' && gear !== 'to manualer') return null;
   const scale = scaleFor(loc, exercise);
+  if (isFree(scale) || (gear !== 'stang' && loc.hand)) return null;
   if ('loads' in scale) {
     const kit = gear === 'stang' ? { bar: loc.barbell!.bar, collars: loc.barbell!.collars, all: loc.barbell!.plates } : { bar: loc.dumbbells!.handle, collars: 0, all: loc.dumbbells!.plates };
     const plates = platesFor(scale, kg);

@@ -5,14 +5,12 @@ import { Switch } from '../../components/Switch';
 import { db } from '../../db/db';
 import { saveKit } from '../../db/setup';
 import { num } from '../../logic/format';
-import { formOf, type KitForm, type PlateText, readKit } from '../../logic/kit';
+import { BANDS, formOf, GEAR_GROUPS, type KitForm, type PlateText, readKit } from '../../logic/kit';
 import { loadsFor } from '../../logic/weights';
 import type { Equipment, HomeGear } from '../../types';
 
-export const GEAR: { id: HomeGear; name: string; sub?: string }[] = [
-  { id: 'stang', name: 'Vektstang' }, { id: 'manualer', name: 'Manualer' }, { id: 'strikk', name: 'Treningsstrikk' },
-  { id: 'pullupstang', name: 'Pull-up-stang', sub: 'Må sitte fast og tåle kroppsvekten din' }, { id: 'tredemølle', name: 'Tredemølle' }, { id: 'sykkel', name: 'Spinningsykkel' },
-];
+const KINDS = { skiver: 'Løse skiver', fast: 'Fast vekt', justerbar: 'Justerbare' } as const;
+const SKIP = 'Du kan hoppe over dette. Da velger du vekten selv.';
 
 function Field({ label, value, onChange, whole }: { label: string; value: string; onChange: (v: string) => void; whole?: boolean }) {
   return <label class="note">{label}<input class="field" inputMode={whole ? 'numeric' : 'decimal'} autocomplete="off" value={value} onInput={(e) => onChange(e.currentTarget.value)} /></label>;
@@ -40,46 +38,66 @@ export function Utstyr() {
   const kit = readKit(f, v.loc);
   const range = (q: Equipment, name: string) => {
     const l = kit.errors.length ? null : loadsFor(kit, q);
-    return l && <li key={q} class="row between"><span>{name}</span><span class="soft nowrap">{num(l[0]!.kg)}–{num(l.at(-1)!.kg)} kg</span></li>;
+    return l && <li key={q} class="row between"><span>{name}</span><span class="soft nowrap">{l.length > 1 && `${num(l[0]!.kg)}–`}{num(l.at(-1)!.kg)} kg</span></li>;
   };
+  const lines = [f.has.stang && range('stang', 'Stang'), f.has.manualer && range('to manualer', 'To manualer, hver'), f.has.manualer && range('en manual', 'Én manual'), f.has.kettlebell && range('kettlebell', 'Kettlebell')];
   const save = async () => { if (kit.errors.length) setErrors(kit.errors); else { await saveKit(f, kit); history.back(); } };
-  const on = GEAR.filter((g) => g.id !== 'stang' && g.id !== 'manualer');
+  const flip = (id: HomeGear, x: boolean) => set({ has: { ...f.has, [id]: x } });
+  const pair = (two: boolean, onPick: (two: boolean) => void, label: string) => <div class="segments" role="group" aria-label={label}>{([false, true] as const).map((t) => <button key={String(t)} aria-pressed={two === t} onClick={() => onPick(t)}>{t ? 'To' : 'Én'}</button>)}</div>;
+  const details: Partial<Record<HomeGear, () => preact.ComponentChildren>> = {
+    stang: () => <>
+      <p class="small muted">{SKIP}</p>
+      <div class="fields"><Field label="Stangen veier (kg)" value={f.bar} onChange={(bar) => set({ bar })} /><Field label="Låsene i alt (kg)" value={f.collars} onChange={(collars) => set({ collars })} /></div>
+      <h3>Skiver til stangen</h3>
+      <PlateFields name="Skiver til stangen" list={f.barPlates} onChange={(barPlates) => set({ barPlates })} />
+    </>,
+    manualer: () => <>
+      <div class="segments wrap" role="group" aria-label="Type manualer">{(Object.keys(KINDS) as (keyof typeof KINDS)[]).map((k) => <button key={k} aria-pressed={f.kind === k} onClick={() => set({ kind: k })}>{KINDS[k]}</button>)}</div>
+      <p class="small muted">{SKIP}</p>
+      {f.kind !== 'fast' && <div class="segments" role="group" aria-label="Antall manualer">{([1, 2] as const).map((n) => <button key={n} aria-pressed={f.count === n} onClick={() => set({ count: n })}>{n === 1 ? 'Én manual' : 'To manualer'}</button>)}</div>}
+      {f.kind === 'skiver' && <>
+        <Field label="Ett håndtak veier, med låser (kg)" value={f.handle} onChange={(handle) => set({ handle })} />
+        <h3>Skiver til manualene</h3>
+        <PlateFields name="Skiver til manualene" list={f.plates} onChange={(plates) => set({ plates })} />
+        {f.plates.length > 0 && <Switch checked={f.single} onChange={(single) => set({ single })}>Alle skivene får plass på én manual<span class="sub">Slå på når du har sjekket det</span></Switch>}
+      </>}
+      {f.kind === 'fast' && <>
+        {f.fixed.map((x, n) => { const edit = (p: Partial<typeof x>) => set({ fixed: f.fixed.map((y, i) => (i === n ? { ...y, ...p } : y)) }); return (
+          <div key={n} class="plate-row"><Field label="Vekt (kg)" value={x.kg} onChange={(kg) => edit({ kg })} /><div class="note">Antall{pair(x.two, (two) => edit({ two }), `Antall av manual ${n + 1}`)}</div>
+            <button class="icon" aria-label={`Fjern manual ${n + 1}`} onClick={() => set({ fixed: f.fixed.filter((_, i) => i !== n) })}><Icon name="lukk" small /></button></div>
+        ); })}
+        <button class="wide" onClick={() => set({ fixed: [...f.fixed, { kg: '', two: true }] })}>Legg til vekt</button>
+      </>}
+      {f.kind === 'justerbar' && <>
+        <div class="fields"><Field label="Laveste vekt (kg)" value={f.min} onChange={(min) => set({ min })} /><Field label="Høyeste vekt (kg)" value={f.max} onChange={(max) => set({ max })} /></div>
+        <Field label="Øker per trinn (kg)" value={f.step} onChange={(step) => set({ step })} />
+      </>}
+    </>,
+    kettlebell: () => <>
+      <p class="small muted">{SKIP}</p>
+      {f.bells.map((b, n) => <div key={n} class="plate-row"><Field label="Vekt (kg)" value={b} onChange={(kg) => set({ bells: f.bells.map((y, i) => (i === n ? kg : y)) })} /><span />
+        <button class="icon" aria-label={`Fjern kettlebell ${n + 1}`} onClick={() => set({ bells: f.bells.filter((_, i) => i !== n) })}><Icon name="lukk" small /></button></div>)}
+      <button class="wide" onClick={() => set({ bells: [...f.bells, ''] })}>Legg til kettlebell</button>
+    </>,
+    strikk: () => <div class="chips" role="group" aria-label="Strikkene du har">{BANDS.map((b) => <button key={b} aria-pressed={f.bands.includes(b)} onClick={() => set({ bands: f.bands.includes(b) ? f.bands.filter((x) => x !== b) : [...f.bands, b] })}>{b[0]!.toUpperCase() + b.slice(1)}</button>)}</div>,
+  };
   return (
     <>
       <main>
         <button class="plain back" onClick={() => history.back()}><Icon name="venstre" />Tilbake</button>
-        <div><h1>Utstyr hjemme</h1><p class="soft body">Da foreslår appen bare vekter du kan bygge.</p></div>
+        <div><h1>Utstyr hjemme</h1><p class="soft body">Huk av det du har. Da foreslår appen bare vekter som finnes hjemme hos deg.</p></div>
+        {GEAR_GROUPS.map((g) => (
+          <section key={g.name} class="group">
+            <h2>{g.name}</h2>
+            <ul class="list end">{g.items.map((i) => { const more = f.has[i.id] && details[i.id]; return (
+              <li key={i.id} class="flat"><Switch checked={f.has[i.id]} onChange={(x) => flip(i.id, x)}>{i.name}{i.sub && <span class="sub">{i.sub}</span>}</Switch>{more && <div class="stack gear-more">{more()}</div>}</li>
+            ); })}</ul>
+          </section>
+        ))}
         <section class="group">
-          <Switch checked={f.has.stang} onChange={(x) => set({ has: { ...f.has, stang: x } })}>Vektstang</Switch>
-          {f.has.stang && <>
-            <div class="fields"><Field label="Stangen veier (kg)" value={f.bar} onChange={(bar) => set({ bar })} /><Field label="Låsene i alt (kg)" value={f.collars} onChange={(collars) => set({ collars })} /></div>
-            <h3>Skiver til stangen</h3>
-            <PlateFields name="Skiver til stangen" list={f.barPlates} onChange={(barPlates) => set({ barPlates })} />
-          </>}
-        </section>
-        <section class="group">
-          <Switch checked={f.has.manualer} onChange={(x) => set({ has: { ...f.has, manualer: x } })}>Manualer</Switch>
-          {f.has.manualer && <>
-            <div class="segments" role="group" aria-label="Antall manualer">{([1, 2] as const).map((n) => <button key={n} aria-pressed={f.count === n} onClick={() => set({ count: n })}>{n === 1 ? 'Én manual' : 'To manualer'}</button>)}</div>
-            <Field label="Ett håndtak veier, med låser (kg)" value={f.handle} onChange={(handle) => set({ handle })} />
-            <p class="small muted">Har du manualer med fast vekt, lar du feltet stå tomt. Da velger du vekten selv.</p>
-            <h3>Skiver til manualene</h3>
-            <PlateFields name="Skiver til manualene" list={f.plates} onChange={(plates) => set({ plates })} />
-            {f.plates.length > 0 && <Switch checked={f.single} onChange={(single) => set({ single })}>Alle skivene får plass på én manual<span class="sub">Slå på når du har sjekket det</span></Switch>}
-          </>}
-        </section>
-        <section class="group">
-          <h2>Annet</h2>
-          <ul class="list end">{on.map((g) => <li key={g.id} class="flat"><Switch checked={f.has[g.id]} onChange={(x) => set({ has: { ...f.has, [g.id]: x } })}>{g.name}{g.sub && <span class="sub">{g.sub}</span>}</Switch></li>)}</ul>
-        </section>
-        <section class="group">
-          <h2>Vektene du kan bygge</h2>
-          {!kit.errors.length && (kit.barbell && f.has.stang || kit.dumbbells && f.has.manualer) ? <ul class="list end">
-            {f.has.stang && range('stang', 'Stang')}
-            {f.has.manualer && range('to manualer', 'To manualer, hver')}
-            {f.has.manualer && range('en manual', 'Én manual')}
-          </ul> : <p class="soft small">{kit.errors[0] ?? 'Skriv inn stang eller manualer, så vises letteste og tyngste vekt her.'}</p>}
-          <p class="small muted">Gamle økter beholder vektene sine. Neste forslag rundes ned til en vekt du kan bygge. Programmet endres ikke. Passer det ikke lenger til utstyret, kan du kjøre oppsettet under Mer.</p>
+          <h2>Vektene du kan bruke</h2>
+          {kit.errors.length ? <p class="soft small">{kit.errors[0]}</p> : lines.some(Boolean) ? <ul class="list end">{lines}</ul> : <p class="soft small">Legger du inn vekter, vises letteste og tyngste her.</p>}
+          <p class="small muted">Gamle økter beholder vektene sine. Neste forslag rundes ned til en vekt du har. Programmet endres ikke. Passer det ikke lenger til utstyret, kan du kjøre oppsettet under Mer.</p>
         </section>
       </main>
       <div class="foot">

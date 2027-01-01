@@ -2,7 +2,7 @@ import type { ExerciseType, Phase, Readiness, Reference, SetRow } from '../types
 import { easyStartKg, exerciseFeel, mayIncrease } from './feel';
 import { num } from './format';
 import { daysBetween } from './week';
-import { roundDown, type Scale, stepWeight } from './weights';
+import { isFree, roundDown, type Scale, stepWeight } from './weights';
 
 export interface Goal { sets: number; min: number; max: number }
 
@@ -112,9 +112,21 @@ export function easier(type: ExerciseType, scale: Scale, kg: number | null): num
 /** Så lenge holdes øvelser på tid uten vekt, før en tyngre variant foreslås. */
 const MOST_SECONDS = 45;
 
+/** Vet ikke appen hvilke vekter jeg har, foreslår den bare vekter jeg har brukt før. */
+function known(p: Proposal, i: Input): Proposal {
+  if (!isFree(i.scale) || p.kg === null) return p;
+  const used = i.history.flatMap((h) => h.sets.flatMap((s) => (s.kg === null ? [] : [s.kg]))), kg = p.kg;
+  if (used.includes(kg)) return p;
+  const last = i.history.find((h) => h.sets.length)?.sets.at(-1)?.kg ?? i.reference?.kg ?? null, up = last !== null && kg > last;
+  const lower = up ? undefined : used.filter((k) => k < kg).sort((a, b) => b - a)[0];
+  if (lower !== undefined) return { ...p, kg: lower };
+  const since = last === null ? '' : ` Sist: ${num(last)} kg.`;
+  return { ...p, kg: null, reason: up ? `Klar for litt tyngre. Velg neste vekt du har.${since}` : `${p.reason} Velg en lettere vekt du har.${since}` };
+}
+
 /** Forslaget for i dag. Rolige sett og sett i vanlig tempo har hver sin fremgang, men «Gjør vondt» gjelder begge. */
 export function propose(i: Input): Proposal {
-  const p = decide({ ...i, history: i.history.filter((h) => !!h.slow === !!i.slow || h.pain || h.marked) });
+  const p = known(decide({ ...i, history: i.history.filter((h) => !!h.slow === !!i.slow || h.pain || h.marked) }), i);
   return i.slow ? { ...p, tempo: true } : p;
 }
 

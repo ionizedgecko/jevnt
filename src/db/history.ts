@@ -1,3 +1,4 @@
+import { FIRST_GYM, gymAt, isMachine } from '../logic/access';
 import { type Hurt, type Past, threeMonthsBefore } from '../logic/progression';
 import { readinessOf } from '../logic/form';
 import { goalFor, isStrength } from '../logic/plan';
@@ -21,7 +22,12 @@ export async function exerciseHistory(session: Pick<Session, 'id' | 'locationId'
   const at = (e: SessionExercise) => sessions.get(e.sessionId)!.startedAt;
   const earlier = own.filter((e) => sessions.has(e.sessionId)).sort((a, b) => at(b) - at(a) || b.order - a.order);
 
-  const here = earlier.filter((e) => anywhere || sessions.get(e.sessionId)!.locationId === session.locationId);
+  const loc = await db.locations.get(session.locationId);
+  // Maskiner og kabler er ulike fra senter til senter, så der teller bare øktene på samme senter.
+  const machine = session.locationId === 'senter' && isMachine(exercise.equipment) && !!loc?.access;
+  const gym = machine ? gymAt(loc!.access, Math.min(before, Date.now())) : FIRST_GYM;
+  const place = earlier.filter((e) => anywhere || sessions.get(e.sessionId)!.locationId === session.locationId);
+  const here = machine ? place.filter((e) => gymAt(loc!.access, at(e)) === gym) : place;
   const rows: { e: SessionExercise; sets: SetRow[] }[] = [];
   // Øvelser som ble hoppet over, har ingen sett. Da hentes neste bunke.
   for (let n = 0; n < here.length && rows.filter((r) => r.sets.length).length < LOOK_BACK; n += LOOK_BACK) {
@@ -49,6 +55,13 @@ export async function exerciseHistory(session: Pick<Session, 'id' | 'locationId'
     const kgs = soreSets.flatMap((s) => (s.sessionExerciseId === e.id && s.type === 'arbeid' && s.kg !== null && s.completedAt <= (e.pain!.at ?? Infinity) ? [s.kg] : []));
     return kgs.length ? [{ kg: exercise.type === 'assistert' ? Math.min(...kgs) : Math.max(...kgs), at: at(e) }] : [];
   });
-  const last = rows.find((r) => r.sets.length)?.sets ?? [];
-  return { last, lastAt: last.at(-1)?.completedAt ?? null, note: earlier.find((e) => e.note)?.note ?? '', pain: markAfter(earlier[0]), past, strength, hurt, arrivedAt: (await db.locations.get(session.locationId))?.arrivedAt };
+  const last = rows.find((r) => r.sets.length)?.sets ?? [], foreign = gym !== FIRST_GYM;
+  let other: Prior['other'] = null;
+  if (machine && !last.length && (foreign || !loc!.references[exercise.id])) {
+    const before = place.filter((e) => !here.includes(e)).map((e) => e.id);
+    const kgs = (await db.sets.where('sessionExerciseId').anyOf(before).toArray()).filter((s) => s.type === 'arbeid' && s.kg !== null).sort((a, b) => b.completedAt - a.completedAt);
+    const kg = kgs[0]?.kg ?? (foreign ? loc!.references[exercise.id]?.kg : undefined);
+    if (kg != null) other = { kg };
+  }
+  return { last, lastAt: last.at(-1)?.completedAt ?? null, note: earlier.find((e) => e.note)?.note ?? '', pain: markAfter(earlier[0]), past, strength, hurt, other, foreign, arrivedAt: loc?.arrivedAt };
 }

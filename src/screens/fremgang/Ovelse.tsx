@@ -4,6 +4,7 @@ import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { kgUnit, recordText, setText } from '../../components/text';
 import { db } from '../../db/db';
+import { byGym, gyms } from '../../logic/access';
 import { num } from '../../logic/format';
 import { inRange, type Metric, metricsFor, periodStart, type Point, pointsFor, type Range, rangesFor, valueOf } from '../../logic/progress';
 import { bestsOf } from '../../logic/records';
@@ -36,17 +37,20 @@ export function Ovelse({ id }: { id: string }) {
   const [metric, setMetric] = useState<Metric | null>(null);
   const [range, setRange] = useState<Range>('alt');
   const [chosen, setChosen] = useState<string | null>(null);
-  const v = useLive(async () => {
+  const [gym, setGym] = useState<string | null>(null);
+  const found = useLive(async () => {
     const exercise = await db.exercises.get(id);
     if (!exercise) return null;
     const [sets, sessions, locations, block] = await Promise.all([
       db.sets.where('[exerciseId+completedAt]').between([id, 0], [id, Infinity]).toArray(), db.sessions.toArray(), db.locations.toArray(), db.trainingBlocks.orderBy('start').last(),
     ]);
+    const access = locations.find((l) => l.id === 'senter')?.access;
     return {
-      exercise, all: pointsFor(exercise, sets, new Map(sessions.map((s) => [s.id, s]))), start: periodStart(sessions, block?.length ?? 16), now: Date.now(),
+      exercise, groups: byGym(exercise.equipment, pointsFor(exercise, sets, new Map(sessions.map((s) => [s.id, s]))), access), gyms: new Map(gyms(access).map((g) => [g.gym, g.name])), start: periodStart(sessions, block?.length ?? 16), now: Date.now(),
       places: new Map(locations.map((l) => [l.id, l.name])),
     };
   }, [id]);
+  const group = found?.groups.find((g) => g.gym === gym) ?? found?.groups[0], v = found && { ...found, all: group?.points ?? [] };
   if (v === undefined) return <main />;
   const back = <button class="plain back" onClick={() => go('fremgang')}><Icon name="venstre" />Fremgang</button>;
   if (v === null || !v.all.length) return <main>{back}<h1>{v?.exercise.name ?? 'Ukjent øvelse'}</h1><p class="soft body">Ingen fullførte sett ennå.</p></main>;
@@ -56,8 +60,8 @@ export function Ovelse({ id }: { id: string }) {
   const current = metric ?? metrics[0]!;
   const options = rangesFor(v.all, v.start, v.now);
   const points = inRange(v.all, options.length ? range : 'alt', v.start, v.now).flatMap((p) => { const value = valueOf(current, p); return value === null ? [] : [{ ...p, value }]; });
-  const found = points.findIndex((p) => p.sessionId === chosen);
-  const selected = found >= 0 ? found : points.length - 1;
+  const hit = points.findIndex((p) => p.sessionId === chosen);
+  const selected = hit >= 0 ? hit : points.length - 1;
   const p = points[selected];
   const unit = current === 'reps' ? 'reps' : current === 'sekunder' ? 'sek' : current === 'meter' ? 'm' : kgUnit(exercise);
   const show = (n: number) => num(current === 'styrke' ? Math.round(n) : n);
@@ -75,6 +79,12 @@ export function Ovelse({ id }: { id: string }) {
       {metrics.length > 1 && (
         <div class="segments" role="group" aria-label="Hva grafen viser">
           {metrics.map((m) => <button key={m} aria-pressed={m === current} onClick={() => setMetric(m)}>{TAB[m]}</button>)}
+        </div>
+      )}
+      {v.groups.length > 1 && (
+        <div class="stack">
+          <div class="segments wrap" role="group" aria-label="Senter">{v.groups.map((g) => <button key={g.gym} aria-pressed={g === group} onClick={() => { setGym(g.gym); setChosen(null); }}>{v.gyms.get(g.gym) || 'Et annet senter'}</button>)}</div>
+          <p class="small muted">Maskiner og kabler er ulike, så tall og rekorder sammenlignes bare innen samme senter.</p>
         </div>
       )}
       <RangeChips options={options} value={range} onChange={setRange} />

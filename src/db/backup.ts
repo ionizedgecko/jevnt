@@ -1,7 +1,8 @@
 import { BACKUP_VERSION, makeBackup, parseBackup, type Backup, type Tables } from '../logic/backup';
+import { withAccess } from '../logic/access';
 import { isStrength } from '../logic/plan';
 import { dateKey } from '../logic/week';
-import type { Session } from '../types';
+import type { Location, Session } from '../types';
 import { db, row } from './db';
 import { ensureSeed } from './seed';
 
@@ -38,7 +39,9 @@ export async function restoreBackup(backup: Backup): Promise<void> {
       // Kopier fra før «Spør Claude» sier ingenting om spørsmålene, så de blir også stående.
       if (t.name === 'questions' && !checked.tables.questions) continue;
       await t.clear();
-      await t.bulkAdd(checked.tables[t.name] ?? []);
+      const rows = checked.tables[t.name] ?? [];
+      // Kopier fra før tilgangene har bare en sluttdato.
+      await t.bulkAdd(t.name === 'locations' ? (rows as unknown as Location[]).map(withAccess) : rows);
     }
   });
   await ensureSeed();

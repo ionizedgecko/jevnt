@@ -167,9 +167,9 @@ describe('pause', () => {
     // Etter en pause gjelder den også øvelsene i den andre økten.
     expect(ask([past(60, [10, 10, 10], 'passe', { days: 23 })], { strength: at(23, 20, 3) })).toEqual([52.5, [10, 10, 10], 'pause14']);
   });
-  it('28 dager gjelder også når bare øvelsen har vært borte', () => {
+  it('28 dager gir 10 % når bare øvelsen har vært borte', () => {
     const weekly = at(28, 21, 14, 7);
-    expect(ask([past(60, [10, 10, 10], 'passe', { days: 28 })], { strength: weekly })).toEqual([47.5, [10, 10, 10], 'pause28']);
+    expect(ask([past(60, [10, 10, 10], 'passe', { days: 28 })], { strength: weekly })).toEqual([52.5, [10, 10, 10], 'lenge']);
     expect(ask([past(60, [10, 10, 10], 'passe', { days: 27 })], { strength: weekly })[2]).toBe('øk');
   });
   it('teller kalenderdager, uansett klokkeslett', () => {
@@ -344,5 +344,26 @@ describe('uten utstyr', () => {
     expect(ask(20).amounts).toEqual([25, 25, 25]);
     expect(ask(30).amounts).toEqual([35, 35, 35]);
     expect(ask(45)).toMatchObject({ variant: true, amounts: [45, 45, 45] });
+  });
+});
+
+describe('tilbake etter lang tid', () => {
+  const H = 183, home = Array.from({ length: 52 }, (_, n) => NOW - (H - 3 - n * 3.5) * DAY).filter((t) => t < NOW);
+  const say = (h: Past[], o: Partial<Input> = {}) => propose({ type: 'vekt', scale: { step: 2.5 }, phase: 'styrke', goal: G, now: NOW, history: h, strength: home, ...o });
+  it('10 % lavere når jeg har trent ellers, og bare én nedgang', () => {
+    expect(say([past(60, [10, 10, 10], 'passe', { days: H })])).toMatchObject({ kg: 52.5, rule: 'lenge', reason: 'Lenge siden sist. Start litt lettere.' });
+    expect(say([past(60, [10, 10, 10], 'passe', { days: H })], { readiness: 'dårlig' }).kg).toBe(52.5);
+  });
+  it('en pause fra all trening gir fortsatt 20 %', () => expect(say([past(60, [10, 10, 10], 'passe', { days: H })], { strength: [] })).toMatchObject({ kg: 47.5, rule: 'pause28' }));
+  it('åtte uker er grensen for teksten', () => {
+    const weekly = (d: number) => Array.from({ length: Math.floor(d / 7) }, (_, n) => NOW - (d - 3 - n * 7) * DAY).filter((t) => t < NOW);
+    expect(say([past(60, [8, 8, 8], 'passe', { days: 56 })], { strength: weekly(56) }).reason).toContain('Lenge siden sist');
+    expect(say([past(60, [8, 8, 8], 'passe', { days: 55 })], { strength: weekly(55) })).toMatchObject({ kg: 52.5, reason: '55 dager siden du gjorde øvelsen: lavere vekt, minst 10 %.' });
+  });
+  it('assistert pull-up får to steg mer hjelp', () => expect(say([past(30, [8, 8, 8], 'passe', { days: H })], { type: 'assistert', scale: { step: 5 } })).toMatchObject({ kg: 40, reason: 'Lenge siden sist. Start litt lettere, med mer hjelp.' }));
+  it('på et annet senter foreslås ingen vekt, og den gamle er bare en opplysning', () => {
+    const p = say([], { other: { kg: 60 }, reference: { kg: 50, text: '' } });
+    expect(p).toMatchObject({ kg: null, rule: 'første' });
+    expect(p.reason).toContain('Sist brukt på et annet senter: 60 kg.');
   });
 });

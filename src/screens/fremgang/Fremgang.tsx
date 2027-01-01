@@ -6,6 +6,7 @@ import { Icon } from '../../components/Icon';
 import { cardioFacts } from '../../components/cardio';
 import { dayText } from '../../components/text';
 import { db } from '../../db/db';
+import { byGym } from '../../logic/access';
 import { pastCardio, weekMinutes } from '../../logic/cardio';
 import { num } from '../../logic/format';
 import { isStrength, periodPosition } from '../../logic/plan';
@@ -36,10 +37,10 @@ async function load() {
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const byExercise = new Map<string, SetRow[]>();
   for (const s of sets) if (byId.has(s.sessionId)) { const list = byExercise.get(s.exerciseId); if (list) list.push(s); else byExercise.set(s.exerciseId, [s]); }
-  const known = new Map(exercises.map((e) => [e.id, e]));
+  const known = new Map(exercises.map((e) => [e.id, e])), access = locations.find((l) => l.id === 'senter')?.access;
   const lines = [...byExercise].flatMap(([id, own]) => {
     const exercise = known.get(id);
-    const points = exercise ? pointsFor(exercise, own, byId) : [];
+    const points = exercise ? byGym(exercise.equipment, pointsFor(exercise, own, byId), access)[0]?.points ?? [] : [];
     return exercise && points.length ? [{ exercise, points }] : [];
   }).sort((a, b) => b.points.at(-1)!.at - a.points.at(-1)!.at);
   const goal = settings?.weeklyGoal ?? 2;

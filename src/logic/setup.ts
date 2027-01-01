@@ -97,10 +97,12 @@ export function removeRow(w: PlanWorkout, row: PlanRow, base: BasePlace, avoid: 
 export interface Known { /** Push-up-trinnet jeg er på. */ push?: string; pull?: string; places: string[]; main: string; days: number; locations: Here['loc'][]; /** Appen er i bruk fra før. */ used?: boolean; switchSec?: number }
 
 /** Spørsmålene i rekkefølge. Utstyr spørres det bare om når svaret betyr noe. */
-export const STEPS = ['sted', 'dager', 'start', 'ledd', 'mal', 'fokus', 'tid', 'erfaring', 'utstyr', 'toying', 'kondisjon'] as const;
+export const STEPS = ['sted', 'tilgang', 'dager', 'start', 'ledd', 'mal', 'fokus', 'tid', 'erfaring', 'utstyr', 'toying', 'kondisjon'] as const;
 export type Step = (typeof STEPS)[number];
-export function stepsFor(a: Answers): Step[] {
-  return STEPS.filter((s, n) => n < 4 || (a.mode === 'tilpasset' && (s !== 'utstyr' || !!a.places?.includes('hjemme'))));
+const SHORT: Step[] = ['sted', 'dager', 'start', 'ledd'];
+/** `access` er sann når appen ikke vet om jeg har tilgang til senteret nå eller senere. */
+export function stepsFor(a: Answers, access = false): Step[] {
+  return STEPS.filter((s) => SHORT.includes(s) || (s === 'tilgang' ? access && !!a.places?.includes('senter') : false) || (s !== 'tilgang' && (a.mode === 'tilpasset' && (s !== 'utstyr' || !!a.places?.includes('hjemme')))));
 }
 /** Bare svarene som gjelder nå. Det jeg svarte før jeg ombestemte meg, tas ikke med. */
 export function cleanAnswers(a: Answers): Answers {

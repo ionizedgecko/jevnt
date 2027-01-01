@@ -116,6 +116,10 @@ export interface Prior { last: SetRow[]; lastAt: number | null; note: string; pa
   hurt?: Hurt[];
   /** Når jeg byttet til dette stedet for godt. */
   arrivedAt?: number;
+  /** Sist brukte vekt på et annet senter, når øvelsen er i en maskin jeg ikke har brukt her. */
+  other?: { kg: number } | null;
+  /** Vekter fra før appen gjelder et annet senter enn dette. */
+  foreign?: boolean;
 }
 
 export interface SessionExercise extends Row {
@@ -182,7 +186,27 @@ export interface Profile extends Answers { at: number }
 export interface Previous { at: number; settings: Partial<Settings>; programs: { programId: string; list: TemplateExercise[] }[]; routines: { id: string; routines: Routine[] }[];
   locations: { id: string; before: Partial<Location>; after: Partial<Location> }[] }
 
+/** En periode med tilgang til treningssenter. Datoene er «ÅÅÅÅ-MM-DD», og begge dagene er med. */
+export interface Access { id: string;
+  /** Null bare på den som ble laget av sluttdatoen fra før tilgangene fantes. */
+  from: string | null;
+  /** Null når tilgangen ikke har noen slutt. */
+  to: string | null;
+  name: string;
+  /** Samme verdi på tilganger til samme senter. */
+  gym: string;
+  /** Kom fra startfilen, og kan oppdateres av den til jeg har endret noe selv. */
+  imported?: boolean;
+  startAnswered?: boolean; endAnswered?: boolean;
+  /** Dagen hele spørsmålet om slutten først ble vist. */
+  endAsked?: string;
+  /** Slettet, men har økter. Vises aldri, og brukes bare til å vite hvilket senter øktene hører til. */
+  deleted?: boolean;
+}
+
 export interface Location extends Row {
+  /** Tilgangene til treningssenteret. Går foran `endDate`, som blir stående urørt. */
+  access?: Access[];
   name: string; programId: string; nextIndex: number; endDate: string | null;
   barbell: Barbell | null; dumbbells: Dumbbells | null;
   /** Vektsteg valgt for enkelte øvelser. Ellers brukes standarden for utstyret. */

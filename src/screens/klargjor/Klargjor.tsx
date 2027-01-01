@@ -12,6 +12,8 @@ import { db } from '../../db/db';
 import { removePull, setStepTo } from '../../db/periods';
 import { prepareView } from '../../db/queries';
 import { num } from '../../logic/format';
+import { accessList, accessStatus } from '../../logic/access';
+import { AccessSheet } from '../../components/AccessSheet';
 import { dateText } from '../../logic/move';
 import { loadsFor } from '../../logic/weights';
 import type { Plate } from '../../types';
@@ -26,6 +28,7 @@ export function Klargjor({ id }: { id: string }) {
   if (v === undefined) return <main />;
   if (v === null) return <main><h1>Fant ikke stedet</h1></main>;
   const { loc, from } = v, w = v.workouts[tab] ?? v.workouts[0]!;
+  const access = from?.id === 'senter' ? accessList(from.access).find((a) => accessStatus(a, Date.now()) !== 'kommer') : undefined, last = from?.id === 'senter' ? access?.to : from?.endDate;
   const top = (q: 'stang' | 'to manualer' | 'en manual') => num(loadsFor(loc, q)?.at(-1)?.kg ?? 0);
   const pull = v.ladder.ladders.find((l) => l.id === 'pull'), offer = pull && v.workouts.some((x) => PULL_AFTER[x.workout.id]);
   return (
@@ -60,9 +63,9 @@ export function Klargjor({ id }: { id: string }) {
           ) : <><p class="soft">Utstyret er ikke lagt inn. Legg inn stang, manualer og skiver, så foreslår appen bare vekter du kan bygge.</p><button class="wide" onClick={() => go('utstyr')}>Legg inn utstyr hjemme</button></>}
           {!bareAt(loc.id) && <p class="small muted">Vekter fra maskinene brukes ikke her. Tidligere vekter starter minst 20 % lavere, og appen spør ekstra tydelig hvordan settene kjennes de første gangene.</p>}
         </section>
-        {from?.endDate && <section class="group"><h2>Siste dag {atPlace(from)}</h2><button class="item notice" onClick={() => setEdit(true)}><span>{dateText(from.endDate, Date.now())}</span><span class="soft">Endre dato</span><Icon name="hoyre" small /></button></section>}
+        {from && last && <section class="group"><h2>Siste dag {atPlace(from)}</h2><button class="item notice" onClick={() => setEdit(true)}><span>{dateText(last, Date.now())}</span><span class="soft">Endre dato</span><Icon name="hoyre" small /></button></section>}
       </main>
-      {edit && from && <EndDateSheet loc={from} onClose={() => setEdit(false)} />}
+      {edit && from && (access ? <AccessSheet access={access} onClose={() => setEdit(false)} /> : <EndDateSheet loc={from} onClose={() => setEdit(false)} />)}
     </>
   );
 }

@@ -5,6 +5,7 @@ import { isStrength, easyLeft } from '../logic/plan';
 import { type BasePlace, type Known, placesFor, placeWith, type Proposal } from '../logic/setup';
 import type { Kit, KitForm } from '../logic/kit';
 import type { Answers, Location, Previous, Routine, Settings, TemplateExercise } from '../types';
+import { type AccessForm, endedAnswered, saveAccess } from './access';
 import { db, row } from './db';
 import { currentPeriod, programRows, restoreRows } from './periods';
 import { currentLocationId } from './queries';
@@ -25,7 +26,7 @@ export async function setupView() {
   const push = await pushStep(s.locationId), pull = LADDERS.pull.steps.slice(2).findLast((x) => rows.some((r) => r.exerciseId === x.id))?.id;
   // Knestående er standarden, og sier ikke noe om hva jeg har valgt.
   const k: Known = { ...(push && (used || push !== 'pushup-knestaende') ? { push } : {}), ...(pull ? { pull } : {}), places: [s.locationId], main: used || s.profile ? currentLocationId({ ...s, today: null }) : 'uten', days: used || s.profile ? s.weeklyGoal : 2, locations, used, switchSec: s.switchSec };
-  return { settings: s, known: k, bases, used, /** Appen har alt et program som er valgt. */ old: used || s.setup !== 'ny', easy: easyLeft(sessions, s.easySessions, s.easyRestart?.at, s.easySkipped) > 0, focus: (await currentPeriod(sessions)).focus, active: sessions.some((x) => x.status === 'aktiv') };
+  return { settings: s, access: locations.find((l) => l.id === 'senter')?.access, known: k, bases, used, /** Appen har alt et program som er valgt. */ old: used || s.setup !== 'ny', easy: easyLeft(sessions, s.easySessions, s.easyRestart?.at, s.easySkipped) > 0, focus: (await currentPeriod(sessions)).focus, active: sessions.some((x) => x.status === 'aktiv') };
 }
 export type SetupView = Awaited<ReturnType<typeof setupView>>;
 
@@ -69,8 +70,10 @@ const tables = () => [db.settings, db.locations, db.workoutTemplates, db.templat
  * «Bruk programmet». Alt skjer i én transaksjon, og det som gjaldt før, lagres så det kan hentes tilbake.
  * Økter, sett, vekter, rekorder og perioden røres ikke. En økt som pågår, har sin egen kopi av øvelsene.
  */
-export async function useProgram(answers: Answers, plan: Proposal): Promise<void> {
+export async function useProgram(answers: Answers, plan: Proposal, access?: AccessForm): Promise<void> {
   await db.transaction('rw', tables(), async () => {
+    // Tilgangen er ikke en del av programmet, så «Forrige program» rører den ikke.
+    if (access && answers.places?.includes('senter')) await saveAccess(access);
     const now = Date.now(), s = (await db.settings.get('app'))!, sessions = await db.sessions.toArray(), used = sessions.some((x) => isStrength(x));
     const previous: Previous = { at: now, settings: pick(s, SETTINGS), programs: [], routines: [], locations: [] };
     const { ids, main } = placesFor(answers, { main: plan.main });
@@ -97,6 +100,7 @@ export async function useProgram(answers: Answers, plan: Proposal): Promise<void
         ...(id === main && main !== s.locationId && used ? { arrivedAt: now, ...(loc.endDate && loc.endDate <= new Date(now).toLocaleDateString('sv-SE') ? { endAnswered: loc.endDate } : {}) } : {}),
       }, now);
     }
+    if (main === 'senter' && main !== s.locationId) await db.locations.where('id').equals('senter').modify((l) => { l.access = endedAnswered(l.access, now); });
     // Utstyr hjemme lagres også når programmet uten utstyr brukes i stedet.
     const home = answers.gear && answers.places?.includes('hjemme') && !ids.includes('hjemme') ? await db.locations.get('hjemme') : undefined;
     if (home) await patchPlace(previous, home, { ...pick(home, PLACE), has: placeWith(answers, home).has }, now);

@@ -16,7 +16,7 @@ export async function proposalFor(exercise: Exercise, place: Location, targets: 
     sets: easyWeek ? easySets(goal.sets) : goal.sets,
     proposal: propose({
       type: exercise.type, scale: scaleFor(place, exercise), phase, slow: targets.slow, steady: STEADY.has(exercise.id), goal, now: Date.now(), history: history.past, strength: history.strength,
-      readiness, pain: !!history.pain, reference: place.references[exercise.id], easyWeek, arrivedAt: history.arrivedAt,
+      readiness, pain: !!history.pain, reference: history.foreign ? undefined : place.references[exercise.id], other: history.other, easyWeek, arrivedAt: history.arrivedAt,
     }),
   };
 }

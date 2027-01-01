@@ -1,6 +1,7 @@
 import { EXERCISES } from '../data/exercises';
 import { LADDERS } from '../data/ladders';
 import { PROGRAMS } from '../data/programs';
+import { importedAccess } from '../logic/access';
 import { ladderPlan } from '../logic/ladder';
 import { parseStartFile } from '../logic/startfile';
 import type { Location } from '../types';
@@ -69,8 +70,8 @@ export async function importStartFile(text: string): Promise<string> {
       refs += Object.keys(l.references ?? {}).length;
       const { endDate, ...rest } = l;
       // En sluttdato jeg har endret i appen, går foran den i startfilen.
-      const edited = (await db.locations.get(id))?.endEdited;
-      await db.locations.update(id, { ...rest, ...(endDate === undefined || edited ? {} : { endDate }), updatedAt: Date.now() });
+      const old = await db.locations.get(id), edited = old?.endEdited;
+      await db.locations.update(id, { ...rest, ...(endDate === undefined || edited ? {} : { endDate }), ...(id === 'senter' && endDate !== undefined && !edited ? { access: importedAccess(old?.access, endDate) } : {}), updatedAt: Date.now() });
       const loc = await db.locations.get(id);
       if (routines && loc) {
         await db.workoutTemplates.where('programId').equals(loc.programId).modify((w) => {

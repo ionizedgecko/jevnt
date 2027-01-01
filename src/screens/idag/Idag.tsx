@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { Bars } from '../../components/Bars';
 import { RestartNotice } from '../../components/EasyRestart';
-import { EndNotice } from '../../components/EndDate';
+import { EndNotice, StartNotice } from '../../components/EndDate';
 import { useEndSession } from '../../components/EndSession';
 import { ReadRow } from '../../components/ExerciseArt';
 import { FormSheet, formText } from '../../components/FormSheet';
@@ -53,6 +53,7 @@ export function Idag() {
           </div>
         </div>
         {v.end && <EndNotice key={`${v.end.from.id}${v.end.date}${v.end.kind}`} end={v.end} active={!!active} />}
+        {v.start && <StartNotice access={v.start} />}
         {!active && <RestartNotice easy={v.easy} />}
         {v.review !== null && <button class="item notice" onClick={() => go(`gjennomgang/${v.review}`)}><span>Periode {v.review} er ferdig<span class="sub">Se gjennomgangen. Programmet fortsetter uansett.</span></span><Icon name="hoyre" small /></button>}
         {v.easyLeft > 0 && <p class="soft small">Lettere uke: {v.easyLeft} {v.easyLeft === 1 ? 'økt' : 'økter'} igjen, med halvparten av settene og lavere vekt.</p>}

@@ -81,7 +81,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   const readiness = readinessOf(session.form);
   const proposal = propose({
     type: exercise.type, scale, phase: session.phase, goal, now: session.startedAt, history: history.past ?? [], slow: ex.targets.slow, steady: STEADY.has(exercise.id), strength: history.strength ?? [], readiness,
-    pain: !!marked, cleared: !!ex.clearedAt, chose: ex.chose, reference: loc.references[exercise.id], easyWeek: session.easyWeek, arrivedAt: history.arrivedAt,
+    pain: !!marked, cleared: !!ex.clearedAt, chose: ex.chose, reference: history.foreign ? undefined : loc.references[exercise.id], other: history.other, easyWeek: session.easyWeek, arrivedAt: history.arrivedAt,
   });
   const sore = soreJoints(session.form, JOINT_LOAD[exercise.id] ?? {});
   const hurting = ex.pain ?? marked;

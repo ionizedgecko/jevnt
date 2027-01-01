@@ -4,11 +4,13 @@ import { estimateMinutes } from '../logic/estimate';
 import { LIGHT, lightMode } from '../logic/suggest';
 import { STEADY } from '../data/extras';
 import { PULL_AFTER } from '../data/ladders';
+import { accessEnd, accessStart } from '../logic/access';
 import { endState, moveTo } from '../logic/move';
 import { easySets, easyWeekLeft, type Focus } from '../logic/periods';
 import { byPlace } from '../logic/place';
 import { dateKey } from '../logic/week';
-import type { Exercise, Location, Phase, Readiness, Settings, WorkoutTemplate } from '../types';
+import type { Access, Exercise, Location, Phase, Readiness, Settings, WorkoutTemplate } from '../types';
+import { endedAnswered, patchAccess } from './access';
 import { db } from './db';
 import { currentPeriod, ladderView, withFocus } from './periods';
 import { longRoutines, routinesOf, shortRoutines, stretchPlan } from './routine';
@@ -52,7 +54,8 @@ export async function todayView() {
   const easyLeft = easyWeekLeft(settings.easyWeek, sessions), plan = { focus, easyWeek: active ? !!active.easyWeek : easyLeft > 0 };
   const next = workouts.find((w) => w.id === active?.workoutId) ?? workouts[loc.nextIndex % workouts.length]!;
   const period = periodPosition(sessions, length);
-  const usual = locations.find((l) => l.id === settings.locationId), end = usual && endState(usual, settings.locationId, now);
+  const usual = locations.find((l) => l.id === settings.locationId), end = usual && (usual.id === 'senter' ? accessEnd(usual.access, now) : endState(usual, settings.locationId, now));
+  const gym = locations.find((l) => l.id === 'senter'), start = !active && gym && usual && usual.id !== 'senter' ? accessStart(gym.access, usual.arrivedAt, now) : null;
   const pull = !active && !loc.pullAsked && loc.id === settings.locationId && workouts.some((w) => PULL_AFTER[w.id]) && (await ladderView(loc)).ladders.some((l) => l.id === 'pull' && l.at < 0);
   const form = formToday(settings);
   const finished = sessions.filter((s) => s.status === 'fullført' && isStrength(s)).length;
@@ -63,7 +66,9 @@ export async function todayView() {
     next: await workoutView(next, phase, loc, settings.switchSec, readinessOf(form), 'vanlig', plan),
     short: await Promise.all(workouts.map((w) => workoutView(w, phase, loc, settings.switchSec, readinessOf(form), 'kort', plan))),
     long: await Promise.all(workouts.map((w) => workoutView(w, phase, loc, settings.switchSec, readinessOf(form), 'lang', plan))),
-    end: end && { ...end, from: usual, to: moveTo(locations, usual.id) }, pull,
+    end: end && { ...end, access: (end as { access?: Access }).access, from: usual, to: moveTo(locations, usual.id) }, pull,
+    /** En tilgang som har startet mens jeg trener et annet sted. */
+    start,
     /** Perioden som nettopp er ferdig, til jeg har valgt noe eller gjort neste vanlige økt. */
     review: !active && number > 1 && period === 1 && choices.length === 0 ? number - 1 : null, easyLeft: active ? 0 : easyLeft,
     cardio: settings.cardioGoal ? { done: cardioThisWeek(sessions, now), goal: settings.cardioGoal } : null,
@@ -84,7 +89,7 @@ export async function setLocation(id: string, onlyToday: boolean): Promise<void>
     const to = await db.locations.get(id), now = Date.now();
     // Bytter jeg tilbake til et sted etter sluttdatoen, har jeg alt svart på spørsmålet.
     const passed = !!to?.endDate && to.endDate <= dateKey(now);
-    await db.locations.update(id, { arrivedAt: now, ...(passed ? { endAnswered: to.endDate! } : {}), updatedAt: now });
+    await db.locations.update(id, { arrivedAt: now, ...(id === 'senter' ? { access: endedAnswered(to?.access, now) } : {}), ...(passed ? { endAnswered: to.endDate! } : {}), updatedAt: now });
   }
   await db.settings.update('app', onlyToday
     ? { today: { locationId: id, date: dateKey(Date.now()) }, updatedAt: Date.now() }
@@ -92,10 +97,18 @@ export async function setLocation(id: string, onlyToday: boolean): Promise<void>
 }
 
 /** Svaret på spørsmålet om sluttdatoen. Uten bytte blir jeg på stedet, og appen spør ikke igjen. */
-export async function answerEnd(from: Location, moveToId: string | null): Promise<void> {
+export async function answerEnd(from: Location, moveToId: string | null, accessId?: string): Promise<void> {
   await db.transaction('rw', db.locations, db.settings, async () => {
-    await db.locations.update(from.id, { endAnswered: from.endDate ?? undefined, updatedAt: Date.now() });
+    if (accessId) await patchAccess(accessId, { endAnswered: true });
+    else await db.locations.update(from.id, { endAnswered: from.endDate ?? undefined, updatedAt: Date.now() });
     if (moveToId) await setLocation(moveToId, false);
+  });
+}
+/** Svaret når en ny tilgang har startet. */
+export async function answerStart(accessId: string, move: boolean): Promise<void> {
+  await db.transaction('rw', db.locations, db.settings, async () => {
+    await patchAccess(accessId, { startAnswered: true });
+    if (move) await setLocation('senter', false);
   });
 }
 /** Husker dagen spørsmålet først ble vist, så hele spørsmålet ikke kommer igjen hver dag. */

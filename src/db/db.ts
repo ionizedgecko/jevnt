@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import { withAccess } from '../logic/access';
 import { feelFromReps } from '../logic/feel';
 import type {
   CustomImage, Discarded, Exercise, Location, Program, Question, Row, RoutineStep, Session, SessionExercise, SetRow, Settings, Snapshot,
@@ -52,6 +53,8 @@ class TrainingDb extends Dexie {
     this.version(4).stores({ customImages: 'id, exerciseId' });
     // Versjon 5: spørsmål til Claude. Også bare en ny, tom tabell.
     this.version(5).stores({ questions: 'id, createdAt' });
+    // Versjon 6: sluttdatoen for senteret blir den første tilgangen i listen. Datoen blir også stående der den var.
+    this.version(6).stores({}).upgrade((tx) => tx.table<Location>('locations').toCollection().modify((l, ref) => { ref.value = withAccess(l); }));
   }
 }
 

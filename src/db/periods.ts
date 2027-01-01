@@ -11,6 +11,7 @@ import { FIELD, standsStill } from '../logic/progression';
 import { changeOf, metricsFor, pointsFor, valueOf } from '../logic/progress';
 import type { Exercise, Joint, Location, PeriodChoice, Session, TemplateExercise, TrainingBlock } from '../types';
 import { db, row } from './db';
+import { gymAt, gyms, isMachine } from '../logic/access';
 import { exerciseHistory } from './history';
 
 const DEFAULT_LENGTH = 16;
@@ -47,27 +48,30 @@ export async function periodReview(number: number) {
   ]);
   const known = new Map(exercises.map((e) => [e.id, e])), placeName = new Map(places.map((p) => [p.id, p.name]));
   // Vekter fra ulike steder sammenlignes ikke. Øvelser uten vekt har felles historikk.
-  const keys = new Map<string, { exercise: Exercise; locationId: string }>();
+  const access = places.find((p) => p.id === 'senter')?.access;
+  const gymOf = (exercise: Exercise, s: Session) => (s.locationId === 'senter' && isMachine(exercise.equipment) ? gymAt(access, s.startedAt) : '');
+  const keys = new Map<string, { exercise: Exercise; locationId: string; gym: string }>();
   for (const e of exs) {
     const exercise = known.get(e.exerciseId), session = byId.get(e.sessionId)!;
-    if (exercise) keys.set(exercise.equipment === 'kropp' ? exercise.id : `${exercise.id}|${session.locationId}`, { exercise, locationId: session.locationId });
+    if (exercise) keys.set(exercise.equipment === 'kropp' ? exercise.id : `${exercise.id}|${session.locationId}|${gymOf(exercise, session)}`, { exercise, locationId: session.locationId, gym: gymOf(exercise, session) });
   }
-  const end = Math.max(...period.sessions.map((s) => s.startedAt)) + 1;
-  const rows = await Promise.all([...keys.values()].map(async ({ exercise, locationId }) => {
-    const here = (id: string) => exercise.equipment === 'kropp' || byId.get(id)!.locationId === locationId;
+  const severalGyms = new Set([...keys.values()].map((k) => k.gym).filter(Boolean)).size > 1, gymName = new Map(gyms(access).map((g) => [g.gym, g.name]));
+  const rows = await Promise.all([...keys.values()].map(async ({ exercise, locationId, gym }) => {
+    const here = (id: string) => exercise.equipment === 'kropp' || (byId.get(id)!.locationId === locationId && gymOf(exercise, byId.get(id)!) === gym);
+    const end = Math.max(...period.sessions.filter((s) => here(s.id)).map((s) => s.startedAt)) + 1;
     const points = pointsFor(exercise, sets.filter((s) => s.exerciseId === exercise.id && here(s.sessionId)), byId);
     const metric = metricsFor(exercise.type)[0]!, first = points[0], last = points.at(-1);
     const past = (await exerciseHistory({ id: '', locationId }, exercise, end)).past.filter((p) => p.at >= period.from);
     const pain = exs.filter((e) => e.exerciseId === exercise.id && e.pain && here(e.sessionId));
     return {
-      exercise, locationId, place: placeName.get(locationId) ?? '', metric, times: points.length,
+      exercise, locationId, place: (severalGyms && gym && gymName.get(gym)) || (placeName.get(locationId) ?? ''), metric, times: points.length,
       first: first ? valueOf(metric, first) : null, last: last ? valueOf(metric, last) : null, change: changeOf(metric, points),
       stuck: !STEADY.has(exercise.id) && standsStill(past.filter((p) => p.sets.length), FIELD[exercise.type]), pain: pain.length, joints: [...new Set(pain.flatMap((e) => (e.pain!.joint ? [e.pain!.joint] : [])))],
     };
   }));
   const count = (f: (s: Session) => boolean) => period.sessions.filter(f).length;
   return {
-    period, rows: rows.filter((r) => r.times || r.pain).sort((a, b) => b.times - a.times), manyPlaces: new Set(period.sessions.map((s) => s.locationId)).size > 1,
+    period, rows: rows.filter((r) => r.times || r.pain).sort((a, b) => b.times - a.times), manyPlaces: severalGyms || new Set(period.sessions.map((s) => s.locationId)).size > 1,
     extra: { bonus: count((s) => s.bonus), short: count((s) => s.short), easy: count((s) => !!s.easyWeek) },
     /** Etter et nytt oppsett kan ikke eldre valg angres, for de ville hentet tilbake det gamle programmet. */
     canUndo: !settings.profile || (now.choices.at(-1)?.at ?? 0) > settings.profile.at,

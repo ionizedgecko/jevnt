@@ -5,6 +5,7 @@ import { Sheet } from '../../components/Sheet';
 import { goalText, lower, muscleText } from '../../components/text';
 import { EXERCISES } from '../../data/exercises';
 import { closeSetup, type SetupView, useProgram } from '../../db/setup';
+import type { AccessForm } from '../../db/access';
 import { careTips, jointsHit, loadOn } from '../../logic/joints';
 import { type Here, minutesOf, options, placeWith, type PlanRow, type PlanWorkout, type Proposal, removeRow, swapRow } from '../../logic/setup';
 import type { Answers } from '../../types';
@@ -14,7 +15,7 @@ const EX = new Map(EXERCISES.map((e) => [e.id, e]));
 const NAME: Record<string, string> = { senter: 'Treningssenter', hjemme: 'Hjemme', uten: 'Uten utstyr' };
 
 /** Forslaget. Jeg kan bytte og ta ut øvelser, og ingenting lagres før «Bruk programmet». */
-export function Forslag({ view, answers, plan, depth, onCancel }: { view: SetupView; answers: Answers; plan: Proposal; depth: number; onCancel: () => void }) {
+export function Forslag({ view, answers, plan, depth, access, onCancel }: { access?: AccessForm; view: SetupView; answers: Answers; plan: Proposal; depth: number; onCancel: () => void }) {
   const [mine, setMine] = useState(plan);
   const [place, setPlace] = useState(0);
   const [tab, setTab] = useState(0);
@@ -27,7 +28,7 @@ export function Forslag({ view, answers, plan, depth, onCancel }: { view: SetupV
   const empty = mine.places.some((x) => x.workouts.some((y) => y.rows.length === 0));
   const care = (id: string) => careTips(id, joints);
   const list = swap ? options(swap.exerciseId, w.rows.map((r) => r.exerciseId), here, { all: true }) : [];
-  const use = async () => { setBusy(true); await useProgram(answers, mine); leave(depth, 'idag'); };
+  const use = async () => { setBusy(true); await useProgram(answers, mine, access); leave(depth, 'idag'); };
   const keep = async () => { await closeSetup(); leave(depth, view.old ? 'mer' : 'idag'); };
   return (
     <>

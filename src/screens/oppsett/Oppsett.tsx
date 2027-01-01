@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { AccessFields } from '../../components/AccessSheet';
 import { READ_HINT, ReadRow } from '../../components/ExerciseArt';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
@@ -9,6 +10,8 @@ import { ABOUT } from '../../data/about';
 import { EXERCISES } from '../../data/exercises';
 import { JOINTS } from '../../data/joints';
 import { closeSetup, firstAnswers, setupView } from '../../db/setup';
+import { type AccessForm, emptyAccess, formError, knownGyms } from '../../db/access';
+import { accessList, accessStatus } from '../../logic/access';
 import { byPlace } from '../../logic/place';
 import { cleanAnswers, propose, type Step, stepsFor } from '../../logic/setup';
 import type { Answers, HomeGear } from '../../types';
@@ -55,6 +58,9 @@ export function Oppsett({ step }: { step?: string }) {
   const v = useLive(setupView, []);
   const [a, setA] = useState<Answers | null>(null);
   const [avoiding, setAvoiding] = useState(false);
+  const [access, setAccess] = useState<AccessForm>(emptyAccess);
+  const [wrong, setWrong] = useState<string | null>(null);
+  const known = useLive(() => knownGyms(), []);
   const clean = a && cleanAnswers(a), key = JSON.stringify(clean);
   const plan = useMemo(() => (v && clean ? propose(clean, v.bases, v.known) : null), [v?.known.main, v?.bases, key]);
   // Et steg uten svar i minnet betyr at appen er åpnet på nytt midt i. Da starter oppsettet forfra, og ingenting er endret.
@@ -70,7 +76,7 @@ export function Oppsett({ step }: { step?: string }) {
           <div><h1>{v.old ? 'Oppsett' : 'Velkommen til Jevnt'}</h1><p class="soft body">Svar på noen spørsmål, så lager appen et forslag til program. Alt kan hoppes over.</p></div>
           <p class="notice small">{ABOUT}</p>
           <ul class="list end">
-            <li><button class="item" onClick={() => begin('standard')}><span>Standard<small>4 spørsmål: sted, dager, start og hensyn</small></span><Icon name="hoyre" small /></button></li>
+            <li><button class="item" onClick={() => begin('standard')}><span>Standard<small>Få spørsmål: sted, dager, start og hensyn</small></span><Icon name="hoyre" small /></button></li>
             <li><button class="item" onClick={() => begin('tilpasset')}><span>Tilpasset<small>Også mål, fokus, tid, utstyr, tøying og kondisjon</small></span><Icon name="hoyre" small /></button></li>
           </ul>
           <p class="small muted">{v.old ? 'Ingenting endres før du trykker «Bruk programmet». Økter, vekter og rekorder beholdes uansett.' : 'Du kan kjøre oppsettet senere, under Mer.'}</p>
@@ -81,9 +87,10 @@ export function Oppsett({ step }: { step?: string }) {
     );
   }
 
-  const steps = stepsFor(a), set = (p: Partial<Answers>) => setA({ ...a, ...p });
+  const list = v.access, filled = !!(access.from || access.to);
+  const steps = stepsFor(a, !accessList(list).some((x) => accessStatus(x, Date.now()) !== 'utløpt')), set = (p: Partial<Answers>) => setA({ ...a, ...p });
   const cancel = (depth: number) => { leave(depth, v.old ? 'mer' : 'oppsett'); if (!v.old) setA(null); };
-  if (step === 'forslag') return plan && <Forslag key={key} view={v} answers={cleanAnswers(a)} plan={plan} depth={steps.length + 1} onCancel={() => cancel(steps.length + 1)} />;
+  if (step === 'forslag') return plan && <Forslag key={key} view={v} answers={cleanAnswers(a)} plan={plan} depth={steps.length + 1} access={filled && steps.includes('tilgang') ? access : undefined} onCancel={() => cancel(steps.length + 1)} />;
 
   const at = Math.max(0, steps.indexOf(step as Step)), now = steps[at]!, next = () => go(`oppsett/${steps[at + 1] ?? 'forslag'}`);
   const page = (title: string, sub: string | null, body: ComponentChildren, skip: Partial<Answers>) => (
@@ -95,8 +102,8 @@ export function Oppsett({ step }: { step?: string }) {
         {body}
       </main>
       <div class="foot last">
-        <button class="primary" onClick={next}>{at + 1 < steps.length ? 'Neste' : 'Se forslaget'}</button>
-        <button class="plain wide" onClick={() => { set(skip); next(); }}>Hopp over</button>
+        <button class="primary" onClick={() => { const e = now === 'tilgang' && filled ? formError(list, access, known ?? []) : null; setWrong(e); if (!e) next(); }}>{at + 1 < steps.length ? 'Neste' : 'Se forslaget'}</button>
+        <button class="plain wide" onClick={() => { if (now === 'tilgang') { setAccess(emptyAccess); setWrong(null); } set(skip); next(); }}>Hopp over</button>
       </div>
       {avoiding && <AvoidSheet value={a.avoid ?? []} onChange={(avoid) => set({ avoid })} onClose={() => setAvoiding(false)} />}
     </>
@@ -112,6 +119,10 @@ export function Oppsett({ step }: { step?: string }) {
         {(a.places?.length ?? 0) > 1 && <><h2>Hvor trener du mest?</h2><div class="segments wrap" role="group" aria-label="Hovedsted">{a.places!.map((id) => <button key={id} aria-pressed={a.main === id} onClick={() => set({ main: id })}>{name(id)}</button>)}</div></>}
       </>, { places: undefined, main: undefined });
     }
+    case 'tilgang': return page('Når har du tilgang til treningssenteret?', 'Da sier appen fra før tilgangen slutter. Du kan hoppe over og legge det inn senere, under Mer.', <>
+      <AccessFields value={access} onChange={(f) => { setAccess(f); setWrong(null); }} known={known ?? []} />
+      {wrong && <p class="warn" role="alert">{wrong}</p>}
+    </>, {});
     case 'dager': return page('Hvor mange dager i uka?', 'Bare styrke. Kondisjon kommer utenom.', one('days', 'Dager', [
       { id: 1, name: '1 dag', sub: 'Økt A den ene uka, økt B den neste' }, { id: 2, name: '2 dager', sub: 'Økt A og økt B hver uke' }, { id: 3, name: '3 dager', sub: 'Økt A og B på skift' }, { id: 4, name: '4 dager', sub: '2 sett per øvelse, så uka ikke blir for tung' },
     ]), { days: undefined });

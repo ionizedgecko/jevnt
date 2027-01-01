@@ -1,4 +1,5 @@
 import type { Cardio, Exercise, Location, Session, SessionExercise, SetRow } from '../types';
+import { byGym } from './access';
 import { feelOf } from './feel';
 import { num } from './format';
 import { kgUnit, recordName } from './names';
@@ -14,7 +15,7 @@ export type Private = 'vondt' | 'dagsform' | 'notater';
 export const PRIVATE: Private[] = ['dagsform', 'vondt', 'notater'];
 export type Span = '4 uker' | '3 måneder' | 'i år' | 'alt' | 'egen';
 
-export interface ExportData { sessions: Session[]; exs: SessionExercise[]; sets: SetRow[]; exercises: Exercise[]; places: Pick<Location, 'id' | 'name'>[] }
+export interface ExportData { sessions: Session[]; exs: SessionExercise[]; sets: SetRow[]; exercises: Exercise[]; places: Pick<Location, 'id' | 'name' | 'access'>[] }
 
 /** Første og siste millisekund i valgt tid. Null når datoene mangler eller står i feil rekkefølge. */
 export function spanOf(span: Span, now: number, own: { from: string; to: string } = { from: '', to: '' }): { from: number; to: number } | null {
@@ -53,12 +54,15 @@ export function collect(d: ExportData, range: { from: number; to: number }): Col
       remarks: [session.kind === 'tøying' && 'bare tøying', isStrength(session) && session.phase === 'rolig' && 'rolig start', session.short && 'kort', session.long && 'lang', session.bonus && 'bonus', session.easyWeek && 'lettere uke', session.uncounted && 'teller ikke'].filter((x) => x !== false && x !== undefined) as string[],
     };
   });
-  const chosen = new Set(entries.map((e) => e.session.id));
+  const chosen = new Set(entries.map((e) => e.session.id)), access = d.places.find((p) => p.id === 'senter')?.access;
+  const lastIn = (g: Point[]) => g.findLast((p) => chosen.has(p.sessionId))!.at;
   const top: TopRecord[] = [], records: RecordRow[] = [], development: Development[] = [];
   for (const exercise of d.exercises) {
-    const points = pointsFor(exercise, setsBy.get(exercise.id) ?? [], all), mine = points.filter((p) => chosen.has(p.sessionId));
-    if (!mine.length) continue;
-    for (const p of mine) for (const record of recordsIn(exercise, points, p.sessionId).records) records.push({ at: p.at, session: all.get(p.sessionId)!, exercise, record });
+    // Maskiner og kabler sammenlignes bare innen samme senter. Det beste tallet er fra senteret jeg brukte sist.
+    const groups = byGym(exercise.equipment, pointsFor(exercise, setsBy.get(exercise.id) ?? [], all), access);
+    for (const { points } of groups) for (const p of points.filter((x) => chosen.has(x.sessionId))) for (const record of recordsIn(exercise, points, p.sessionId).records) records.push({ at: p.at, session: all.get(p.sessionId)!, exercise, record });
+    const points = groups.map((g) => g.points).filter((g) => g.some((p) => chosen.has(p.sessionId))).sort((a, b) => lastIn(b) - lastIn(a))[0], mine = points?.filter((p) => chosen.has(p.sessionId)) ?? [];
+    if (!points) continue;
     const known = points.filter((p) => p.at <= range.to), best = bestsOf(exercise, known)[0];
     if (best) top.push({ exercise, best, first: known.length === 1 });
     development.push({ exercise, times: mine.length, first: topSet(exercise, mine[0]!), last: topSet(exercise, mine.at(-1)!) });

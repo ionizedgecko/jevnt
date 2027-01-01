@@ -41,6 +41,8 @@ export interface Input {
   /** Valget mitt i dag når øvelsen står stille. */
   chose?: 'fortsett' | 'ned' | null;
   reference?: Reference;
+  /** Øvelsen er ikke gjort på dette senteret. Da foreslås ingen vekt, og den sist brukte er bare en opplysning. */
+  other?: { kg: number } | null;
   /** Målet blir stående når det er nådd, også for korte øvelser på tid. */
   steady?: boolean;
   /** Lettere uke: 10 % lavere vekt. */
@@ -48,7 +50,7 @@ export interface Input {
   /** Når jeg byttet til stedet. De to første øktene etterpå gir Lett ett vektsteg opp. */
   arrivedAt?: number;
 }
-export type Rule = 'første' | 'tidligere' | 'vondt' | 'etter vondt' | 'dårlig' | 'lettere uke' | 'etter bytte' | 'pause28' | 'pause14' | 'tungt' | 'for tungt' | 'nedsatt' | 'rolig' | 'tredje sett'
+export type Rule = 'første' | 'tidligere' | 'vondt' | 'etter vondt' | 'dårlig' | 'lettere uke' | 'etter bytte' | 'pause28' | 'pause14' | 'lenge' | 'tungt' | 'for tungt' | 'nedsatt' | 'rolig' | 'tredje sett'
   | 'tilbake' | 'ned ett steg' | 'øk' | 'tyngst' | 'tempo' | 'variant' | 'behold' | 'tungt sist' | 'middels' | 'én til';
 export interface Proposal {
   /** Null når jeg må finne vekten selv, eller øvelsen er uten vekt. */
@@ -84,13 +86,16 @@ function mainKg(sets: Past['sets']): number | null {
   return sets.reduce<number | null>((best, s) => (n(s.kg) >= n(best) ? s.kg : best), sets[0]?.kg ?? null);
 }
 
-/** Pausen mellom to økter med øvelsen. 14–27 dager måles mellom styrkeøkter, og 28 dager gjelder også øvelsen alene. */
+/** Så mange dager uten øvelsen er «lenge siden sist». */
+const LONG_AWAY = 56;
+
+/** Pausen mellom to økter med øvelsen. Uten styrkeøkter gir 14 dager 10 % og 28 dager 20 %. Har jeg trent ellers, gir 28 dager uten øvelsen 10 %. */
 export function pauseBetween(from: number, to: number, strength: number[]): { days: number; part: 0 | 10 | 20; own: boolean } {
   const times = [from, ...strength.filter((t) => t > from && t < to).sort((a, b) => a - b), to];
   const longest = Math.max(...times.slice(1).map((t, n) => daysBetween(times[n]!, t)));
   const all = daysBetween(from, to);
   if (longest >= 28) return { days: longest, part: 20, own: false };
-  if (all >= 28) return { days: all, part: 20, own: true };
+  if (all >= LONG_AWAY || (all >= 28 && longest < 14)) return { days: all, part: 10, own: true };
   return { days: longest, part: longest >= 14 ? 10 : 0, own: false };
 }
 
@@ -130,6 +135,9 @@ function decide(i: Input): Proposal {
   const hurts = i.pain ? (i.history[0]?.pain ? 'Gjorde vondt sist. ' : 'Markert med «Gjør vondt». ') : '';
 
   if (!done) {
+    if (i.other) {
+      return { kg: null, amounts: fill(goal.min), rule: 'første', alternative, rest: twice, reason: twice ? restText : `${hurts}Nytt senter, og maskinene kan være ulike. Finn ${help ? 'en hjelp' : 'en vekt'} der du har ${i.phase === 'rolig' ? 'omtrent 4' : '2–3'} reps igjen. Sist brukt på et annet senter: ${num(i.other.kg)} kg${help ? ' hjelp' : ''}.` };
+    }
     if (i.reference) {
       const kg = roundDown(scale, i.reference.kg * 0.8);
       return { kg, amounts: fill(goal.min), rule: 'tidligere', alternative, rest: twice, reason: twice ? restText : `${hurts}Tidligere ${num(i.reference.kg)} kg${i.reference.unconfirmed ? ' (ubekreftet)' : ''}. Starter minst 20 % lavere etter pausen.` };
@@ -195,7 +203,10 @@ function decide(i: Input): Proposal {
   if (poor) lowering('dårlig', 'Dårlig dagsform, høyst 2 sett', 10);
   if (i.easyWeek) lowering('lettere uke', 'Lettere uke, halvparten av settene', 10);
   const pause = pauseBetween(past[0]!.at, i.now, strength);
-  if (pause.part) lowering(pause.part === 20 ? 'pause28' : 'pause14', pause.own ? `${pause.days} dager siden du gjorde øvelsen` : `${pause.days} dager uten styrkeøkt`, pause.part);
+  if (pause.own && pause.days >= LONG_AWAY) {
+    const next = down(kg, 10);
+    lower.push({ kg: next, rule: 'lenge', reason: kg !== null && !lighter(next!, kg) ? 'Lenge siden sist. Det finnes ingen lettere vekt, så ta det roligere.' : `Lenge siden sist. Start litt lettere${help ? ', med mer hjelp' : ''}.` });
+  } else if (pause.part) lowering(pause.own ? 'lenge' : pause.part === 20 ? 'pause28' : 'pause14', pause.own ? `${pause.days} dager siden du gjorde øvelsen` : `${pause.days} dager uten styrkeøkt`, pause.part);
   if (done.phase === 'rolig' && feel === 'tungt') lowering('tungt', 'Tungt i rolig start', 10, kg === null ? null : easyStartKg(kg, feel, type, scale));
   // Sett jeg lot være fordi det gjorde vondt, er ikke under målet.
   const failed = (p: Past) => p.sets.filter((s) => (s[field] ?? 0) < p.goal.min).length * 2 >= (p.pain ? Math.max(p.goal.sets, p.sets.length) : p.sets.length);

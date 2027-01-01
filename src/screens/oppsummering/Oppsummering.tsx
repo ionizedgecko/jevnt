@@ -8,6 +8,7 @@ import { patchCardio } from '../../db/cardio';
 import { db } from '../../db/db';
 import { nextTime } from '../../db/next';
 import { pastCardio } from '../../logic/cardio';
+import { byGym } from '../../logic/access';
 import { patchSession, sessionExercises } from '../../db/sessions';
 import { isStrength } from '../../logic/plan';
 import { feelOf } from '../../logic/feel';
@@ -35,7 +36,11 @@ async function load(id: string, fromHistory: boolean) {
     Promise.all(unique.map((e) => db.sets.where('[exerciseId+completedAt]').between([e.id, 0], [e.id, Infinity]).toArray())), unique.length || s.cardio ? db.sessions.toArray() : [],
   ]);
   const byId = new Map(all.map((x) => [x.id, x]));
-  const results = unique.map((exercise, i) => ({ exercise, ...recordsIn(exercise, pointsFor(exercise, history[i]!, byId), id) }));
+  const access = (await db.locations.get('senter'))?.access;
+  const results = unique.map((exercise, i) => {
+    const groups = byGym(exercise.equipment, pointsFor(exercise, history[i]!, byId), access);
+    return { exercise, ...recordsIn(exercise, groups.find((g) => g.points.some((p) => p.sessionId === id))?.points ?? [], id) };
+  });
   // Bare økter til og med denne, så forslaget passer til da økten ble gjort.
   const easy = s.cardio && s.status === 'fullført' ? nextEasyText(pastCardio(all.filter((x) => x.startedAt <= s.startedAt))) : null;
   // Var dette den siste økten i perioden, kan jeg se gjennomgangen med en gang.

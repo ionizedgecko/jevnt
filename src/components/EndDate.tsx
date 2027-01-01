@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
-import { answerEnd, markEndAsked, setEndDate, type todayView } from '../db/queries';
+import { patchAccess } from '../db/access';
+import { answerEnd, answerStart, markEndAsked, setEndDate, type todayView } from '../db/queries';
 import { dateText } from '../logic/move';
 import { dateKey } from '../logic/week';
-import type { Location } from '../types';
+import type { Access, Location } from '../types';
+import { AccessSheet } from './AccessSheet';
 import { go } from './hooks';
 import { Icon } from './Icon';
 import { Sheet } from './Sheet';
@@ -29,10 +31,11 @@ export function EndDateSheet({ loc, onClose }: { loc: Location; onClose: () => v
 type End = NonNullable<Awaited<ReturnType<typeof todayView>>['end']>;
 /** Varselet før sluttdatoen, og spørsmålet når den er kommet. */
 export function EndNotice({ end, active }: { end: End; active: boolean }) {
-  const { from, to, days, date } = end;
+  const { from, to, days, date, access } = end;
   const [edit, setEdit] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState(end.full);
-  useEffect(() => { if (end.kind === 'spør') void markEndAsked(from.id); }, [end.kind, from.id]);
+  useEffect(() => { if (end.kind !== 'spør') return; if (!access) void markEndAsked(from.id); else if (!access.endAsked) void patchAccess(access.id, { endAsked: dateKey(Date.now()) }); }, [end.kind, from.id]);
   const day = dateText(date, Date.now());
   if (end.kind === 'varsel') {
     if (active || !to) return null;
@@ -45,15 +48,27 @@ export function EndNotice({ end, active }: { end: End; active: boolean }) {
         <section class="panel" aria-label="Sluttdato">
           <h2>{title}</h2>
           <div class="pair">
-            {to && <button onClick={() => answerEnd(from, to.id)}>Bytt til {toPlace(to)}</button>}
-            <button onClick={() => answerEnd(from, null)}>Behold {toPlace(from)}</button>
+            {to && <button onClick={() => answerEnd(from, to.id, access?.id)}>Bytt til {toPlace(to)}</button>}
+            <button onClick={() => answerEnd(from, null, access?.id)}>Behold {toPlace(from)}</button>
             <button onClick={() => setEdit(true)}>Endre dato</button>
+            {access && <button onClick={() => setAdding(true)}>Legg til ny tilgang</button>}
             {to && !active && <button onClick={() => go(`klargjor/${to.id}`)}>Se programmet</button>}
           </div>
           <p class="soft small">{active ? `Økten som pågår, fullføres ${atPlace(from)} uansett hva du velger.` : 'Vekter, historikk og periode beholdes uansett hva du velger.'}</p>
         </section>
       ) : <button class="item notice" onClick={() => setOpen(true)}><span>{cap(title)}<span class="sub">Velg hvor du trener videre</span></span><Icon name="hoyre" small /></button>}
-      {edit && <EndDateSheet loc={from} onClose={() => setEdit(false)} />}
+      {edit && (access ? <AccessSheet access={access} onClose={() => setEdit(false)} /> : <EndDateSheet loc={from} onClose={() => setEdit(false)} />)}
+      {adding && <AccessSheet onClose={() => setAdding(false)} />}
     </>
+  );
+}
+
+/** En ny tilgang har startet mens jeg trener et annet sted. */
+export function StartNotice({ access }: { access: Access }) {
+  return (
+    <section class="panel" aria-label="Ny tilgang">
+      <div><h2>Du har tilgang til treningssenter igjen</h2><p class="soft">Vil du bytte sted?</p></div>
+      <div class="row"><button class="grow" onClick={() => answerStart(access.id, true)}>Bytt</button><button class="grow" onClick={() => answerStart(access.id, false)}>Ikke nå</button></div>
+    </section>
   );
 }

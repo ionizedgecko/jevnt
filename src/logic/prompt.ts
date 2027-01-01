@@ -5,6 +5,7 @@ import { easyLeft, goalFor, periodPosition, sessionsThisWeek } from './plan';
 import { bareAt, equipmentAt } from './place';
 import { pointsFor } from './progress';
 import { goalText, type Proposal } from './progression';
+import { byGym } from './access';
 import { bestsOf } from './records';
 import { minutesBetween } from './summary';
 import { loadsFor } from './weights';
@@ -56,7 +57,7 @@ export interface PromptInput {
   now: number; question: string; parts: ReadonlySet<Part>; weeks: Weeks; exerciseId: string | null;
   settings: Pick<Settings, 'weeklyGoal' | 'easySessions' | 'easyRestart' | 'easySkipped' | 'goals'>; period: { length: number; focus: string };
   /** Stedet programmet og utstyret hentes fra. */
-  place: Location; places: Pick<Location, 'id' | 'name'>[];
+  place: Location; places: Pick<Location, 'id' | 'name' | 'access'>[];
   sessions: Session[]; exs: SessionExercise[]; sets: SetRow[]; exercises: Exercise[];
   workouts: WorkoutTemplate[]; templates: TemplateExercise[];
   /** Neste økt på stedet som er valgt nå. */
@@ -177,10 +178,10 @@ export function buildPrompt(i: PromptInput): Prompt {
   const all = new Map(done.map((s) => [s.id, s]));
   const records = (keep: number) => {
     const lines = recordsFor.flatMap((e) => {
-      const points = pointsFor(e, i.sets, all), bests = bestsOf(e, points);
+      const groups = byGym(e.equipment, pointsFor(e, i.sets, all), i.places.find((p) => p.id === 'senter')?.access), points = groups[0]?.points ?? [], bests = bestsOf(e, points);
       if (!bests.length) return [];
       const parts = bests.map((b) => ({ vekt: `tyngst ${num(b.value)} ${unitOf(e)}`, hjelp: `minst hjelp ${num(b.value)} kg`, styrke: `beregnet maks ${num(b.value)} ${unitOf(e)}`, reps: `flest reps ${num(b.value)}`, sekunder: `lengst ${num(b.value)} sek`, meter: `lengst ${num(b.value)} m` })[b.kind] + (b.kg !== null ? ` med ${num(b.kg)} ${unitOf(e)}` : '') + ` (${date(b.at)})`);
-      return [`- ${e.name}: ${parts.join(', ')}${points.length === 1 ? '. Bare gjort én gang' : ''}`];
+      return [`- ${e.name}: ${parts.join(', ')}${points.length === 1 ? `. Bare gjort én gang${groups.length > 1 ? ' her' : ''}` : ''}${groups.length > 1 ? '. Gjelder bare senteret jeg bruker nå, for maskinene er ulike' : ''}`];
     });
     return ['## Beste tall til nå', ...(lines.length ? lines.slice(0, keep) : ['Ingen ennå.']), ...(lines.length > keep ? [`- Flere øvelser er utelatt: ${lines.length - keep}`] : [])].join('\n');
   };

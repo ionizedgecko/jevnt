@@ -12,6 +12,7 @@ import { Plates, PlateSteps } from '../../components/Plates';
 import { Sheet } from '../../components/Sheet';
 import { unlockAudio } from '../../components/signal';
 import { dayText, goalText, hurtText, kgUnit, loadText, lower, setsText, setText } from '../../components/text';
+import { bandSafety } from '../../data/band';
 import { FEELS, STEADY } from '../../data/extras';
 import { GEAR, gearAnswer } from '../../data/gear';
 import { JOINT_LOAD } from '../../data/joints';
@@ -199,6 +200,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
         )}
         <ExerciseArt id={exercise.id} name={exercise.name} hidden={hideArt || showOther || showStuck || showVariant} onOpen={() => setPanel('guide')} />
         <p class="cue"><span>{answer?.cue ?? exercise.cue}</span> <button class="text-link" onClick={() => setPanel('mer')}>{GEAR[exercise.id] && !answer ? GEAR[exercise.id]!.question : 'Les mer'}</button></p>
+        {bandSafety(exercise) && <p class="small soft">{bandSafety(exercise)}</p>}
         <div class="facts small muted">
           {care.map((t) => <p key={t.joint} class="soft"><b class="warn">Ta hensyn.</b> {t.joint[0]!.toUpperCase() + t.joint.slice(1)} belastes {t.grade}: {lower(t.tip)}</p>)}
           {!skipped && work.length > 0 && ex.pain && <p class="warn">Markert i dag: gjør vondt{inJoint(ex.pain.joint)}. {band ? 'Resten av settene har lettere strikk eller færre reps.' : hasKg ? 'Resten av settene er lettere.' : 'Ta det roligere, eller stopp.'}</p>}

@@ -1,9 +1,10 @@
+import { BAND_KEEP, BAND_KNEES } from './band';
 /** Forklaringer til øvelsene. Tekstene er skrevet for appen og er treningsforslag, ikke medisinske råd. */
 export interface Guide { steps: string[]; mistake: string; joints?: string; muscles?: string }
 const g = (steps: string[], mistake: string, joints?: string, muscles?: string): Guide => ({ steps, mistake, ...(joints ? { joints } : {}), ...(muscles ? { muscles } : {}) });
 
 /** Står først i alle strikkøvelsene. */
-const BAND_SAFE = 'Se over strikken for rifter før du starter. Ikke slipp strikken mens den er stram, og hold ansiktet unna den.';
+const BAND_SAFE = `Se over strikken for rifter før du starter. ${BAND_KEEP}`;
 
 export const GUIDES: Record<string, Guide> = {
   beinpress: g(['Sett deg med hele ryggen og rumpa mot puten.', 'Plasser føttene i hoftebredde midt på platen.', 'Senk rolig til en dybde som kjennes god.', 'Press med hele foten, og stopp rett før knærne er helt strake.'],
@@ -167,7 +168,7 @@ export const GUIDES: Record<string, Guide> = {
     'Ryggen svaier for å få vekten opp.', 'Press bare så høyt som skulderen liker. Det kan også gjøres sittende.'),
   'kneboy-strikk': g([BAND_SAFE, 'Stå på strikken med begge føttene, i skulderbredde.', 'Hold endene ved skuldrene.', 'Sett deg rolig ned, og press deg opp igjen.'],
     'Strikken ligger for langt frem under foten og kan gli.', 'Sett deg på en stol ved ømme knær. Uten strikk er øvelsen lettere.'),
-  'rdl-strikk': g([BAND_SAFE, 'Stå på strikken i hoftebredde, og ta tak nær føttene. Bøy knærne når du tar tak i strikken.', 'Skyv hoften bakover med rak rygg og litt bøy i knærne.', 'Skyv hoften frem til du står rett.'],
+  'rdl-strikk': g([BAND_SAFE, `Stå på strikken i hoftebredde, og ta tak nær føttene. ${BAND_KNEES}`, 'Skyv hoften bakover med rak rygg og litt bøy i knærne.', 'Skyv hoften frem til du står rett.'],
     'Ryggen krummer seg for å nå strikken.', 'Ta tak lenger opp på strikken hvis ryggen eller hoften er øm.'),
   'brystpress-strikk': g([BAND_SAFE, 'Legg strikken rundt øvre del av ryggen, under armene.', 'Hold endene ved brystet.', 'Press rett frem til armene er nesten strake.', 'Slipp rolig tilbake.'],
     'Skuldrene løftes mot ørene.', 'Ved vonde fingre kan du legge strikken over håndflaten.'),

@@ -3,6 +3,7 @@ import { DEFAULT_MOVES, DEFAULT_ROUNDS, MARCH } from '../data/moves';
 import { PROGRAMS } from '../data/programs';
 import { isStrength, easyLeft } from '../logic/plan';
 import { type BasePlace, type Known, placesFor, placeWith, type Proposal } from '../logic/setup';
+import { type GearChange, withPicks } from '../logic/gear';
 import type { Kit, KitForm } from '../logic/kit';
 import type { Answers, Location, Previous, Routine, Settings, TemplateExercise } from '../types';
 import { type AccessForm, endedAnswered, saveAccess } from './access';
@@ -126,6 +127,11 @@ export async function usePrevious(): Promise<void> {
   await db.transaction('rw', tables(), async () => {
     const now = Date.now(), old = (await db.settings.get('app'))?.previous;
     if (!old) return;
+    if (old.kind === 'utstyr') {
+      for (const p of old.programs) await restoreRows(p.programId, p.list);
+      await db.settings.update('app', { previous: old.older, updatedAt: now });
+      return;
+    }
     for (const p of old.programs) await restoreRows(p.programId, p.list);
     for (const r of old.routines) await db.workoutTemplates.update(r.id, { routines: r.routines, updatedAt: now });
     for (const l of old.locations) {
@@ -136,12 +142,31 @@ export async function usePrevious(): Promise<void> {
   });
 }
 
+/** Øvelsene hjemme og svarene som gjelder når utstyret endres. Leser bare. */
+export async function gearView() {
+  const loc = (await db.locations.get('hjemme'))!, s = (await db.settings.get('app'))!;
+  const [rows, exercises, workouts] = await Promise.all([programRows(loc.programId), db.exercises.toArray(), db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order')]);
+  return { loc, rows, answers: { joints: s.profile?.joints, avoid: s.profile?.avoid }, exercises: new Map(exercises.map((e) => [e.id, e])), workouts: new Map(workouts.map((w) => [w.id, w.name])), main: currentLocationId({ ...s, today: null }) };
+}
+/** Bytter bare øvelsene jeg har valgt. Det gamle programmet kan hentes tilbake, og en økt som pågår, har sin egen kopi. */
+export async function swapForGear(changes: GearChange[], picks: Record<string, string>): Promise<void> {
+  await db.transaction('rw', tables(), async () => {
+    const now = Date.now(), loc = (await db.locations.get('hjemme'))!, rows = await programRows(loc.programId), old = (await db.settings.get('app'))!.previous;
+    const next = withPicks(rows, changes, picks);
+    if (next.every((r, n) => r === rows[n])) return;
+    for (const [n, r] of next.entries()) if (r !== rows[n]) await db.templateExercises.put({ ...r, updatedAt: now });
+    const older = old?.kind === 'utstyr' ? old.older : old;
+    await db.settings.update('app', { previous: { at: now, kind: 'utstyr', settings: {}, programs: [{ programId: loc.programId, list: rows }], routines: [], locations: [], ...(older ? { older } : {}) }, updatedAt: now });
+  });
+}
+
 /** Lagrer «Utstyr hjemme». Rører bare utstyret, ikke programmet eller økter. */
 export async function saveKit(f: KitForm, kit: Kit): Promise<void> {
   await db.transaction('rw', db.locations, async () => {
     const at = { updatedAt: Date.now() };
     await db.locations.update('hjemme', { barbell: kit.barbell, dumbbells: kit.dumbbells, hand: kit.hand, kettlebells: kit.kettlebells, bands: kit.bands, has: { ...f.has }, kitSeen: true, ...at });
-    if (!!(await db.locations.get('uten'))?.band !== f.has.strikk) await db.locations.update('uten', { band: f.has.strikk, ...at });
+    // Strikkene er de samme uten annet utstyr. Om de brukes der, velges under Program.
+    await db.locations.update('uten', { bands: f.has.strikk ? kit.bands : undefined, ...at });
   });
 }
 

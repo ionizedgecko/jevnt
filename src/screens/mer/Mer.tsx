@@ -88,7 +88,7 @@ export function Mer() {
         <h2>Programmet</h2>
         <ul class="list end">
           <li><button class="item" onClick={() => go('oppsett')}><span>Kjør oppsettet<small>Svar på noen spørsmål, og få et forslag</small></span><Icon name="hoyre" small /></button></li>
-          {settings.previous && <li><button class="item" onClick={() => setUndoing(true)}><span>Forrige program<small>Fra før oppsettet {dateTime(settings.previous.at)}</small></span><Icon name="hoyre" small /></button></li>}
+          {settings.previous && <li><button class="item" onClick={() => setUndoing(true)}><span>Forrige program<small>Fra før {settings.previous.kind === 'utstyr' ? 'du byttet øvelser' : 'oppsettet'} {dateTime(settings.previous.at)}</small></span><Icon name="hoyre" small /></button></li>}
         </ul>
       </section>
 
@@ -162,7 +162,8 @@ export function Mer() {
       )}
       {undoing && settings.previous && (
         <Sheet title="Hente tilbake forrige program?" onClose={() => setUndoing(false)}>
-          <p>Øvelsene, dagene i uka, stedet og valgene fra før oppsettet {dateTime(settings.previous.at)} kommer tilbake. Endringer du har gjort i programmet etterpå, forsvinner.</p>
+          {settings.previous.kind === 'utstyr' ? <p>Øvelsene hjemme fra før du byttet dem {dateTime(settings.previous.at)}, kommer tilbake. Endringer du har gjort i hjemmeprogrammet etterpå, forsvinner. Utstyret du har lagt inn, blir stående.</p>
+            : <p>Øvelsene, dagene i uka, stedet og valgene fra før oppsettet {dateTime(settings.previous.at)} kommer tilbake. Endringer du har gjort i programmet etterpå, forsvinner.</p>}
           <p class="soft">Økter, vekter og rekorder røres ikke.{v.active ? ' Økten som pågår, endres ikke.' : ''}</p>
           <button class="primary" onClick={() => { setUndoing(false); void guard(async () => { await usePrevious(); return 'Det forrige programmet er tilbake.'; }); }}>Hent tilbake</button>
           <button class="plain wide" onClick={() => setUndoing(false)}>Avbryt</button>

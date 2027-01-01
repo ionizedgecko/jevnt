@@ -5,7 +5,7 @@ import { gentler } from '../logic/joints';
 import { alternativesFor } from '../logic/form';
 import { ladderPlan, type LadderPlan, ladderReady, stepsAt } from '../logic/ladder';
 import { type Focus, FOCUS, focusOf, focusTargets, periodNumber, periodsOf } from '../logic/periods';
-import { byPlace, equipmentAt, hasGear } from '../logic/place';
+import { byPlace, equipmentAt, hasGear, sameEverywhere } from '../logic/place';
 import { restartState } from '../logic/plan';
 import { FIELD, standsStill } from '../logic/progression';
 import { changeOf, metricsFor, pointsFor, valueOf } from '../logic/progress';
@@ -53,11 +53,11 @@ export async function periodReview(number: number) {
   const keys = new Map<string, { exercise: Exercise; locationId: string; gym: string }>();
   for (const e of exs) {
     const exercise = known.get(e.exerciseId), session = byId.get(e.sessionId)!;
-    if (exercise) keys.set(exercise.equipment === 'kropp' ? exercise.id : `${exercise.id}|${session.locationId}|${gymOf(exercise, session)}`, { exercise, locationId: session.locationId, gym: gymOf(exercise, session) });
+    if (exercise) keys.set(sameEverywhere(exercise) ? exercise.id : `${exercise.id}|${session.locationId}|${gymOf(exercise, session)}`, { exercise, locationId: session.locationId, gym: gymOf(exercise, session) });
   }
   const severalGyms = new Set([...keys.values()].map((k) => k.gym).filter(Boolean)).size > 1, gymName = new Map(gyms(access).map((g) => [g.gym, g.name]));
   const rows = await Promise.all([...keys.values()].map(async ({ exercise, locationId, gym }) => {
-    const here = (id: string) => exercise.equipment === 'kropp' || (byId.get(id)!.locationId === locationId && gymOf(exercise, byId.get(id)!) === gym);
+    const here = (id: string) => sameEverywhere(exercise) || (byId.get(id)!.locationId === locationId && gymOf(exercise, byId.get(id)!) === gym);
     const end = Math.max(...period.sessions.filter((s) => here(s.id)).map((s) => s.startedAt)) + 1;
     const points = pointsFor(exercise, sets.filter((s) => s.exerciseId === exercise.id && here(s.sessionId)), byId);
     const metric = metricsFor(exercise.type)[0]!, first = points[0], last = points.at(-1);
@@ -74,7 +74,7 @@ export async function periodReview(number: number) {
     period, rows: rows.filter((r) => r.times || r.pain).sort((a, b) => b.times - a.times), manyPlaces: severalGyms || new Set(period.sessions.map((s) => s.locationId)).size > 1,
     extra: { bonus: count((s) => s.bonus), short: count((s) => s.short), easy: count((s) => !!s.easyWeek) },
     /** Etter et nytt oppsett kan ikke eldre valg angres, for de ville hentet tilbake det gamle programmet. */
-    canUndo: !settings.profile || (now.choices.at(-1)?.at ?? 0) > settings.profile.at,
+    canUndo: (now.choices.at(-1)?.at ?? 0) > Math.max(settings.profile?.at ?? 0, settings.previous?.kind === 'utstyr' ? settings.previous.at : 0),
     /** Bare den siste ferdige perioden gir valg. */
     open: now.number === number + 1, focus: now.focus, choices: now.number === number + 1 ? now.choices : [], place: places.find((p) => p.id === settings.locationId) ?? places[0]!, weeklyGoal: settings.weeklyGoal,
   };
@@ -89,7 +89,7 @@ export async function swapOptions(r: Review) {
   const marks = new Map(await Promise.all(all.map(async (e) => [e.id, !!(await exerciseHistory({ id: '', locationId: r.place.id }, e)).pain] as const)));
   const hurting = [...marks].flatMap(([id, on]) => (on ? [id] : []));
   return ids.flatMap((id) => {
-    const exercise = known.get(id), mine = r.rows.find((x) => x.exercise.id === id && (x.locationId === r.place.id || x.exercise.equipment === 'kropp'));
+    const exercise = known.get(id), mine = r.rows.find((x) => x.exercise.id === id && (x.locationId === r.place.id || sameEverywhere(x.exercise)));
     if (!exercise) return [];
     const joints: Joint[] = mine?.joints ?? [];
     const options = alternativesFor(gentler(exercise, joints), all.filter((e) => hasGear(e.id, r.place)), { available: equipmentAt(r.place), inSession: ids, hurting });
@@ -130,11 +130,13 @@ export async function restoreRows(programId: string, list: TemplateExercise[]): 
   await db.templateExercises.bulkDelete((await programRows(programId)).map((t) => t.id));
   await db.templateExercises.bulkAdd(list);
 }
+/** Når øvelser sist ble byttet etter en endring i utstyret. Eldre valg kan ikke angres etterpå. */
+const gearAt = async () => { const p = (await db.settings.get('app'))?.previous; return p?.kind === 'utstyr' ? p.at : 0; };
 /** Angrer det siste valget. Økter som er gjort i mellomtiden, blir stående. */
 export const undoChoice = () => inOne(async () => {
   const { block, choices } = await currentPeriod(await db.sessions.toArray());
   const last = choices.at(-1);
-  if (!block || !last || ((await db.settings.get('app'))?.profile?.at ?? 0) > last.at) return;
+  if (!block || !last || ((await db.settings.get('app'))?.profile?.at ?? 0) > last.at || (await gearAt()) > last.at) return;
   const { focus, rows, more, easyWeek } = last.before;
   for (const r of [...(rows ? [rows] : []), ...(more ?? [])]) await restoreRows(r.programId, r.list);
   if (easyWeek !== undefined) await db.settings.update('app', { easyWeek, updatedAt: Date.now() });

@@ -3,12 +3,13 @@ import { useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { Switch } from '../../components/Switch';
 import { db } from '../../db/db';
-import { saveKit } from '../../db/setup';
+import { gearView, saveKit } from '../../db/setup';
+import { gearChanges, missingGear } from '../../logic/gear';
 import { num } from '../../logic/format';
 import { formOf, GEAR_GROUPS, type KitForm, type PlateText, readKit } from '../../logic/kit';
-import { BANDS } from '../../logic/weights';
-import { loadsFor } from '../../logic/weights';
-import type { Equipment, HomeGear } from '../../types';
+import { BANDS, loadsFor } from '../../logic/weights';
+import type { Equipment, HomeGear, Location } from '../../types';
+import { Bytte } from './Bytte';
 
 const KINDS = { skiver: 'Løse skiver', fast: 'Fast vekt', justerbar: 'Justerbare' } as const;
 const SKIP = 'Du kan hoppe over dette. Da velger du vekten selv.';
@@ -31,18 +32,27 @@ function PlateFields({ name, list, onChange }: { name: string; list: PlateText[]
 
 /** Utstyret hjemme. Ingenting lagres før «Lagre», og gamle økter beholder vektene sine. */
 export function Utstyr() {
-  const v = useLive(async () => ({ loc: (await db.locations.get('hjemme'))!, band: !!(await db.locations.get('uten'))?.band }), []);
+  const v = useLive(async () => ({ loc: (await db.locations.get('hjemme'))!, band: !!(await db.locations.get('uten'))?.band, view: await gearView() }), []);
   const [draft, setDraft] = useState<KitForm | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  const [changed, setChanged] = useState<Location | null>(null);
   if (!v) return <main />;
+  if (changed) return <Bytte before={changed} />;
   const f = draft ?? formOf(v.loc, v.band), set = (p: Partial<KitForm>) => { setDraft({ ...f, ...p }); setErrors([]); };
   const kit = readKit(f, v.loc);
   const range = (q: Equipment, name: string) => {
     const l = kit.errors.length ? null : loadsFor(kit, q);
     return l && <li key={q} class="row between"><span>{name}</span><span class="soft nowrap">{l.length > 1 && `${num(l[0]!.kg)}–`}{num(l.at(-1)!.kg)} kg</span></li>;
   };
+  const missing = missingGear(v.view.rows, v.loc);
   const lines = [f.has.stang && range('stang', 'Stang'), f.has.manualer && range('to manualer', 'To manualer, hver'), f.has.manualer && range('en manual', 'Én manual'), f.has.kettlebell && range('kettlebell', 'Kettlebell')];
-  const save = async () => { if (kit.errors.length) setErrors(kit.errors); else { await saveKit(f, kit); history.back(); } };
+  const save = async () => { if (kit.errors.length) setErrors(kit.errors); else {
+      // Det som ikke var besvart, regnes slik det sto på skjermen.
+      const before = { ...v.loc, has: formOf(v.loc, v.band).has };
+      await saveKit(f, kit);
+      const view = await gearView();
+      if (gearChanges(view.rows, before, view.loc, view.answers).length) { setChanged(before); window.scrollTo(0, 0); } else history.back();
+    } };
   const flip = (id: HomeGear, x: boolean) => set({ has: { ...f.has, [id]: x } });
   const pair = (two: boolean, onPick: (two: boolean) => void, label: string) => <div class="segments" role="group" aria-label={label}>{([false, true] as const).map((t) => <button key={String(t)} aria-pressed={two === t} onClick={() => onPick(t)}>{t ? 'To' : 'Én'}</button>)}</div>;
   const details: Partial<Record<HomeGear, () => preact.ComponentChildren>> = {
@@ -80,13 +90,14 @@ export function Utstyr() {
         <button class="icon" aria-label={`Fjern kettlebell ${n + 1}`} onClick={() => set({ bells: f.bells.filter((_, i) => i !== n) })}><Icon name="lukk" small /></button></div>)}
       <button class="wide" onClick={() => set({ bells: [...f.bells, ''] })}>Legg til kettlebell</button>
     </>,
-    strikk: () => <div class="chips" role="group" aria-label="Strikkene du har">{BANDS.map((b) => <button key={b} aria-pressed={f.bands.includes(b)} onClick={() => set({ bands: f.bands.includes(b) ? f.bands.filter((x) => x !== b) : [...f.bands, b] })}>{b[0]!.toUpperCase() + b.slice(1)}</button>)}</div>,
+    strikk: () => <><p class="small muted">Velg alle du har</p><div class="chips" role="group" aria-label="Strikkene du har">{BANDS.map((b) => <button key={b} aria-pressed={f.bands.includes(b)} onClick={() => set({ bands: f.bands.includes(b) ? f.bands.filter((x) => x !== b) : [...f.bands, b] })}>{b[0]!.toUpperCase() + b.slice(1)}</button>)}</div></>,
   };
   return (
     <>
       <main>
         <button class="plain back" onClick={() => history.back()}><Icon name="venstre" />Tilbake</button>
         <div><h1>Utstyr hjemme</h1><p class="soft body">Huk av det du har. Da foreslår appen bare vekter som finnes hjemme hos deg.</p></div>
+        {missing.length > 0 && !draft && <button class="item notice" onClick={() => setChanged(v.loc)}><span>{missing.length === 1 ? 'Én øvelse' : `${missing.length} øvelser`} i programmet mangler utstyr<span class="sub">Se forslag</span></span><Icon name="hoyre" small /></button>}
         {GEAR_GROUPS.map((g) => (
           <section key={g.name} class="group">
             <h2>{g.name}</h2>
@@ -98,7 +109,7 @@ export function Utstyr() {
         <section class="group">
           <h2>Vektene du kan bruke</h2>
           {kit.errors.length ? <p class="soft small">{kit.errors[0]}</p> : lines.some(Boolean) ? <ul class="list end">{lines}</ul> : <p class="soft small">Legger du inn vekter, vises letteste og tyngste her.</p>}
-          <p class="small muted">Gamle økter beholder vektene sine. Neste forslag rundes ned til en vekt du har. Programmet endres ikke. Passer det ikke lenger til utstyret, kan du kjøre oppsettet under Mer.</p>
+          <p class="small muted">Gamle økter beholder vektene sine. Neste forslag rundes ned til en vekt du har. Når du lagrer, ser du om noen øvelser kan byttes. Ingenting byttes før du velger det.</p>
         </section>
       </main>
       <div class="foot">

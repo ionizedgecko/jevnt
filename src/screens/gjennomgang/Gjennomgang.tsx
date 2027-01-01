@@ -8,6 +8,7 @@ import { toPlace, lower } from '../../components/text';
 import { chooseEasyWeek, chooseFocus, chooseSwaps, keepGoing, periodReview, type Review, swapOptions, undoChoice } from '../../db/periods';
 import { num } from '../../logic/format';
 import { type Focus, FOCUS } from '../../logic/periods';
+import { sameEverywhere } from '../../logic/place';
 import type { Exercise } from '../../types';
 
 const UNIT = { vekt: 'kg', styrke: 'kg', hjelp: 'kg hjelp', reps: 'reps', sekunder: 'sek', meter: 'm' } as const;
@@ -19,6 +20,7 @@ function changeText(r: Row): string {
   if (!r.change) return 'Gjort én gang';
   const { amount, unit } = r.change;
   if (amount === 0) return 'Uendret';
+  if (unit === 'strikk') return amount > 0 ? 'Tyngre strikk' : 'Lettere strikk';
   const good = r.metric === 'hjelp' && unit === 'verdi' ? amount < 0 : amount > 0;
   return `${amount > 0 ? '+' : '−'}${num(Math.abs(amount))} ${unit === 'reps' ? 'reps' : UNIT[r.metric]}${r.metric === 'hjelp' && good ? ', bedre' : ''}`;
 }
@@ -32,7 +34,7 @@ export function Gjennomgang({ number }: { number: number }) {
   if (v === null) return <main><h1>Fant ikke perioden</h1><p class="soft">Den er ikke ferdig, eller øktene er endret.</p><button onClick={() => go('fremgang')}>Til Fremgang</button></main>;
   const { period, extra } = v;
   const done = v.rows.filter((r) => r.times), stuck = done.filter((r) => r.stuck), hurt = v.rows.filter((r) => r.pain);
-  const name = (r: Row) => `${r.exercise.name}${v.manyPlaces && r.exercise.equipment !== 'kropp' ? `, ${r.place.toLowerCase()}` : ''}`;
+  const name = (r: Row) => `${r.exercise.name}${v.manyPlaces && !sameEverywhere(r.exercise) ? `, ${r.place.toLowerCase()}` : ''}`;
   const more = [extra.bonus && plural(extra.bonus, 'bonusøkt', 'bonusøkter'), extra.short && plural(extra.short, 'kort økt', 'korte økter'), extra.easy && plural(extra.easy, 'økt i lettere uke', 'økter i lettere uke')].filter(Boolean).join(', ');
   const weeks = Math.max(1, Math.round((period.lastAt - period.from) / (7 * 86_400_000)));
   const close = () => setPanel(null);

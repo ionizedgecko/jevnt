@@ -1,4 +1,5 @@
 import type { Drawing, Pose, Prop } from '../logic/figure';
+import { GEAR_ART } from './gear-art';
 
 const l = (a: number, b: number, c: number, d: number, w?: number): Prop => ({ t: 'l', p: [a, b, c, d], ...(w ? { w } : {}) });
 const tynn = (a: number, b: number, c: number, d: number): Prop => ({ t: 'l', p: [a, b, c, d], c: 'tynn' });
@@ -312,4 +313,5 @@ export const DRAWINGS: Record<string, Drawing> = {
   'beinloft-side': { a: { hip: [62, 92], lean: -90, hand: [51, 97], elbow: -1, hand2: [6, 96], foot: [106, 91], foot2: [88, 97], toe: -60, toe2: 0, knee: 1, knee2: -1 }, b: { hip: [62, 92], lean: -90, hand: [51, 97], elbow: -1, hand2: [6, 96], foot: [99, 68], foot2: [88, 97], toe: -80, toe2: 0, props: [pil(112, 88, 112, 70)] } },
   marsj: { labels: ['Det ene beinet', 'Det andre beinet'], a: { hip: [60, 53], hand: [48, 44], elbow: 1, hand2: [74, 40], elbow2: -1, foot: [70, 76], foot2: [60, 97] }, b: { hip: [60, 53], hand: [74, 40], elbow: -1, hand2: [48, 44], elbow2: 1, foot: [60, 97], foot2: [70, 76] } },
   'marsj-sittende': { base: chair(28), labels: ['Det ene beinet', 'Det andre beinet'], a: { hip: [44, 74], hand: [34, 62], hand2: [62, 56], foot: [68, 84], foot2: [64, 97] }, b: { hip: [44, 74], hand: [62, 56], hand2: [34, 62], foot: [64, 97], foot2: [68, 84] } },
+  ...GEAR_ART,
 };

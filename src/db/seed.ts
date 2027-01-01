@@ -9,7 +9,7 @@ import type { Location } from '../types';
 import { db, row } from './db';
 
 /** Økes når innebygde øvelser endres. */
-const SEED_VERSION = 6;
+const SEED_VERSION = 7;
 
 /** Et sted slik det er i en ny installasjon: uten utstyr hjemme og uten vekter. */
 export const location = (id: string, name: string): Location => ({

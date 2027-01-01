@@ -2,7 +2,7 @@ import type { Cardio, Exercise, Location, Session, SessionExercise, SetRow } fro
 import { byGym } from './access';
 import { feelOf } from './feel';
 import { num } from './format';
-import { kgUnit, recordName } from './names';
+import { kgUnit, loadText, recordName, recordValue } from './names';
 import { isStrength } from './plan';
 import { type Point, pointsFor } from './progress';
 import { CARDIO } from './prompt';
@@ -102,6 +102,7 @@ export function toCsv(c: Collected, include: ReadonlySet<Private>): string {
   const columns: Column[] = [...BASE, ...PRIVATE.filter((p) => include.has(p)).flatMap((p): Column[] => [...EXTRA[p]])];
   const rows: Partial<Record<Column, Cell>>[] = [];
   const base = (e: Entry) => ({ Dato: dateCell(e.session.startedAt), Klokkeslett: timeCell(e.session.startedAt), Økt: e.session.name, Sted: e.place, Merknad: e.remarks.join(', ') });
+  const val = (r: RecordRow, n: number): Cell => (r.exercise.equipment === 'strikk' ? recordValue(r.exercise, r.record, n) : n);
   const recordsOf = new Map<string, RecordRow[]>();
   for (const r of c.records) recordsOf.set(r.session.id, [...(recordsOf.get(r.session.id) ?? []), r]);
   for (const e of c.entries) {
@@ -111,7 +112,7 @@ export function toCsv(c: Collected, include: ReadonlySet<Private>): string {
     for (const l of e.lines) {
       const hurt = l.ex.pain ? l.ex.pain.joint ?? 'ja' : null;
       l.sets.forEach((x, n) => rows.push({
-        Type: 'Sett', ...base(e), Øvelse: l.exercise.name, Settnummer: n + 1, Settype: SET_TYPE[x.type], Vekt: x.kg, Vektenhet: x.kg === null ? null : kgUnit(l.exercise), Reps: x.reps, Meter: x.meters, Sekunder: x.seconds,
+        Type: 'Sett', ...base(e), Øvelse: l.exercise.name, Settnummer: n + 1, Settype: SET_TYPE[x.type], Vekt: l.exercise.equipment === 'strikk' ? null : x.kg, Vektenhet: x.kg === null ? null : l.exercise.equipment === 'strikk' ? loadText(l.exercise, x.kg) : kgUnit(l.exercise), Reps: x.reps, Meter: x.meters, Sekunder: x.seconds,
         'Per side': l.exercise.perSide ? 'ja' : null, Kjentes: cap(feelOf(x) ?? ''), 'Løftet vekt (kg)': liftedKg(x, l.exercise) || null,
         // Vondt og notat gjelder hele øvelsen, så de står bare på det første settet.
         'Gjorde vondt': n === 0 ? hurt : null, Notat: n === 0 ? l.ex.note : null,
@@ -122,7 +123,7 @@ export function toCsv(c: Collected, include: ReadonlySet<Private>): string {
     if (s.cardio) rows.push(cardioRow(s.cardio, base(e), s.kind === 'kondisjon' ? { ...form, 'Vurdering (1–5)': s.rating, Notat: s.note } : {}));
     for (const r of recordsOf.get(s.id) ?? []) {
       const { label, unit } = recordName(r.exercise, r.record);
-      rows.push({ Type: 'Rekord', ...base(e), Øvelse: r.exercise.name, Rekord: label, Rekordverdi: r.record.value, Rekordenhet: unit, 'Forrige verdi': r.record.previous });
+      rows.push({ Type: 'Rekord', ...base(e), Øvelse: r.exercise.name, Rekord: label, Rekordverdi: val(r, r.record.value), Rekordenhet: unit, 'Forrige verdi': val(r, r.record.previous) });
     }
   }
   return `\uFEFF${[columns.map(cell).join(';'), ...rows.map((r) => columns.map((k) => cell(r[k])).join(';'))].join('\r\n')}\r\n`;

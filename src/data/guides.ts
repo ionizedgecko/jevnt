@@ -2,6 +2,9 @@
 export interface Guide { steps: string[]; mistake: string; joints?: string; muscles?: string }
 const g = (steps: string[], mistake: string, joints?: string, muscles?: string): Guide => ({ steps, mistake, ...(joints ? { joints } : {}), ...(muscles ? { muscles } : {}) });
 
+/** Står først i alle strikkøvelsene. */
+const BAND_SAFE = 'Se over strikken for rifter før du starter. Ikke slipp strikken mens den er stram, og hold ansiktet unna den.';
+
 export const GUIDES: Record<string, Guide> = {
   beinpress: g(['Sett deg med hele ryggen og rumpa mot puten.', 'Plasser føttene i hoftebredde midt på platen.', 'Senk rolig til en dybde som kjennes god.', 'Press med hele foten, og stopp rett før knærne er helt strake.'],
     'Å gå så dypt at rumpa løfter seg fra puten.', 'Knær: Gå mindre dypt, eller flytt føttene litt høyere på platen.'),
@@ -107,7 +110,7 @@ export const GUIDES: Record<string, Guide> = {
     'Å la den ene siden av hoften synke.', 'Rygg: Løft lavere, eller bruk begge beina. Knær: Flytt foten litt lenger frem.'),
   'handkle-roing': g(['Sitt på gulvet med et langt, sterkt håndkle rundt føttene.', 'Bøy knærne litt, og hold ryggen lang.', 'Hold en ende i hver hånd, med albuene langs kroppen.', 'Trekk bakover mens føttene holder igjen.', 'Øk kraften rolig, og pust hele tiden.'],
     'Å holde pusten eller rykke til.', 'Fingre og håndledd: Surr håndkleet lett rundt hendene, og trekk mindre. Rygg: Sitt på en pute.'),
-  'strikk-roing': g(['Se over strikken for rifter.', 'Hold ansiktet unna strikkens retning.', 'Sitt med strikken godt rundt begge føttene og lett bøyde knær.', 'Trekk albuene bakover langs kroppen.', 'Klem skulderbladene lett sammen, og slipp rolig frem.'],
+  'strikk-roing': g([BAND_SAFE, 'Sitt med strikken godt rundt begge føttene og lett bøyde knær.', 'Trekk albuene bakover langs kroppen.', 'Klem skulderbladene lett sammen, og slipp rolig frem.'],
     'Å la strikken gli mot tærne.', 'Fingre: Bruk håndtak eller en løkke. Føtter: Ha på sko.'),
   'sideplanke-kne': g(['Ligg på siden med bøyde knær og albuen under skulderen.', 'Løft hoften til kroppen er rett fra kne til skulder.', 'Hold hoften høyt, og pust rolig.', 'Senk rolig, og bytt side.'],
     'Å la hoften synke eller rulle bakover.', 'Skuldre: Hold kortere, eller velg dead bug. Knær: Bruk en matte eller pute.'),
@@ -149,4 +152,29 @@ export const GUIDES: Record<string, Guide> = {
   'skulder-tvers': g(['Før den ene armen over brystet.', 'Hold rett over albuen med den andre hånden.', 'Trekk rolig, og hold skulderen senket.'], 'Å trekke skulderen opp mot øret.', 'Skuldre: Trekk mindre, og hold armen litt lavere.', 'Bakside skulder'),
   'cat-cow': g(['Stå på hender og knær.', 'Senk magen rolig, og løft blikket.', 'Skyv ryggen opp, og la hodet synke.'], 'Å gå for fort.', 'Knær og håndledd: Gjør øvelsen stående med hendene på lårene.', 'Rygg'),
   'rolig-pust': g(['Ligg eller sitt godt med en hånd på magen.', 'Pust inn gjennom nesen, og kjenn at magen løfter seg.', 'Pust rolig og lenge ut.'], 'Å ta så store åndedrag at du blir svimmel.', undefined, 'Mellomgulv, mage'),
+  // Kettlebell, strikk og justerbar benk
+  'goblet-squat-kettlebell': g(['Hold kettlebellen mot brystet med begge hendene på sidene av håndtaket.', 'Stå omtrent i skulderbredde.', 'Sett deg ned mellom hoftene, og la knærne følge tærne.', 'Press gulvet fra deg til du står rett.'],
+    'Kettlebellen siger frem, og ryggen krummer seg.', 'Sett deg på en stol ved ømme knær. Ved vonde fingre kan du holde rundt kulen.'),
+  'rdl-kettlebell': g(['Hold kettlebellen foran lårene med begge hender.', 'Stå i hoftebredde med litt bøy i knærne.', 'Skyv hoften bakover, og la kettlebellen gå ned mellom beina.', 'Stopp når det strammer bak på lårene.', 'Skyv hoften frem til du står rett.'],
+    'Ryggen krummer seg, eller knærne bøyes som i en knebøy.', 'Gå kortere ned hvis ryggen eller hoften er øm.'),
+  'enarms-roing-kettlebell': g(['Støtt den ledige hånden på noe stødig.', 'Hold ryggen lang og nesten vannrett.', 'Trekk albuen opp mot hoften.', 'Senk rolig til armen er strak.'],
+    'Kroppen vrir seg, eller vekten rykkes opp.', 'Støtt underarmen i stedet for hånden ved vonde håndledd.'),
+  'glute-bridge-kettlebell': g(['Ligg på ryggen med bøyde knær og føttene i gulvet.', 'Legg kettlebellen på hoften, og hold den med begge hender.', 'Press hælene ned, og løft hoften.', 'Klem setet et øyeblikk, og senk rolig.'],
+    'Korsryggen svaier på toppen.', 'Legg et brettet håndkle under kettlebellen hvis den trykker.'),
+  'floor-press-kettlebell': g(['Ligg på ryggen med bøyde knær og kettlebellen ved siden av deg.', 'Rull mot den, ta tak med begge hender, og før den til brystet.', 'Press opp med én arm til den er nesten strak.', 'Senk rolig til overarmen berører gulvet.'],
+    'Håndleddet bøyes bakover.', 'Ved vonde håndledd er push-ups mot noe høyt ofte lettere.'),
+  'skulderpress-kettlebell': g(['Løft kettlebellen til skulderen med begge hender.', 'Hold håndleddet rett, med kulen mot underarmen.', 'Press opp til armen er nesten strak.', 'Senk rolig til skulderen.'],
+    'Ryggen svaier for å få vekten opp.', 'Press bare så høyt som skulderen liker. Det kan også gjøres sittende.'),
+  'kneboy-strikk': g([BAND_SAFE, 'Stå på strikken med begge føttene, i skulderbredde.', 'Hold endene ved skuldrene.', 'Sett deg rolig ned, og press deg opp igjen.'],
+    'Strikken ligger for langt frem under foten og kan gli.', 'Sett deg på en stol ved ømme knær. Uten strikk er øvelsen lettere.'),
+  'rdl-strikk': g([BAND_SAFE, 'Stå på strikken i hoftebredde, og ta tak nær føttene. Bøy knærne når du tar tak i strikken.', 'Skyv hoften bakover med rak rygg og litt bøy i knærne.', 'Skyv hoften frem til du står rett.'],
+    'Ryggen krummer seg for å nå strikken.', 'Ta tak lenger opp på strikken hvis ryggen eller hoften er øm.'),
+  'brystpress-strikk': g([BAND_SAFE, 'Legg strikken rundt øvre del av ryggen, under armene.', 'Hold endene ved brystet.', 'Press rett frem til armene er nesten strake.', 'Slipp rolig tilbake.'],
+    'Skuldrene løftes mot ørene.', 'Ved vonde fingre kan du legge strikken over håndflaten.'),
+  'skulderpress-strikk': g([BAND_SAFE, 'Stå midt på strikken, og hold endene ved skuldrene.', 'Press opp til armene er nesten strake.', 'Senk rolig til skuldrene.'],
+    'Ryggen svaier på vei opp.', 'Press bare så høyt som skuldrene liker.'),
+  'dra-fra-hverandre': g([BAND_SAFE, 'Hold strikken foran brystet med nesten strake armer.', 'Trekk hendene ut til siden.', 'Klem skulderbladene lett sammen, og slipp rolig tilbake.'],
+    'Skuldrene løftes mot ørene.', 'Ta bredere tak for å gjøre det lettere. Hold hendene litt lavere ved ømme skuldre.'),
+  'skra-manualpress': g(['Still benken på omtrent 30 grader, og kontroller at den er låst.', 'Sett deg med manualene på lårene, og len deg bakover.', 'Press opp til armene er nesten strake.', 'Senk rolig til siden av brystet.'],
+    'Benken står for bratt, så skuldrene gjør det meste.', 'Senk kortere ved ømme skuldre, eller velg floor press.'),
 };

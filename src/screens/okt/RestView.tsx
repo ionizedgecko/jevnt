@@ -9,7 +9,7 @@ import { patchSession, patchSet, programRest, setRestNow } from '../../db/sessio
 import { feelOf, setToAsk } from '../../logic/feel';
 import { clock } from '../../logic/format';
 import { suggestSet } from '../../logic/suggest';
-import { scaleFor, stepWeight } from '../../logic/weights';
+import { ceiling, isBand, scaleFor, stepWeight } from '../../logic/weights';
 import { goalFor } from '../../logic/plan';
 import { adjustRest } from '../../logic/rest';
 import type { Exercise, Location, Session, SessionExercise, SetRow } from '../../types';
@@ -29,7 +29,7 @@ export function RestView({ session, loc, set, work, ex, exercise, exerciseDone, 
   const end = session.restEndsAt!;
   const total = Math.max(1, (end - set.completedAt) / 1000);
   const over = left === 0;
-  const top = set.kg !== null && stepWeight(scaleFor(loc, exercise), set.kg, exercise.type === 'assistert' ? -1 : 1) === set.kg;
+  const scale = scaleFor(loc, exercise), top = set.kg !== null && !isBand(scale) && stepWeight(scaleFor(loc, exercise), set.kg, exercise.type === 'assistert' ? -1 : 1) === set.kg;
   const stop = ex.pain || markOf(ex) ? 'vondt' : session.light || session.easyWeek ? 'lett' : ex.tempo ? 'tempo' : top ? 'tyngst' : null;
   // Er neste sett lettere fordi noe gjorde vondt, vises skivene som skal av mens jeg hviler.
   const nextKg = exerciseDone || !work.length ? null : suggestSet({ type: exercise.type, scale: scaleFor(loc, exercise), proposal: { kg: null, amounts: [1] }, index: 0, current: work, painAt: ex.pain?.at }).kg;
@@ -52,7 +52,7 @@ export function RestView({ session, loc, set, work, ex, exercise, exerciseDone, 
         </div>
         {nextKg !== null && nextKg !== set.kg && <Plates loc={loc} exercise={exercise} kg={nextKg} from={set.kg} />}
         {visible && (
-          <FeelQuestion set={set} title="Hvordan kjentes siste sett?" phase={session.phase} type={exercise.type} max={goalFor(ex.targets, session.phase).max} stop={stop}
+          <FeelQuestion set={set} title="Hvordan kjentes siste sett?" phase={session.phase} type={exercise.type} max={ceiling(scale, set.kg, goalFor(ex.targets, session.phase).max)} stop={stop}
             onAnswer={(feel) => patchSet(set.id, { feel })} onExpire={first ? undefined : () => setVisible(false)}
             note={first ? 'Første gang etter byttet. Kjenn godt etter, for svaret avgjør vekten neste gang.' : undefined} />
         )}

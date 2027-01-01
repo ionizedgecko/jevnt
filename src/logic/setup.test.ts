@@ -130,8 +130,18 @@ describe('steder og utstyr', () => {
     expect(ids(p, 0)).not.toContain('rdl-stang'); expect(ids(p, 0, 1)).toContain('beinpress');
   });
   it('hjemme uten vekter bruker programmet uten utstyr, én gang', () => {
-    expect(placesFor({ mode: 'tilpasset', places: ['hjemme', 'uten'], main: 'hjemme', gear: ['strikk'] }, { main: 'uten' })).toEqual({ ids: ['uten'], main: 'uten', bare: true });
-    expect(ids(plan({ places: ['hjemme'], gear: ['strikk'] }), 1)).toContain('strikk-roing');
+    expect(placesFor({ mode: 'tilpasset', places: ['hjemme', 'uten'], main: 'hjemme', gear: ['benk'] }, { main: 'uten' })).toEqual({ ids: ['uten'], main: 'uten', bare: true });
+  });
+  it('bare kettlebell eller bare strikk gir et eget program hjemme, med alle delene av kroppen', () => {
+    for (const [gear, kind] of [['kettlebell', 'kettlebell'], ['strikk', 'strikk']] as const) {
+      const p = plan({ places: ['hjemme'], gear: [gear] }).places[0]!;
+      expect(p.id).toBe('hjemme');
+      for (const w of p.workouts) {
+        const used = w.rows.map((r) => EXERCISES.find((e) => e.id === r.exerciseId)!.equipment);
+        expect(used.every((q) => q === kind || q === 'kropp')).toBe(true); expect(used.filter((q) => q === kind).length).toBeGreaterThanOrEqual(3);
+        expect(w.missing).toEqual([]); expect(new Set(w.rows.map((r) => r.exerciseId)).size).toBe(w.rows.length);
+      }
+    }
   });
   it('bare en stang gir bare øvelser med stang eller kroppsvekt', () => {
     for (const w of plan({ places: ['hjemme'], gear: ['stang'] }).places[0]!.workouts) for (const r of w.rows) expect(['stang', 'kropp']).toContain(EXERCISES.find((e) => e.id === r.exerciseId)!.equipment);

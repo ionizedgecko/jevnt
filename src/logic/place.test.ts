@@ -31,7 +31,9 @@ test('hvilen er minst 45 sekunder, og 60–90 for push-ups, knebøy og utfall', 
   for (const s of LADDERS.push.steps) expect(s.targets.restSec, s.id).toBeGreaterThanOrEqual(60);
 });
 test('pull-up-stang og strikk kreves bare der de finnes', () => {
-  expect([hasGear('heng', bare), hasGear('heng', { id: 'hjemme' }), hasGear('strikk-roing', bare), hasGear('strikk-roing', band), hasGear('strikk-roing', { id: 'senter' })]).toEqual([false, true, false, true, false]);
+  expect([hasGear('heng', bare), hasGear('heng', { id: 'hjemme' })]).toEqual([false, true]);
+  expect([bare, band, { id: 'senter' }, { id: 'hjemme' }, { id: 'hjemme', has: { strikk: true } }].map((p) => equipmentAt(p).includes('strikk'))).toEqual([false, true, false, false, true]);
+  expect([{ id: 'hjemme' }, { id: 'hjemme', has: { benk: true } }, { id: 'hjemme', has: { justerbar: true } }].map((p) => hasGear('skra-manualpress', p))).toEqual([false, false, true]);
 });
 test('stedene står i fast rekkefølge, også nye', () => {
   expect([{ id: 'uten' }, { id: 'hytta' }, { id: 'hjemme' }, { id: 'senter' }].sort(byPlace).map((x) => x.id)).toEqual(['senter', 'hjemme', 'uten', 'hytta']);

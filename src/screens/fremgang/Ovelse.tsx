@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { BarChart, LineChart } from '../../components/Charts';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
-import { kgUnit, recordText, setText } from '../../components/text';
+import { kgUnit, loadText, recordText, setText } from '../../components/text';
 import { db } from '../../db/db';
 import { byGym, gyms } from '../../logic/access';
 import { num } from '../../logic/format';
@@ -21,12 +21,12 @@ const day = (t: number, long = false) => (long
   : `${new Date(t).getDate()}.${new Date(t).getMonth() + 1}.`);
 
 /** «7, 7, 7 reps» når vekten er lik i alle settene, ellers hvert sett med vekt. */
-function setsText(p: Point): string {
+function setsText(p: Point, e: Exercise): string {
   const same = p.sets.every((s) => s.kg === p.sets[0]!.kg);
-  if (!same) return p.sets.map(setText).join(', ');
+  if (!same) return p.sets.map((s) => setText(s, e)).join(', ');
   const first = p.sets[0]!;
   const key = first.meters !== null ? 'meters' : first.seconds !== null ? 'seconds' : 'reps';
-  return `${p.sets.map((s) => num(s[key] ?? 0)).join(', ')} ${{ meters: 'm', seconds: 'sek', reps: 'reps' }[key]}`;
+  return `${e.equipment === 'strikk' && first.kg !== null ? `${loadText(e, first.kg)}: ` : ''}${p.sets.map((s) => num(s[key] ?? 0)).join(', ')} ${{ meters: 'm', seconds: 'sek', reps: 'reps' }[key]}`;
 }
 
 function volumeText(e: Exercise): string {
@@ -71,7 +71,7 @@ export function Ovelse({ id }: { id: string }) {
   const nextKg = latest.sets[0]!.kg;
   const overYears = points.length > 1 && points.at(-1)!.at - points[0]!.at > 300 * 864e5;
   const short = (at: number) => (overYears ? `${new Date(at).getMonth() + 1}/${String(new Date(at).getFullYear()).slice(2)}` : day(at));
-  const chart = points.map((x) => ({ id: x.sessionId, label: short(x.at), value: x.value, text: `${day(x.at, true)}: ${show(x.value)} ${unit}, ${setsText(x)}` }));
+  const chart = points.map((x) => ({ id: x.sessionId, label: short(x.at), value: x.value, text: `${day(x.at, true)}: ${show(x.value)} ${unit}, ${setsText(x, exercise)}` }));
   return (
     <main>
       {back}
@@ -92,7 +92,7 @@ export function Ovelse({ id }: { id: string }) {
         <>
           <div class="row between wrap" aria-live="polite">
             <p class="reading"><span class="huge">{show(p.value)}</span> <span class="muted h">{unit}</span></p>
-            <p class="soft body right">{day(p.at, true)}<br />{setsText(p)}{places ? <><br /><span class="muted small">{v.places.get(p.locationId)}</span></> : null}</p>
+            <p class="soft body right">{day(p.at, true)}<br />{setsText(p, exercise)}{places ? <><br /><span class="muted small">{v.places.get(p.locationId)}</span></> : null}</p>
           </div>
           <p class="muted small">{SAYS[current]}</p>
           <LineChart points={chart} selected={selected} onSelect={pick} label={TAB[current]} />
@@ -113,13 +113,13 @@ export function Ovelse({ id }: { id: string }) {
             </ul>
             <p class="muted small">{v.all.length > 1 ? 'Beste tall fra alle øktene.' : 'Første gang er et utgangspunkt. Slår du tallene senere, blir det rekorder.'} Oppvarming og dropsett er ikke med.</p>
           </section>
-          <p class="notice"><strong>Neste gang{places ? ` på ${v.places.get(latest.locationId)?.toLowerCase()}` : ''}:</strong> <span class="soft">{nextKg !== null ? `${num(nextKg)} ${kgUnit(exercise)}, ` : ''}samme som sist. Du kan endre det i økten.</span></p>
+          <p class="notice"><strong>Neste gang{places ? ` på ${v.places.get(latest.locationId)?.toLowerCase()}` : ''}:</strong> <span class="soft">{nextKg !== null ? `${loadText(exercise, nextKg)}, ` : ''}samme som sist. Du kan endre det i økten.</span></p>
           <button class="wide" onClick={() => go(`claude/${id}`)}>Spør Claude om øvelsen</button>
           <details>
             <summary>Vis tallene som tabell</summary>
             <table>
               <thead><tr><th scope="col">Dato</th><th scope="col">{TAB[current]}</th><th scope="col">Sett</th></tr></thead>
-              <tbody>{[...points].reverse().map((x) => <tr key={x.sessionId}><td class="nowrap">{new Date(x.at).toLocaleDateString('nb-NO')}</td><td class="nowrap">{show(x.value)}</td><td>{setsText(x)}</td></tr>)}</tbody>
+              <tbody>{[...points].reverse().map((x) => <tr key={x.sessionId}><td class="nowrap">{new Date(x.at).toLocaleDateString('nb-NO')}</td><td class="nowrap">{show(x.value)}</td><td>{setsText(x, exercise)}</td></tr>)}</tbody>
             </table>
           </details>
         </>

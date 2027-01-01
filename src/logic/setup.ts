@@ -6,7 +6,7 @@ import type { Answers, Exercise, FocusArea, HomeGear, Location, Phase, RoutinePa
 import { asGood, better, LAST, level, loadOn, muchOn, NEVER, type Part, partOf, sameKind, samePart } from './joints';
 import { estimateMinutes } from './estimate';
 import { HOME_GEAR } from './kit';
-import { equipmentAt, hasGear } from './place';
+import { bareAt, equipmentAt, hasGear } from './place';
 import { goalFor } from './plan';
 import { planFor, secondsOf, stepsOf } from './routine';
 import { LIGHT, lightMode } from './suggest';
@@ -41,10 +41,14 @@ export function targetsAs(id: string, t: Targets): Targets {
   if (extra && !partOf(id)) return make(extra.min, extra.max, extra.restSec);
   if (e.type === 'tid') return make(15, 30, 45);
   if (e.type === 'distanse') return make(20, 30, 75);
+  if (e.equipment === 'strikk') return make(10, 15, 60);
   if (e.type === 'kroppsvekt') return make(8, 15, 60);
   // Fra reps til reps med vekt beholdes målet. Ellers brukes et vanlig, moderat mål.
   return t.min >= 5 && t.max <= 15 && !t.slow ? { ...t, easySets } : make(8, 12, 90);
 }
+
+/** Har jeg flere slags utstyr, brukes manualer og stang først, så kettlebell, og så strikk. */
+const kitRank = (id: string) => ({ kettlebell: 1, strikk: 2 } as Partial<Record<Exercise['equipment'], number>>)[ex(id).equipment] ?? 0;
 
 export interface Here { id: string; answers: Pick<Answers, 'joints' | 'avoid'>; loc: Pick<Location, 'id'> & Partial<Pick<Location, 'has' | 'dumbbells' | 'band'>> }
 /** Øvelser som kan stå i stedet, den beste først. */
@@ -55,7 +59,7 @@ export function options(id: string, inWorkout: string[], h: Here, o: { all?: boo
   const found = EXERCISES.map((e) => e.id).filter(fits), first = found.filter((c) => !LAST.has(c));
   const place = (c: string) => { const n = ex(id).alternatives.indexOf(c); return n < 0 ? 99 : n; };
   // I listen jeg velger fra, kommer minst belastning øverst. Når appen velger, går en like god øvelse av samme type foran.
-  const score = (c: string) => [...(o.all ? [loadOn(c, joints)] : [Number(!asGood(id, c)), Number(!sameKind(id, c)), muchOn(c, joints).length, loadOn(c, joints)]), Math.abs(level(c) - level(id)), Number(!!o.other?.includes(c)), Number(ex(c).primary !== ex(id).primary), place(c)];
+  const score = (c: string) => [...(o.all ? [loadOn(c, joints)] : [Number(!asGood(id, c)), Number(!sameKind(id, c)), muchOn(c, joints).length, loadOn(c, joints), kitRank(c)]), Math.abs(level(c) - level(id)), Number(!!o.other?.includes(c)), Number(ex(c).primary !== ex(id).primary), place(c)];
   const sort = (l: string[]) => l.sort((a, b) => { const x = score(a), y = score(b), i = x.findIndex((n, k) => n !== y[k]); return i < 0 ? 0 : x[i]! - y[i]!; });
   return o.all ? [...sort(first), ...sort(found.filter((c) => LAST.has(c)))] : first.length ? sort(first) : sort(found);
 }
@@ -118,9 +122,10 @@ export function withGear(a: Answers, locations: Here['loc'][]): Answers {
   const has = locations.find((l) => l.id === 'hjemme')?.has;
   return !a.gear && a.places?.includes('hjemme') && has && HOME_GEAR.every((g) => !has[g]) ? { ...a, gear: [] } : a;
 }
-/** Hjemme uten vekter er det samme som «Uten utstyr». */
+const TRAIN_WITH: HomeGear[] = ['stang', 'manualer', 'kettlebell', 'strikk'];
+/** Hjemme uten vekter og strikk er det samme som «Uten utstyr». */
 export function placesFor(a: Answers, known: Pick<Known, 'main'>): { ids: string[]; main: string; bare: boolean } {
-  const bare = !!a.gear && !a.gear.includes('stang') && !a.gear.includes('manualer'), as = (id: string) => (id === 'hjemme' && bare ? 'uten' : id);
+  const bare = !!a.gear && !a.gear.some((g) => TRAIN_WITH.includes(g)), as = (id: string) => (id === 'hjemme' && bare ? 'uten' : id);
   const chosen = a.places?.length ? a.places : [known.main], main = as(a.main && chosen.includes(a.main) ? a.main : chosen[0]!);
   return { ids: [main, ...new Set(chosen.map(as).filter((id) => id !== main))], main, bare: bare && chosen.includes('hjemme') };
 }
@@ -140,7 +145,7 @@ export function propose(a: Answers, bases: BasePlace[], known: Known): Proposal 
   const push = a.experience === 'ny' && !known.push ? 'pushup-hoy-benk' : known.push, notes: string[] = [];
   if (!a.places?.length) notes.push(`Sted er ikke valgt: ${NAME[main]}.`);
   if (!a.days) notes.push(`Dager er ikke valgt: ${days} i uka.`);
-  if (bare) notes.push('Du har verken stang eller manualer hjemme, så programmet uten utstyr brukes.');
+  if (bare) notes.push('Du har verken vekter eller strikk hjemme, så programmet uten utstyr brukes.');
   if (days === 1) notes.push('Én dag: økt A den ene uka og økt B den neste.');
   if (days === 4) notes.push('Fire dager: 2 sett per øvelse, så uka ikke blir for tung. Tren gjerne høyst to dager på rad.');
   if (cardio) notes.push(`Kondisjon: ${cardio === 1 ? 'én egen, rolig økt' : 'to egne, rolige økter'} på 20 minutter i uka. ${cardio === 1 ? 'Den teller ikke som styrkeøkt' : 'De teller ikke som styrkeøkter'}.`);
@@ -161,7 +166,7 @@ function placePlan(a: Answers, base: BasePlace, loc: Here['loc'], k: Known & { c
     // Trinnet mot push-ups er felles for alle steder. Øvelsen i rolig tempo ligger ett trinn under.
     const steps = LADDERS.push.steps.map((s) => s.id), at = k.push ? steps.indexOf(k.push) : -1;
     if (at >= 0) for (const r of w.rows) if (isPush(r.exerciseId)) { const to = steps[Math.max(0, r.targets.slow ? at - 1 : at)]!; if (to !== r.exerciseId) { r.exerciseId = to; r.from = to; } }
-    if (loc.band && gear.length === 1) for (const r of w.rows) if (r.exerciseId === 'handkle-roing' && !avoid.includes('strikk-roing')) swap(r, 'strikk-roing', 'du har strikk.');
+    if (loc.band && bareAt(loc.id)) for (const r of w.rows) if (r.exerciseId === 'handkle-roing' && !avoid.includes('strikk-roing')) swap(r, 'strikk-roing', 'du har strikk.');
 
     for (const r of [...w.rows]) {
       const no = avoid.includes(r.exerciseId), lacks = !gear.includes(ex(r.exerciseId).equipment) || !hasGear(r.exerciseId, loc);

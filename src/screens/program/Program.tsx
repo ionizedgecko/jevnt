@@ -20,7 +20,7 @@ import { num } from '../../logic/format';
 import { careTips } from '../../logic/joints';
 import { bareAt, byPlace } from '../../logic/place';
 import { restartState } from '../../logic/plan';
-import { scaleFor } from '../../logic/weights';
+import { bandName, isBand, scaleFor } from '../../logic/weights';
 
 export function Program() {
   const [place, setPlace] = useState<string | null>(null);
@@ -83,13 +83,14 @@ export function Program() {
           <ul class="list">
             <li class="row between"><span>Mål</span><span class="soft">{goalText(row.goal, row.exercise.type, row.exercise.perSide)}</span></li>
             {row.template.slow && <li class="row between"><span>Tempo</span><span class="soft">3 sekunder ned, hold i 1</span></li>}
-            {row.exercise.equipment !== 'kropp' && <li class="row between"><span>Vektsteg</span><span class="soft">{'step' in scale ? `${num(scale.step)} kg` : 'Regnes ut fra skivene dine'}</span></li>}
+            {row.exercise.equipment === 'strikk' ? isBand(scale) && 'loads' in scale && <li class="row between"><span>Strikk</span><span class="soft">{scale.loads.map((l) => bandName(l.kg)).join(', ')}</span></li>
+              : row.exercise.equipment !== 'kropp' && <li class="row between"><span>Vektsteg</span><span class="soft">{'step' in scale ? `${num(scale.step)} kg` : scale.whole ? 'Følger vektene du har' : 'Regnes ut fra skivene dine'}</span></li>}
           </ul>
           {careTips(row.exercise.id, v.joints).map((t) => <p key={t.joint} class="small soft"><strong>Ta hensyn.</strong> {t.joint[0]!.toUpperCase() + t.joint.slice(1)} belastes {t.grade}: {t.tip}</p>)}
           <h3>Hvile mellom settene</h3>
           <RestTime value={row.template.restSec} standard={row.standardRest} onChange={(sec, standard) => setRest(loc.id, row.exercise.id, standard ? null : sec)} />
           <p class="muted small">Gjelder denne øvelsen {atPlace(loc)}, fra neste økt.</p>
-          {row.exercise.equipment !== 'kropp' && 'step' in scale && (
+          {row.exercise.equipment !== 'kropp' && row.exercise.equipment !== 'strikk' && 'step' in scale && (
             <>
               <h3>Vektsteg</h3>
               <p class="muted small">Velg steget som passer utstyret {atPlace(loc)}.</p>

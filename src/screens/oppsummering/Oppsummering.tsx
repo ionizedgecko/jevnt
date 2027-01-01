@@ -3,7 +3,7 @@ import { cap, cardioFacts, nextEasyText } from '../../components/cardio';
 import { CardioFields } from '../../components/CardioFields';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
-import { dayText, proposalText, recordText, setText } from '../../components/text';
+import { dayText, proposalText, recordText, recordValue, setText } from '../../components/text';
 import { patchCardio } from '../../db/cardio';
 import { db } from '../../db/db';
 import { nextTime } from '../../db/next';
@@ -12,7 +12,7 @@ import { byGym } from '../../logic/access';
 import { patchSession, sessionExercises } from '../../db/sessions';
 import { isStrength } from '../../logic/plan';
 import { feelOf } from '../../logic/feel';
-import { num } from '../../logic/format';
+
 import { pointsFor } from '../../logic/progress';
 import { periodsOf } from '../../logic/periods';
 import { recordsIn } from '../../logic/records';
@@ -112,7 +112,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
                     <strong>{exercise.name}</strong>
                     {mine.map((r) => {
                       const t = recordText(exercise, r, r.value);
-                      return <div key={r.kind} class="row between"><span class="soft small">{t.label}</span><span class="right"><b class="nowrap">{t.value}</b> <span class="muted small nowrap">før {num(r.previous)}</span></span></div>;
+                      return <div key={r.kind} class="row between"><span class="soft small">{t.label}</span><span class="right"><b class="nowrap">{t.value}</b> <span class="muted small nowrap">før {recordValue(exercise, r, r.previous)}</span></span></div>;
                     })}
                   </li>
                 ))}
@@ -128,7 +128,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
             return (
               <li key={e.id}>
                 <span>{exercises[i]!.name}</span>
-                <div class="muted small">{mine.length ? mine.map((x) => `${x.type === 'oppvarming' ? 'oppv. ' : x.type === 'dropp' ? 'dropp ' : ''}${setText(x)}${feelOf(x) ? ` (${feelOf(x)})` : ''}`).join(', ') : 'Ikke gjort'}</div>
+                <div class="muted small">{mine.length ? mine.map((x) => `${x.type === 'oppvarming' ? 'oppv. ' : x.type === 'dropp' ? 'dropp ' : ''}${setText(x, exercises[i]!)}${feelOf(x) ? ` (${feelOf(x)})` : ''}`).join(', ') : 'Ikke gjort'}</div>
                 {e.pain && <div class="warn small">Gjorde vondt{e.pain.joint ? `: ${e.pain.joint}` : ''}</div>}
                 {e.note && <div class="soft small">Notat: {e.note}</div>}
                 {next && <div class="next-time"><div><span class="good">Neste gang:</span> {next.proposal.rest ? 'la øvelsen hvile' : proposalText(exercises[i]!, next.proposal, next.sets)}</div><div class="muted small">{next.proposal.reason.replaceAll(' %', '\u00a0%')}{next.proposal.stuck ? ' Øvelsen står stille, så du får velge hva du vil gjøre.' : ''}</div></div>}

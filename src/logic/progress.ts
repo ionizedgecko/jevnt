@@ -45,9 +45,12 @@ export function valueOf(metric: Metric, p: Pick<Point, 'sets'>): number | null {
 }
 
 /** Endring fra første til siste økt. Er vekten lik, sammenlignes flest reps på den vekten. */
-export function changeOf(metric: Metric, points: Point[]): { amount: number; unit: 'verdi' | 'reps' } | null {
+export function changeOf(metric: Metric, points: Point[]): { amount: number; unit: 'verdi' | 'reps' | 'strikk' } | null {
   const first = points[0], last = points.at(-1);
   if (!first || !last || first === last) return null;
+  // Med en annen strikk kan ikke repsene sammenlignes.
+  const band = (p: Point) => Math.max(0, ...p.sets.map((s) => s.kg ?? 0));
+  if (metric === 'reps' && band(first) && band(last) && band(first) !== band(last)) return { amount: band(last) - band(first), unit: 'strikk' };
   const a = valueOf(metric, first), b = valueOf(metric, last);
   if (a === null || b === null) return null;
   if (a !== b || (metric !== 'vekt' && metric !== 'hjelp')) return { amount: b - a, unit: 'verdi' };

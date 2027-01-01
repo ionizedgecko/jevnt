@@ -1,8 +1,8 @@
-import type { Equipment, HandWeights, Location, Plate } from '../types';
+import type { Band, Equipment, HandWeights, Location, Plate } from '../types';
 
 /** Vektsteg når det ikke er valgt et eget for øvelsen. */
 export const DEFAULT_STEP: Record<Equipment, number> = {
-  maskin: 5, kabel: 5, 'en manual': 2, 'to manualer': 2, stang: 2.5, assistert: 5, kropp: 1, bære: 2, kettlebell: 4,
+  maskin: 5, kabel: 5, 'en manual': 2, 'to manualer': 2, stang: 2.5, assistert: 5, kropp: 1, bære: 2, kettlebell: 4, strikk: 1,
 };
 
 /** Øvelser som skal være veldig lette, trenger mindre steg. */
@@ -38,7 +38,12 @@ export function buildLoads(empty: number, plates: Plate[], implementsCount: numb
   return [...best.values()].sort((a, b) => a.kg - b.kg);
 }
 
-type Kit = Pick<Location, 'barbell' | 'dumbbells'> & Partial<Pick<Location, 'hand' | 'kettlebells'>>;
+type Kit = Pick<Location, 'barbell' | 'dumbbells'> & Partial<Pick<Location, 'hand' | 'kettlebells' | 'bands'>>;
+
+/** Styrken på strikkene. Tallet lagres der vekten ellers står. */
+export const BANDS: Band[] = ['lett', 'middels', 'tung'];
+export const bandLevel = (b: Band): number => BANDS.indexOf(b) + 1;
+export const bandName = (level: number): Band => BANDS[Math.min(3, Math.max(1, Math.round(level))) - 1]!;
 const whole = (list: number[]): Load[] => [...new Set(list)].sort((a, b) => a - b).map((kg) => ({ kg, perSide: [] }));
 function handLoads(h: HandWeights, two: boolean): Load[] | null {
   if (h.kind === 'fast') { const l = h.list.filter((x) => !two || x.two); return l.length ? whole(l.map((x) => x.kg)) : null; }
@@ -51,6 +56,7 @@ export function loadsFor(gear: Kit, equipment: Equipment): Load[] | null {
   if (equipment === 'stang' && gear.barbell) {
     return buildLoads(gear.barbell.bar + gear.barbell.collars, gear.barbell.plates, 1);
   }
+  if (equipment === 'strikk') return gear.bands?.length ? whole(gear.bands.map(bandLevel)) : null;
   if (equipment === 'kettlebell') return gear.kettlebells?.length ? whole(gear.kettlebells) : null;
   if (gear.hand && (equipment === 'en manual' || equipment === 'to manualer')) return handLoads(gear.hand, equipment === 'to manualer');
   const d = gear.dumbbells;
@@ -65,7 +71,16 @@ export function loadsFor(gear: Kit, equipment: Equipment): Load[] | null {
 }
 
 /** Vektene som kan velges. `bar` er stangen: da er den letteste vekten stangen alene, og stegene regnes derfra. */
-export type Scale = { loads: Load[] } | { step: number; bar?: number; /** Vektene som finnes, er ikke lagt inn. Da foreslås bare vekter jeg har brukt. */ free?: boolean };
+export type Scale = { loads: Load[]; /** Hele vekter som ikke kan bygges, så hoppene kan være store. */ whole?: boolean; /** Strikker: 1–3, ikke kg. */ band?: boolean } | { step: number; bar?: number; /** Vektene som finnes, er ikke lagt inn. Da foreslås bare vekter jeg har brukt. */ free?: boolean };
+export const isBand = (s: Scale): boolean => 'loads' in s && !!s.band;
+/** Kan jeg velge vekt eller strikk for øvelsen? Er styrken på strikkene ikke lagt inn, telles bare reps. */
+export const hasLoad = (e: { equipment: Equipment }, scale: Scale): boolean => e.equipment !== 'kropp' && (e.equipment !== 'strikk' || isBand(scale));
+/** Så mange flere reps trengs før et hopp på mer enn 20 %. */
+const MORE_FIRST = 5;
+/** Øvre grense for reps. Er neste vekt mer enn 20 % tyngre, er den høyere. */
+export function ceiling(scale: Scale, kg: number | null, max: number): number {
+  return kg && 'loads' in scale && scale.whole && stepWeight(scale, kg, 1) > kg * 1.2 + 1e-9 ? max + MORE_FIRST : max;
+}
 export const isFree = (s: Scale): boolean => 'step' in s && !!s.free;
 const LOOSE: Equipment[] = ['stang', 'en manual', 'to manualer', 'kettlebell'];
 
@@ -77,7 +92,7 @@ export const barOf = (loc: Pick<Location, 'bars'>, exerciseId: string): number =
 
 export function scaleFor(loc: Place, exercise: { id: string; equipment: Equipment }): Scale {
   const loads = loadsFor(loc, exercise.equipment);
-  if (loads) return { loads };
+  if (loads) return { loads, ...(exercise.equipment === 'strikk' ? { band: true } : exercise.equipment === 'kettlebell' || (loc.hand?.kind === 'fast' && exercise.equipment !== 'stang') ? { whole: true } : {}) };
   const free = loc.id === 'hjemme' && LOOSE.includes(exercise.equipment) ? { free: true } : {};
   const step = loc.steps[exercise.id] ?? SMALL_STEP[exercise.id] ?? DEFAULT_STEP[exercise.equipment];
   return exercise.equipment === 'stang' ? { step: Math.max(BAR_STEP, step), bar: barOf(loc, exercise.id), ...free } : { step, ...free };

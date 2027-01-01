@@ -1,6 +1,7 @@
 import { FIRST_GYM, gymAt, isMachine } from '../logic/access';
 import { type Hurt, type Past, threeMonthsBefore } from '../logic/progression';
 import { readinessOf } from '../logic/form';
+import { sameEverywhere } from '../logic/place';
 import { goalFor, isStrength } from '../logic/plan';
 import type { Exercise, Joint, Prior, Session, SessionExercise, SetRow } from '../types';
 import { db } from './db';
@@ -15,7 +16,7 @@ const markAfter = (e: SessionExercise | undefined): Mark | null => e?.pain ?? (e
 
 /** Alt som trengs for å vise én øvelse i en økt: forrige gang, notat, smertemarkering og grunnlaget for forslaget. Bare avsluttede økter er med. */
 export async function exerciseHistory(session: Pick<Session, 'id' | 'locationId'>, exercise: Pick<Exercise, 'id' | 'type' | 'equipment'>, before = Infinity): Promise<Required<Omit<Prior, 'arrivedAt'>> & Pick<Prior, 'arrivedAt'>> {
-  const anywhere = exercise.equipment === 'kropp';
+  const anywhere = sameEverywhere(exercise);
   const own = (await db.sessionExercises.where('exerciseId').equals(exercise.id).toArray()).filter((e) => e.sessionId !== session.id);
   const sessions = new Map((await db.sessions.bulkGet([...new Set(own.map((e) => e.sessionId))]))
     .flatMap((s) => (s?.status === 'fullført' && s.startedAt < before ? [[s.id, s] as const] : [])));

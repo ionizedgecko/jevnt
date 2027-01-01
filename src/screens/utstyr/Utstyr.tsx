@@ -5,7 +5,8 @@ import { Switch } from '../../components/Switch';
 import { db } from '../../db/db';
 import { saveKit } from '../../db/setup';
 import { num } from '../../logic/format';
-import { BANDS, formOf, GEAR_GROUPS, type KitForm, type PlateText, readKit } from '../../logic/kit';
+import { formOf, GEAR_GROUPS, type KitForm, type PlateText, readKit } from '../../logic/kit';
+import { BANDS } from '../../logic/weights';
 import { loadsFor } from '../../logic/weights';
 import type { Equipment, HomeGear } from '../../types';
 

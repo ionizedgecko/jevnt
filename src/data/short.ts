@@ -91,4 +91,17 @@ export const SHORT: Record<string, Short> = {
   'skulder-tvers': s('Du trekker den ene armen over brystet med den andre, til det strekker bak i skulderen.'),
   'cat-cow': s('Du står på hender og knær, og gjør ryggen rund og svai på skift.', MAT),
   'rolig-pust': s('Du ligger eller sitter stille og puster rolig, med lange utpust.', 'Et sted å ligge eller sitte'),
+  // Kettlebell, strikk og justerbar benk
+  'goblet-squat-kettlebell': s('Du holder en kettlebell mot brystet, setter deg ned som på en stol og reiser deg igjen.', 'Én kettlebell, og gjerne en stol bak deg'),
+  'rdl-kettlebell': s('Du holder en kettlebell foran lårene, bøyer deg frem i hoften med rett rygg og reiser deg igjen.', 'Én kettlebell'),
+  'enarms-roing-kettlebell': s('Du støtter deg med den ene hånden og løfter en kettlebell mot hoften med den andre.', 'Én kettlebell og en stødig benk eller stol'),
+  'glute-bridge-kettlebell': s('Du ligger på gulvet med bøyde knær og løfter hoften med en kettlebell liggende på den.', 'Én kettlebell, et håndkle og gjerne en matte'),
+  'floor-press-kettlebell': s('Du ligger på gulvet og skyver en kettlebell opp mot taket med én arm.', 'Én kettlebell og gjerne en matte'),
+  'skulderpress-kettlebell': s('Du står og skyver en kettlebell fra skulderen og opp over hodet med én arm.', 'Én kettlebell'),
+  'kneboy-strikk': s('Du står på strikken, holder endene ved skuldrene, setter deg ned og reiser deg igjen.', 'En lang strikk'),
+  'rdl-strikk': s('Du står på strikken, bøyer deg frem i hoften med rett rygg og reiser deg mot motstanden.', 'En lang strikk'),
+  'brystpress-strikk': s('Du har strikken rundt ryggen og skyver hendene rett frem fra brystet.', 'En lang strikk'),
+  'skulderpress-strikk': s('Du står på strikken og skyver endene fra skuldrene og opp over hodet.', 'En lang strikk'),
+  'dra-fra-hverandre': s('Du holder strikken foran deg og trekker hendene ut til hver side.', 'En strikk, helst den letteste'),
+  'skra-manualpress': s('Du sitter bakoverlent på en skrå benk og skyver en vekt i hver hånd opp mot taket.', 'To manualer og en justerbar benk'),
 };

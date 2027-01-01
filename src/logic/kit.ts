@@ -1,6 +1,6 @@
 import type { Band, Barbell, Dumbbells, HandWeights, HomeGear, Plate } from '../types';
 import { num, parseNum } from './format';
-import { buildLoads, loadsFor } from './weights';
+import { BANDS, buildLoads, loadsFor } from './weights';
 
 /** Utstyret jeg kan huke av, gruppert slik det vises. */
 export const GEAR_GROUPS: { name: string; items: { id: HomeGear; name: string; sub?: string }[] }[] = [
@@ -14,7 +14,6 @@ export const HOME_GEAR: HomeGear[] = GEAR_GROUPS.flatMap((g) => g.items.map((i) 
 export const NOTHING = Object.fromEntries(HOME_GEAR.map((g) => [g, false])) as Record<HomeGear, boolean>;
 /** Utstyret appen kjente til før listen ble utvidet. Bare dette regnes som at det finnes når det ikke er besvart. */
 const FIRST: HomeGear[] = ['stang', 'manualer', 'pullupstang', 'tredemølle', 'sykkel'];
-export const BANDS: Band[] = ['lett', 'middels', 'tung'];
 
 /** Skjemaet under «Utstyr hjemme», slik det er skrevet inn. */
 export interface PlateText { kg: string; count: string }
@@ -110,5 +109,6 @@ export function kitText(loc: Kit & { has?: Partial<Record<HomeGear, boolean>> })
   if (two !== undefined) out.push(`To manualer opp til ${num(two)} kg hver.`);
   if (one !== undefined) out.push(`Én manual opp til ${num(one)} kg.`);
   if (bell !== undefined) out.push(`Kettlebell opp til ${num(bell)} kg.`);
+  if (loc.has?.strikk && loc.bands?.length) out.push(`Strikk: ${loc.bands.join(', ')}.`);
   return out.join(' ');
 }

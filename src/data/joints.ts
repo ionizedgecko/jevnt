@@ -23,6 +23,19 @@ export const JOINT_LOAD: Record<string, JointLoad> = {
   kabelroing: l('albue fingre', 'håndledd rygg skulder'), 'roing-bryststotte': l('albue fingre', 'håndledd skulder'), 'enarms-roing': l('albue fingre', 'håndledd rygg skulder'), 'strikk-roing': l('fingre', 'albue håndledd'),
   'handkle-roing': l('albue fingre håndledd', 'rygg'), skulderbladtrekk: l('', 'skulder nakke rygg'), nedtrekk: l('skulder albue fingre', 'håndledd'), 'assistert-pullup': l('skulder albue fingre', 'håndledd'),
   heng: l('skulder fingre', 'håndledd albue'), 'skulderblad-heng': l('skulder fingre', 'håndledd albue'), senkefase: l('skulder albue fingre', 'håndledd'), pullup: l('skulder albue fingre', 'håndledd'),
+  // Kettlebell, strikk og justerbar benk
+  'goblet-squat-kettlebell': l('kne', 'hofte ankel fot rygg albue håndledd fingre'),
+  'rdl-kettlebell': l('rygg hofte fingre', 'håndledd albue'),
+  'enarms-roing-kettlebell': l('albue fingre', 'rygg skulder håndledd'),
+  'glute-bridge-kettlebell': l('', 'hofte'),
+  'floor-press-kettlebell': l('albue håndledd', 'skulder fingre'),
+  'skulderpress-kettlebell': l('skulder albue håndledd', 'nakke fingre rygg'),
+  'kneboy-strikk': l('kne', 'hofte ankel fot albue håndledd fingre'),
+  'rdl-strikk': l('fingre', 'rygg hofte håndledd'),
+  'brystpress-strikk': l('', 'skulder albue håndledd fingre'),
+  'skulderpress-strikk': l('skulder', 'albue håndledd nakke fingre'),
+  'dra-fra-hverandre': l('', 'skulder albue fingre'),
+  'skra-manualpress': l('skulder albue håndledd', 'fingre'),
   // Mage og grep
   'farmers-carry': l('fingre håndledd fot', 'albue ankel rygg nakke skulder'), 'statisk-hold': l('fingre håndledd', 'albue nakke'), pallof: l('', 'fingre håndledd'), 'dead-bug': l('', 'rygg'), 'sideplanke-kne': l('skulder kne', 'albue'), handklem: l('fingre', 'håndledd'),
 };

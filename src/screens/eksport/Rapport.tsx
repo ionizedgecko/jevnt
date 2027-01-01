@@ -12,7 +12,7 @@ const whole = (n: number) => n.toLocaleString('nb-NO', { maximumFractionDigits: 
 const unit = (e: Exercise, text: string) => { const u = kgUnit(e); return u === 'kg' ? text : text.replace(/kg/g, u); };
 
 /** I smale kolonner skal linjen kunne deles mellom ordene, aldri midt i et tall. */
-const narrow = (e: Exercise, s: SetRow) => unit(e, setText(s)).replace(/\u00a0/g, ' ');
+const narrow = (e: Exercise, s: SetRow) => unit(e, setText(s, e)).replace(/\u00a0/g, ' ');
 
 interface Props { data: Collected; from: number; to: number; include: ReadonlySet<Private>; onClose: () => void }
 
@@ -85,7 +85,7 @@ function EntryView({ e, include }: { e: Entry; include: ReadonlySet<Private> }) 
       {include.has('dagsform') && f && <p class="small">Dagsform: energi {f.energy}, ledd {f.body}{pain && f.joints.length > 0 && ` (${jointList(f.joints)}${f.swollen ? ', hovent eller verre' : ''})`}</p>}
       <ul>
         {e.lines.filter((l) => l.work.length || (pain && l.ex.pain) || (notes && l.ex.note.trim())).map((l) => (
-          <li key={l.ex.id}><b>{l.exercise.name}:</b> {l.work.length ? unit(l.exercise, setsText(l.work as SetRow[])) : 'ingen sett'}{l.exercise.perSide && l.work.length > 0 && ' per side'}{exerciseFeel(l.work) && `. ${cap(exerciseFeel(l.work)!)}`}
+          <li key={l.ex.id}><b>{l.exercise.name}:</b> {l.work.length ? unit(l.exercise, setsText(l.work as SetRow[], l.exercise)) : 'ingen sett'}{l.exercise.perSide && l.work.length > 0 && ' per side'}{exerciseFeel(l.work) && `. ${cap(exerciseFeel(l.work)!)}`}
             {pain && l.ex.pain && <small>Gjorde vondt{l.ex.pain.joint ? `: ${l.ex.pain.joint}` : ''}</small>}{notes && l.ex.note.trim() && <small>Notat: {l.ex.note}</small>}</li>
         ))}
       </ul>

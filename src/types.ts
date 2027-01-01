@@ -4,7 +4,7 @@ import type { Hurt, Past } from './logic/progression';
 export interface Row { id: string; createdAt: number; updatedAt: number }
 
 export type Muscle = 'bryst' | 'rygg' | 'skuldre' | 'biceps' | 'triceps' | 'forside lår' | 'bakside lår' | 'sete' | 'legger' | 'mage' | 'underarmer';
-export type Equipment = 'maskin' | 'kabel' | 'en manual' | 'to manualer' | 'stang' | 'assistert' | 'kropp' | 'bære' | 'kettlebell';
+export type Equipment = 'maskin' | 'kabel' | 'en manual' | 'to manualer' | 'stang' | 'assistert' | 'kropp' | 'bære' | 'kettlebell' | 'strikk';
 export type ExerciseType = 'vekt' | 'assistert' | 'kroppsvekt' | 'distanse' | 'tid';
 export type Joint = 'kne' | 'fot' | 'ankel' | 'hofte' | 'rygg' | 'skulder' | 'albue' | 'håndledd' | 'fingre' | 'nakke';
 
@@ -151,6 +151,7 @@ export type SetType = 'oppvarming' | 'arbeid' | 'dropp';
 export interface SetRow extends Row {
   sessionId: string; sessionExerciseId: string; exerciseId: string; locationId: string;
   order: number; type: SetType;
+  /** For øvelser med strikk er tallet styrken: 1 er lett, 2 er middels og 3 er tung. Det vises aldri som kg. */
   kg: number | null; reps: number | null; meters: number | null; seconds: number | null;
   /** Svar fra første versjon, i reps. Beholdes uendret, men brukes ikke for nye sett. */
   rir: number | null;
@@ -186,7 +187,12 @@ export interface Answers {
 }
 export interface Profile extends Answers { at: number }
 /** Alt oppsettet endret, slik det var før. */
-export interface Previous { at: number; settings: Partial<Settings>; programs: { programId: string; list: TemplateExercise[] }[]; routines: { id: string; routines: Routine[] }[];
+export interface Previous { at: number;
+  /** Laget da jeg byttet øvelser etter en endring i utstyret. Da hentes bare øvelsene tilbake. */
+  kind?: 'utstyr';
+  /** Det som kunne hentes tilbake før det, fra oppsettet. */
+  older?: Previous;
+  settings: Partial<Settings>; programs: { programId: string; list: TemplateExercise[] }[]; routines: { id: string; routines: Routine[] }[];
   locations: { id: string; before: Partial<Location>; after: Partial<Location> }[] }
 
 /** En periode med tilgang til treningssenter. Datoene er «ÅÅÅÅ-MM-DD», og begge dagene er med. */

@@ -4,12 +4,14 @@ import { ExercisePicker } from '../../components/ExercisePicker';
 import { useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { Keypad } from '../../components/Keypad';
+import { LoadPad } from '../../components/LoadPad';
 import { ExerciseArt, GuideSheet } from '../../components/ExerciseArt';
 import { ImageSheet } from '../../components/OwnImages';
+import { cap } from '../../components/cardio';
 import { Plates, PlateSteps } from '../../components/Plates';
 import { Sheet } from '../../components/Sheet';
 import { unlockAudio } from '../../components/signal';
-import { dayText, goalText, hurtText, kgUnit, lower, setsText, setText } from '../../components/text';
+import { dayText, goalText, hurtText, kgUnit, loadText, lower, setsText, setText } from '../../components/text';
 import { FEELS, STEADY } from '../../data/extras';
 import { GEAR, gearAnswer } from '../../data/gear';
 import { JOINT_LOAD } from '../../data/joints';
@@ -25,7 +27,7 @@ import { goalFor } from '../../logic/plan';
 import { feelOf } from '../../logic/feel';
 import { painNote, propose } from '../../logic/progression';
 import { lightMode, lightSets, suggestSet } from '../../logic/suggest';
-import { isFree, type Scale, scaleFor, setupFor, stepWeight } from '../../logic/weights';
+import { bandName, ceiling, hasLoad, isBand, isFree, scaleFor, setupFor, stepWeight } from '../../logic/weights';
 import type { Exercise, Joint, Location, Session, SessionExercise, SetRow, SetType } from '../../types';
 import { PainSheet } from './PainSheet';
 import { SetSheet } from './SetSheet';
@@ -75,7 +77,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   const bySlot = new Map(sets.map((s) => [s.order, s]));
   const work = sets.filter((s) => s.type === 'arbeid');
   const amountField: Exclude<Field, 'kg'> = exercise.type === 'distanse' ? 'meters' : exercise.type === 'tid' ? 'seconds' : 'reps';
-  const hasKg = exercise.equipment !== 'kropp';
+  const hasKg = hasLoad(exercise, scale), band = isBand(scale);
 
   const marked = ready ? markOf(ex) : ex.clearedAt ? null : history.pain;
   const readiness = readinessOf(session.form);
@@ -166,14 +168,13 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   };
 
   const edited = editing && rows[editing.slot];
-  const editScale: Scale = editing?.field === 'kg' || !editing ? scale : { step: FIELD[editing.field].step };
   const lastRow = rows.at(-1), canSkip = !!ex.extra && !!active && !skipped && work.length === 0, canWait = !canSkip && !!onLater && !!active && !skipped;
   const openedRow = opened === null ? undefined : rows[opened];
   const nameOf = (r: (typeof rows)[number]) => (r.type === 'arbeid' ? `Sett ${r.number}` : LINE_NAME[r.type]);
   const amountUnit = `${FIELD[amountField].unit}${exercise.perSide ? ' per side' : ''}`;
   const kgName = kgUnit(exercise);
   const target = (r: (typeof rows)[number]) => !!proposal.orMore && r.type === 'arbeid' && !drafts[r.slot]?.reps && r.values.kg === proposal.kg;
-  const heaviest = hasKg && active === undefined && work.at(-1)?.kg !== null && work.at(-1)?.kg !== undefined && stepWeight(scale, work.at(-1)!.kg!, exercise.type === 'assistert' ? -1 : 1) === work.at(-1)!.kg;
+  const heaviest = hasKg && !band && active === undefined && work.at(-1)?.kg !== null && work.at(-1)?.kg !== undefined && stepWeight(scale, work.at(-1)!.kg!, exercise.type === 'assistert' ? -1 : 1) === work.at(-1)!.kg;
 
   return (
     <>
@@ -196,9 +197,9 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
         <p class="cue"><span>{answer?.cue ?? exercise.cue}</span> <button class="text-link" onClick={() => setPanel('mer')}>{GEAR[exercise.id] && !answer ? GEAR[exercise.id]!.question : 'Les mer'}</button></p>
         <div class="facts small muted">
           {care.map((t) => <p key={t.joint} class="soft"><b class="warn">Ta hensyn.</b> {t.joint[0]!.toUpperCase() + t.joint.slice(1)} belastes {t.grade}: {lower(t.tip)}</p>)}
-          {!skipped && work.length > 0 && ex.pain && <p class="warn">Markert i dag: gjør vondt{inJoint(ex.pain.joint)}. {hasKg ? 'Resten av settene er lettere.' : 'Ta det roligere, eller stopp.'}</p>}
-          {history.last.length > 0 && <p class="soft">Sist, {dayText(history.lastAt!)}: {setsText(history.last)}{history.past?.find((p) => p.sets.length)?.tempo ? ', rolig tempo' : ''}</p>}
-          {!skipped && work.length === 0 && !resting && <p class="why">{ex.pain ? (active?.values.kg === null && hasKg ? isFree(scale) ? 'Velg en lettere vekt du har, eller bytt øvelse.' : 'Det finnes ingen lettere vekt. Bytt gjerne øvelse.' : `Gjør vondt i dag: ${exercise.type === 'assistert' ? 'mer hjelp' : hasKg ? 'lavere vekt' : 'ta det roligere'}.`) : proposal.rest ? 'Gjør du den likevel, er vekten lavere.' : proposal.reason.replaceAll(' %', '\u00a0%')}</p>}
+          {!skipped && work.length > 0 && ex.pain && <p class="warn">Markert i dag: gjør vondt{inJoint(ex.pain.joint)}. {band ? 'Resten av settene har lettere strikk eller færre reps.' : hasKg ? 'Resten av settene er lettere.' : 'Ta det roligere, eller stopp.'}</p>}
+          {history.last.length > 0 && <p class="soft">Sist, {dayText(history.lastAt!)}: {setsText(history.last, exercise)}{history.past?.find((p) => p.sets.length)?.tempo ? ', rolig tempo' : ''}</p>}
+          {!skipped && work.length === 0 && !resting && <p class="why">{ex.pain ? (active?.values.kg === null && hasKg ? isFree(scale) ? 'Velg en lettere vekt du har, eller bytt øvelse.' : 'Det finnes ingen lettere vekt. Bytt gjerne øvelse.' : `Gjør vondt i dag: ${exercise.type === 'assistert' ? 'mer hjelp' : band ? 'lettere strikk eller færre reps' : hasKg ? 'lavere vekt' : 'ta det roligere'}.`) : proposal.rest ? band ? 'Gjør du den likevel, er forslaget lettere.' : 'Gjør du den likevel, er vekten lavere.' : proposal.reason.replaceAll(' %', '\u00a0%')}</p>}
           {work.length === 0 && !resting && light.length > 0 && <p class="soft">Lette sett først: {light.map((l) => `${kg(l.kg)}${exercise.type === 'assistert' ? ' hjelp' : ''} × ${l.reps}`).join(', ')}{loose && !light.some((l) => !setupFor(loc, exercise, l.kg)?.ok) && <>. <button class="text-link" onClick={() => setPanel('skiver')}>Vis skivene</button></>}</p>}
           {proposal.tempo && !resting && !skipped && active && <p class="why"><b>Rolig tempo:</b> 3 sekunder ned, hold i 1.</p>}
           {sorePast && !resting && <p class="warn">{hurtText(exercise.type, sorePast)}</p>}
@@ -225,7 +226,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
           <section class="panel" aria-label="Øvelsen står stille">
             <p>Tre økter på rad uten flere reps. Hva vil du gjøre?</p>
             <button onClick={() => patchExercise(ex.id, { chose: 'fortsett' })}>Fortsett som nå</button>
-            {!isFree(scale) && oneDown !== null && oneDown !== proposal.kg && <button onClick={() => { setDrafts({}); void patchExercise(ex.id, { chose: 'ned' }); }}>Gå til {num(oneDown)} {kgName}, og bygg opp igjen</button>}
+            {!isFree(scale) && oneDown !== null && oneDown !== proposal.kg && <button onClick={() => { setDrafts({}); void patchExercise(ex.id, { chose: 'ned' }); }}>Gå til {loadText(exercise, oneDown)}, og bygg opp igjen</button>}
             <button onClick={() => setPanel('bytt')}>Bytt øvelse</button>
           </section>
         )}
@@ -233,9 +234,9 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
 
         {!resting && <section class="sets" aria-label="Sett">
           {rows.map((r) => (r.done ? (
-            <button key={r.slot} class="item set-line" aria-label={`${nameOf(r)} fullført, ${setText(r.done)}. Trykk for å endre`} onClick={() => setOpened(r.slot)}>
+            <button key={r.slot} class="item set-line" aria-label={`${nameOf(r)} fullført, ${setText(r.done, exercise)}. Trykk for å endre`} onClick={() => setOpened(r.slot)}>
               <span>{nameOf(r)}</span>
-              <span class="nowrap">{setText(r.done)}{feelOf(r.done) ? <span class="muted">, {feelOf(r.done)}</span> : null}</span>
+              <span class="nowrap">{setText(r.done, exercise)}{feelOf(r.done) ? <span class="muted">, {feelOf(r.done)}</span> : null}</span>
               <Icon name="hake" class="ok" />
             </button>
           ) : r === active ? (
@@ -246,17 +247,17 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
               </div>
               {(hasKg ? (['kg', amountField] as Field[]) : [amountField]).map((field) => (
                 <div key={field} class="adjuster">
-                  <button class="step" aria-label={field === 'kg' ? 'Mindre vekt' : `Færre ${FIELD[field].name.toLowerCase()}`} onClick={() => nudge(r, field, -1)}>−</button>
-                  <button class="number" aria-label={`${field === 'kg' ? 'Vekt' : FIELD[field].name} i sett ${r.slot + 1}`} onClick={() => setEditing({ slot: r.slot, field })}>
-                    <b>{r.values[field] === null ? '–' : num(r.values[field]!)}</b> <small>{field === 'kg' ? kgName : `${amountUnit}${target(r) ? ' eller flere' : ''}`}</small>
+                  <button class="step" aria-label={field === 'kg' ? band ? 'Lettere strikk' : 'Mindre vekt' : `Færre ${FIELD[field].name.toLowerCase()}`} onClick={() => nudge(r, field, -1)}>−</button>
+                  <button class="number" aria-label={`${field === 'kg' ? band ? 'Strikk' : 'Vekt' : FIELD[field].name} i sett ${r.slot + 1}`} onClick={() => setEditing({ slot: r.slot, field })}>
+                    <b>{r.values[field] === null ? '–' : field === 'kg' && band ? cap(bandName(r.values.kg!)) : num(r.values[field]!)}</b> <small>{field === 'kg' ? band ? 'strikk' : kgName : `${amountUnit}${target(r) ? ' eller flere' : ''}`}</small>
                   </button>
-                  <button class="step" aria-label={field === 'kg' ? 'Mer vekt' : `Flere ${FIELD[field].name.toLowerCase()}`} onClick={() => nudge(r, field, 1)}>+</button>
+                  <button class="step" aria-label={field === 'kg' ? band ? 'Tyngre strikk' : 'Mer vekt' : `Flere ${FIELD[field].name.toLowerCase()}`} onClick={() => nudge(r, field, 1)}>+</button>
                 </div>
               ))}
               {hasKg && <Plates loc={loc} exercise={exercise} kg={r.values.kg} from={before} onPick={(n) => setDrafts({ ...drafts, [r.slot]: { ...drafts[r.slot], kg: n } })} />}
             </div>
           ) : (
-            <div key={r.slot} class="item set-line muted"><span>{nameOf(r)}</span><span class="nowrap">{r.values.kg === null && hasKg ? '' : setText({ ...r.values, kg: hasKg ? r.values.kg : null })}{target(r) ? ' eller flere' : ''}</span></div>
+            <div key={r.slot} class="item set-line muted"><span>{nameOf(r)}</span><span class="nowrap">{r.values.kg === null && hasKg ? '' : setText({ ...r.values, kg: hasKg ? r.values.kg : null }, exercise)}{target(r) ? ' eller flere' : ''}</span></div>
           )))}
           <div class="row">
             <button class="plain small" onClick={() => patchExercise(ex.id, { plannedSets: slots + 1 })}>+ Sett</button>
@@ -286,7 +287,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
       </div>
 
       {openedRow?.done && (
-        <SetSheet title={nameOf(openedRow)} set={openedRow.done} phase={session.phase} type={exercise.type} max={goal.max} stop={hurting ? 'vondt' : session.light || session.easyWeek ? 'lett' : ex.tempo ? 'tempo' : heaviest ? 'tyngst' : null} kgName={kgName} hasKg={hasKg}
+        <SetSheet title={nameOf(openedRow)} set={openedRow.done} phase={session.phase} type={exercise.type} max={ceiling(scale, openedRow.done.kg, goal.max)} stop={hurting ? 'vondt' : session.light || session.easyWeek ? 'lett' : ex.tempo ? 'tempo' : heaviest ? 'tyngst' : null} load={hasKg || openedRow.done.kg !== null ? { name: exercise.equipment === 'strikk' ? 'Strikk' : 'Vekt', text: loadText(exercise, openedRow.done.kg ?? 1) } : null}
           amount={{ field: amountField, name: FIELD[amountField].name, unit: amountUnit }}
           onEdit={(field) => setEditing({ slot: openedRow.slot, field })} onFeel={(feel) => patchSet(openedRow.done!.id, { feel })} onRemove={() => undo(openedRow.done!)} removeText="Angre settet" onClose={() => setOpened(null)} />
       )}
@@ -299,12 +300,11 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
           <p class="small muted">Lagres mens du skriver.</p>
         </Sheet>
       )}
-      {editing && edited && (
-        <Keypad key={`${editing.slot}${editing.field}`} title={editing.field === 'kg' ? `Vekt, ${kgName}` : FIELD[editing.field].name}
-          unit={editing.field === 'kg' ? 'kg' : FIELD[editing.field].unit} decimals={editing.field === 'kg'}
-          plates={editing.field === 'kg' ? (n, pick) => <Plates loc={loc} exercise={exercise} kg={n} onPick={pick} /> : undefined}
-          value={edited.values[editing.field]} scale={editScale} onSave={save} onClose={() => setEditing(null)}
-          onStep={editing.field === 'kg' && 'step' in scale ? (s) => void setStep(loc.id, exercise.id, s) : undefined} />
+      {editing && edited && (editing.field === 'kg'
+        ? <LoadPad key={`${editing.slot}kg`} exercise={exercise} scale={scale} value={edited.values.kg} onSave={save} onClose={() => setEditing(null)}
+          plates={(n, pick) => <Plates loc={loc} exercise={exercise} kg={n} onPick={pick} />} onStep={'step' in scale ? (s) => void setStep(loc.id, exercise.id, s) : undefined} />
+        : <Keypad key={`${editing.slot}${editing.field}`} title={FIELD[editing.field].name} unit={FIELD[editing.field].unit} decimals={false}
+          value={edited.values[editing.field]} scale={{ step: FIELD[editing.field].step }} onSave={save} onClose={() => setEditing(null)} />
       )}
       {panel === 'smerte' && <PainSheet ex={ex} marked={marked} left={!!active} begun={sets.length > 0} onClose={() => setPanel(null)} onSwap={() => setPanel('bytt')} />}
       {panel === 'bytt' && (

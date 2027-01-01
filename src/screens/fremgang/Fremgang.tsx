@@ -148,7 +148,7 @@ function Card({ exercise, points }: { exercise: Exercise; points: ReturnType<typ
       <span class="soft small">{exercise.name}</span>
       <Sparkline values={values} />
       <span class="figures"><b>{num(last)} {unit}</b>
-        {change && <span class="muted tiny">{change.amount === 0 ? 'uendret' : `${sign}${amount} ${change.unit === 'reps' ? 'reps' : metric === 'hjelp' ? 'kg' : unit}`}{metric === 'hjelp' ? ', lavere er bedre' : ''}</span>}
+        {change && <span class="muted tiny">{change.unit === 'strikk' ? change.amount > 0 ? 'tyngre strikk' : 'lettere strikk' : change.amount === 0 ? 'uendret' : `${sign}${amount} ${change.unit === 'reps' ? 'reps' : metric === 'hjelp' ? 'kg' : unit}`}{metric === 'hjelp' ? ', lavere er bedre' : ''}</span>}
         {!change && metric === 'hjelp' && <span class="muted tiny">lavere er bedre</span>}
       </span>
     </button>

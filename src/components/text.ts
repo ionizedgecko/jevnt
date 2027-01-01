@@ -1,11 +1,11 @@
 import type { Exercise, ExerciseType, Joint, SetRow } from '../types';
 import { num } from '../logic/format';
-import { kgUnit, recordName } from '../logic/names';
+import { kgUnit, loadText, recordName, recordValue } from '../logic/names';
 import type { Proposal } from '../logic/progression';
 import type { Best } from '../logic/records';
-import { type Gear, plateChange, type Setup } from '../logic/weights';
+import { bandName, type Gear, plateChange, type Setup } from '../logic/weights';
 
-export { kgUnit };
+export { kgUnit, loadText, recordValue };
 export const JOINTS: Joint[] = ['kne', 'fot', 'ankel', 'hofte', 'rygg', 'skulder', 'albue', 'håndledd', 'fingre', 'nakke'];
 
 /** Navn med liten forbokstav, til bruk inne i en setning. */
@@ -17,17 +17,19 @@ export function goalText(g: { sets: number; min: number; max: number }, type: Ex
   return `${g.sets} × ${range}${unit}${perSide ? ' per side' : ''}`;
 }
 
-export function setText(s: Pick<SetRow, 'kg' | 'reps' | 'meters' | 'seconds'>): string {
+type Kind = Pick<Exercise, 'equipment'>;
+/** «60 kg × 10», eller «lett strikk × 12». */
+export function setText(s: Pick<SetRow, 'kg' | 'reps' | 'meters' | 'seconds'>, e: Kind): string {
   const amount = s.meters !== null ? `${num(s.meters)} m` : s.seconds !== null ? `${num(s.seconds)} sek` : `${s.reps ?? 0}`;
-  return s.kg !== null ? `${num(s.kg)}\u00a0kg\u00a0×\u00a0${amount}` : s.reps !== null ? `${amount} reps` : amount;
+  return s.kg !== null ? `${e.equipment === 'strikk' ? `${bandName(s.kg)}\u00a0strikk` : `${num(s.kg)}\u00a0kg`}\u00a0×\u00a0${amount}` : s.reps !== null ? `${amount} reps` : amount;
 }
 
 /** Alle settene på én linje. Er vekten lik, skrives den bare én gang: «60 kg × 10, 10, 9». */
-export function setsText(sets: Pick<SetRow, 'kg' | 'reps' | 'meters' | 'seconds'>[]): string {
+export function setsText(sets: Pick<SetRow, 'kg' | 'reps' | 'meters' | 'seconds'>[], e: Kind): string {
   const [first, ...rest] = sets;
   if (!first) return '';
   const same = first.kg !== null && sets.every((s) => s.kg === first.kg);
-  return [setText(first), ...rest.map((s) => (same ? setText({ ...s, kg: null }).replace(' reps', '') : setText(s)))].join(', ');
+  return [setText(first, e), ...rest.map((s) => (same ? setText({ ...s, kg: null }, e).replace(' reps', '') : setText(s, e)))].join(', ');
 }
 
 /** «på treningssenteret», «hjemme», eller navnet på et annet sted. */
@@ -83,12 +85,12 @@ export function proposalText(e: Pick<Exercise, 'type' | 'equipment' | 'perSide'>
   const list = p.amounts.slice(0, sets), same = list.every((n) => n === list[0]);
   const unit = e.type === 'distanse' ? 'm' : e.type === 'tid' ? 'sek' : 'reps';
   const amount = same ? `${list.length} × ${num(list[0] ?? 0)}${p.orMore ? ' eller flere' : ''}` : list.map(num).join('/');
-  const weight = e.equipment === 'kropp' ? '' : p.kg === null ? 'Finn vekten selv, ' : `${num(p.kg)} ${kgUnit(e)}, `;
+  const weight = e.equipment === 'kropp' || (e.equipment === 'strikk' && p.kg === null) ? '' : p.kg === null ? 'Finn vekten selv, ' : `${loadText(e, p.kg)}, `;
   return `${weight}${amount} ${unit}${e.perSide ? ' per side' : ''}${p.tempo ? ', rolig tempo' : ''}`;
 }
 
 /** Navn og tall for en rekord, for eksempel «Flest reps med 60 kg» og «9 reps». */
 export function recordText(e: Pick<Exercise, 'type' | 'equipment'>, r: Pick<Best, 'kind' | 'kg'>, value: number): { label: string; value: string } {
   const { label, unit } = recordName(e, r);
-  return { label, value: `${num(value)} ${unit}` };
+  return { label, value: `${recordValue(e, r, value)} ${unit}`.trim() };
 }

@@ -1,3 +1,4 @@
+import { loadText } from './names';
 import type { Cardio, CardioType, Equipment, Exercise, Form, Location, Session, SessionExercise, SetRow, Settings, TemplateExercise, WorkoutTemplate } from '../types';
 import { exerciseFeel } from './feel';
 import { num } from './format';
@@ -72,6 +73,8 @@ export interface Prompt { text: string; notes: string[] }
 const date = (t: number) => { const d = new Date(t); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`; };
 const clean = (t: string, max: number) => { const s = t.replace(/\s+/g, ' ').trim(); return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s; };
 const unitOf = (e: Exercise) => (e.type === 'assistert' ? 'kg hjelp' : e.equipment === 'to manualer' ? 'kg per manual' : e.equipment === 'bære' ? 'kg per hånd' : 'kg');
+/** Strikk har styrke, ikke kg. */
+const load = (e: Exercise, kg: number) => (e.equipment === 'strikk' ? loadText(e, kg) : `${num(kg)} ${unitOf(e)}`);
 const amountOf = (e: Exercise) => (e.type === 'distanse' ? { key: 'meters', unit: ' m' } as const : e.type === 'tid' ? { key: 'seconds', unit: ' sek' } as const : { key: 'reps', unit: '' } as const);
 
 /** «60 kg × 10, 10, 9». Vekten skrives på nytt bare når den endres. */
@@ -80,21 +83,21 @@ function setsLine(e: Exercise, sets: SetRow[]): string {
   const groups: { kg: number | null; n: string[] }[] = [];
   for (const s of sets) { const g = groups.at(-1); const n = num(s[key] ?? 0); if (g && g.kg === s.kg) g.n.push(n); else groups.push({ kg: s.kg, n: [n] }); }
   const reps = unit || (e.type === 'kroppsvekt' ? ' reps' : '');
-  return groups.map((g) => `${g.kg === null ? '' : `${num(g.kg)} ${unitOf(e)} × `}${g.n.join(', ')}${reps}`).join('; ') + (e.perSide ? ' per side' : '');
+  return groups.map((g) => `${g.kg === null ? '' : `${load(e, g.kg)} × `}${g.n.join(', ')}${reps}`).join('; ') + (e.perSide ? ' per side' : '');
 }
 const and = (list: readonly string[]) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} og ${list.at(-1)}` : list[0] ?? '');
 const goalLine = (e: Exercise, g: { sets: number; min: number; max: number }) => `${g.sets} × ${g.min === g.max ? g.min : `${g.min}–${g.max}`}${amountOf(e).unit}${e.perSide ? ' per side' : ''}`;
 /** Forslaget slik appen viser det. Bygger begrunnelsen på noe privat som er av, står bare tallene. */
 function proposalLine(e: Exercise, p: Proposal, has: (p: Part) => boolean): string | null {
   const hidden = (/vondt/i.test(p.reason) && !has('vondt')) || (/dagsform/i.test(p.reason) && !has('dagsform'));
-  if (hidden && (p.rest || (p.kg === null && e.equipment !== 'kropp'))) return null;
-  const amounts = p.amounts.map((n) => goalText(p, n)).join(', ') + (amountOf(e).unit || (e.equipment === 'kropp' ? ' reps' : '')) + (e.perSide ? ' per side' : '');
-  return `Appens forslag til neste gang: ${p.kg === null ? '' : `${num(p.kg)} ${unitOf(e)} × `}${amounts}${p.tempo ? ', rolig tempo' : ''}.${hidden ? '' : ` ${p.reason}`}${p.stuck ? ' Tre økter på rad uten flere reps.' : ''}`;
+  if (hidden && (p.rest || (p.kg === null && e.type !== 'kroppsvekt'))) return null;
+  const amounts = p.amounts.map((n) => goalText(p, n)).join(', ') + (amountOf(e).unit || (e.type === 'kroppsvekt' ? ' reps' : '')) + (e.perSide ? ' per side' : '');
+  return `Appens forslag til neste gang: ${p.kg === null ? '' : `${load(e, p.kg)} × `}${amounts}${p.tempo ? ', rolig tempo' : ''}.${hidden ? '' : ` ${p.reason}`}${p.stuck ? ' Tre økter på rad uten flere reps.' : ''}`;
 }
 const joints = (list: string[]) => (list.length ? ` (${list.join(', ')})` : '');
 
 export const CARDIO: Record<CardioType, string> = { rolig: 'rolig', kort: 'kort og rolig etter styrke', intervaller: 'lette intervaller', '4x4': '4 × 4 intervaller', fri: 'fri økt' };
-const EQUIPMENT: Record<Equipment, string> = { maskin: 'maskiner', kabel: 'kabler', 'en manual': 'manualer', 'to manualer': 'manualer', stang: 'vektstang', assistert: 'maskin for assistert pull-up', kropp: 'kroppsvekt', bære: 'manualer', kettlebell: 'kettlebell' };
+const EQUIPMENT: Record<Equipment, string> = { maskin: 'maskiner', kabel: 'kabler', 'en manual': 'manualer', 'to manualer': 'manualer', stang: 'vektstang', assistert: 'maskin for assistert pull-up', kropp: 'kroppsvekt', bære: 'manualer', kettlebell: 'kettlebell', strikk: 'treningsstrikk' };
 
 /** Bygger teksten. Er den for lang, kortes de eldste øktene ned først. `notes` sier hva som ble kortet. */
 export function buildPrompt(i: PromptInput): Prompt {
@@ -180,7 +183,7 @@ export function buildPrompt(i: PromptInput): Prompt {
     const lines = recordsFor.flatMap((e) => {
       const groups = byGym(e.equipment, pointsFor(e, i.sets, all), i.places.find((p) => p.id === 'senter')?.access), points = groups[0]?.points ?? [], bests = bestsOf(e, points);
       if (!bests.length) return [];
-      const parts = bests.map((b) => ({ vekt: `tyngst ${num(b.value)} ${unitOf(e)}`, hjelp: `minst hjelp ${num(b.value)} kg`, styrke: `beregnet maks ${num(b.value)} ${unitOf(e)}`, reps: `flest reps ${num(b.value)}`, sekunder: `lengst ${num(b.value)} sek`, meter: `lengst ${num(b.value)} m` })[b.kind] + (b.kg !== null ? ` med ${num(b.kg)} ${unitOf(e)}` : '') + ` (${date(b.at)})`);
+      const parts = bests.map((b) => ({ vekt: `tyngst ${load(e, b.value)}`, hjelp: `minst hjelp ${num(b.value)} kg`, styrke: `beregnet maks ${num(b.value)} ${unitOf(e)}`, reps: `flest reps ${num(b.value)}`, sekunder: `lengst ${num(b.value)} sek`, meter: `lengst ${num(b.value)} m` })[b.kind] + (b.kg !== null ? ` med ${load(e, b.kg)}` : '') + ` (${date(b.at)})`);
       return [`- ${e.name}: ${parts.join(', ')}${points.length === 1 ? `. Bare gjort én gang${groups.length > 1 ? ' her' : ''}` : ''}${groups.length > 1 ? '. Gjelder bare senteret jeg bruker nå, for maskinene er ulike' : ''}`];
     });
     return ['## Beste tall til nå', ...(lines.length ? lines.slice(0, keep) : ['Ingen ennå.']), ...(lines.length > keep ? [`- Flere øvelser er utelatt: ${lines.length - keep}`] : [])].join('\n');
@@ -189,13 +192,14 @@ export function buildPrompt(i: PromptInput): Prompt {
   const cardio = (keep: number) => ['## Kondisjon', ...(cardioDone.length ? cardioDone.slice(0, keep).map(({ s, c }) => `- ${date(s.startedAt)}: ${[`${CARDIO[c.type]}, ${c.activity}`, c.minutes !== null && `${c.minutes} min`, c.rounds !== null && `${c.rounds} runder`, c.km !== null && `${num(c.km)} km`, c.pulse !== null && `snittpuls ${c.pulse}`, c.effort !== null && `anstrengelse ${c.effort} av 10`, has('vondt') && c.worse?.length && `verre etterpå${joints(c.worse)}`, has('notater') && s.kind === 'kondisjon' && s.note.trim() && `notat: «${clean(s.note, NOTE_MAX)}»`].filter(Boolean).join(', ')}`) : [`Ingen økter de siste ${i.weeks} ukene.`]),
     ...(cardioDone.length > keep ? [`- Eldre økter er utelatt: ${cardioDone.length - keep}`] : [])].join('\n');
   const equipment = () => {
-    const { barbell, dumbbells, hand, kettlebells } = i.place;
+    const { barbell, dumbbells, hand, kettlebells, bands } = i.place;
     const max = (q: Equipment) => num(loadsFor(i.place, q)?.at(-1)?.kg ?? 0), plates = (p: { kg: number; count: number }[]) => p.map((x) => `${x.count} × ${num(x.kg)} kg`).join(', ');
     return ['## Utstyr', bareAt(i.place.id) ? `${i.place.name}: gulv, vegg og stødig stol${i.place.band ? ', og treningsstrikk' : ''}.` : `${i.place.name}: ${[...new Set(equipmentAt(i.place).map((q) => EQUIPMENT[q]))].join(', ')}.`,
       ...(barbell ? [`Stang ${num(barbell.bar)} kg og låser ${num(barbell.collars)} kg. Skiver: ${plates(barbell.plates)}. Høyest ${max('stang')} kg.`] : []),
       ...(dumbbells ? [`Manualhåndtak ${num(dumbbells.handle)} kg. Skiver: ${plates(dumbbells.plates)}. Høyest ${max('to manualer')} kg per manual med to, ${max('en manual')} kg med én.`] : []),
       ...(hand ? [hand.kind === 'fast' ? `Manualer med fast vekt: ${hand.list.map((x) => `${x.two ? 2 : 1} × ${num(x.kg)} kg`).join(', ')}.` : `Justerbare manualer: ${num(hand.min)}–${num(hand.max)} kg i trinn på ${num(hand.step)} kg, ${hand.two ? 'to' : 'én'}.`] : []),
-      ...(kettlebells?.length ? [`Kettlebells: ${kettlebells.map(num).join(', ')} kg.`] : [])].join('\n');
+      ...(kettlebells?.length ? [`Kettlebells: ${kettlebells.map(num).join(', ')} kg.`] : []),
+      ...(bands?.length ? [`Strikk: ${bands.join(', ')}.`] : [])].join('\n');
   };
   const today = has('dagsform') && i.form ? `## Dagsform i dag\n${formLine(i.form)[0]!.toUpperCase()}${formLine(i.form).slice(1)}.` : null;
 

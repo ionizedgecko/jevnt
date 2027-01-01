@@ -81,7 +81,9 @@ export function hurtText(type: ExerciseType, h: { kg: number; at: number; heavie
 }
 
 /** Forslaget til neste gang på én linje: «62,5 kg, 3 × 6 eller flere reps». */
-export function proposalText(e: Pick<Exercise, 'type' | 'equipment' | 'perSide'>, p: Pick<Proposal, 'kg' | 'amounts' | 'orMore' | 'tempo'>, sets: number): string {
+export function proposalText(e: Pick<Exercise, 'type' | 'equipment' | 'perSide'>, p: Pick<Proposal, 'kg' | 'kgs' | 'amounts' | 'orMore' | 'tempo'>, sets: number): string {
+  const n = p.kgs?.slice(0, sets).filter((k) => k === p.kgs![0]).length ?? 0;
+  if (p.kgs && p.kgs[0] !== p.kg && n < Math.min(sets, p.kgs.length)) return `${proposalText(e, { kg: p.kgs[0]!, amounts: p.amounts.slice(0, n), orMore: true }, n)}, så ${proposalText(e, { kg: p.kg, amounts: p.amounts.slice(n, sets) }, sets)}`;
   const list = p.amounts.slice(0, sets), same = list.every((n) => n === list[0]);
   const unit = e.type === 'distanse' ? 'm' : e.type === 'tid' ? 'sek' : 'reps';
   const amount = same ? `${list.length} × ${num(list[0] ?? 0)}${p.orMore ? ' eller flere' : ''}` : list.map(num).join('/');

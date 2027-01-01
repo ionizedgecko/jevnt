@@ -9,11 +9,12 @@ import { patchSession, patchSet, programRest, setRestNow } from '../../db/sessio
 import { feelOf, setToAsk } from '../../logic/feel';
 import { clock } from '../../logic/format';
 import { suggestSet } from '../../logic/suggest';
-import { ceiling, isBand, scaleFor, stepWeight } from '../../logic/weights';
+import { ceiling, isBand, isSplit, scaleFor, stepWeight } from '../../logic/weights';
 import { goalFor } from '../../logic/plan';
 import { adjustRest } from '../../logic/rest';
 import type { Exercise, Location, Session, SessionExercise, SetRow } from '../../types';
-import { markOf } from './ExerciseView';
+import { loadText } from '../../components/text';
+import { markOf, proposalToday } from './ExerciseView';
 import { FeelQuestion } from './FeelQuestion';
 
 interface Props {
@@ -30,9 +31,12 @@ export function RestView({ session, loc, set, work, ex, exercise, exerciseDone, 
   const total = Math.max(1, (end - set.completedAt) / 1000);
   const over = left === 0;
   const scale = scaleFor(loc, exercise), top = set.kg !== null && !isBand(scale) && stepWeight(scaleFor(loc, exercise), set.kg, exercise.type === 'assistert' ? -1 : 1) === set.kg;
-  const stop = ex.pain || markOf(ex) ? 'vondt' : session.light || session.easyWeek ? 'lett' : ex.tempo ? 'tempo' : top ? 'tyngst' : null;
+  const stop = ex.pain || markOf(ex) ? 'vondt' : session.light || session.easyWeek ? 'lett' : ex.tempo ? 'tempo' : isSplit(scale, work) ? 'hopp' : top ? 'tyngst' : null;
   // Er neste sett lettere fordi noe gjorde vondt, vises skivene som skal av mens jeg hviler.
   const nextKg = exerciseDone || !work.length ? null : suggestSet({ type: exercise.type, scale: scaleFor(loc, exercise), proposal: { kg: null, amounts: [1] }, index: 0, current: work, painAt: ex.pain?.at }).kg;
+  /** Har settene ulik vekt i dag, står vekten for neste sett i hvilen. */
+  const split = exerciseDone || !ex.prior?.past ? null : proposalToday(session, ex, exercise, loc, ex.prior, !!markOf(ex));
+  const coming = split?.kgs ? suggestSet({ type: exercise.type, scale, proposal: split, index: work.length, current: work, painAt: ex.pain?.at }).kg : null;
   /** Første gang med øvelsen etter et bytte av sted. Da betyr svaret ekstra mye. */
   const arrived = ex.prior?.arrivedAt, first = arrived !== undefined && session.startedAt >= arrived && !ex.prior?.past?.some((p) => p.at >= arrived);
   const change = (s: number) => patchSession(session.id, { restEndsAt: adjustRest(end, Date.now(), s) });
@@ -64,7 +68,7 @@ export function RestView({ session, loc, set, work, ex, exercise, exerciseDone, 
         </Sheet>
       )}
       <div class="foot last">
-        <div class="row between body"><span><span class="muted">Neste: </span>{next.label}</span><span class="muted nowrap">{next.detail}</span></div>
+        <div class="row between body"><span><span class="muted">Neste: </span>{next.label}</span><span class="muted nowrap">{coming === null ? next.detail : loadText(exercise, coming)}</span></div>
         <button class={over ? 'primary' : 'main-button'} onClick={onProceed}>{over ? next.action : next.skip ? next.action : 'Hopp over hvilen'}</button>
         {(next.skip || next.extra) && <div class="actions">{next.extra && <button class="plain" onClick={next.extra.onClick}>{next.extra.action}</button>}{next.skip && <button class="plain" onClick={next.skip.onClick}>{next.skip.action}</button>}</div>}
       </div>

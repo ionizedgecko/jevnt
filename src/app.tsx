@@ -44,7 +44,7 @@ function Screen({ name, id }: { name: string; id?: string }) {
     case 'mer': return <Mer />;
     case 'oppsett': return <Oppsett step={id} />;
     case 'tilgang': return <Tilgang key={id} start={id === 'ny'} />;
-    case 'utstyr': return <Utstyr />;
+    case 'utstyr': return <Utstyr key={id} swap={id} />;
     case 'eksport': return <Eksport />;
     default: return <Idag />;
   }

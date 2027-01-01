@@ -10,8 +10,9 @@ import { Icon } from '../../components/Icon';
 import { PlaceButton, PlaceSheet } from '../../components/PlaceSheet';
 import { Sheet } from '../../components/Sheet';
 import { progressText } from '../../components/cardio';
-import { atPlace, goalText, startedText } from '../../components/text';
+import { atPlace, goalText, lower, startedText } from '../../components/text';
 import { todayView } from '../../db/queries';
+import { canDo } from '../../logic/gear';
 import { readinessOf } from '../../logic/form';
 import { declinePull, setStepTo } from '../../db/periods';
 import { LongSheet } from './LongSheet';
@@ -77,7 +78,11 @@ export function Idag() {
           <section class="group" aria-label="Øvelsene i økten">
             <p class="small muted">Trykk på en øvelse for å lese om den.</p>
             <ul class="list">
-              {next.rows.map((r) => <li key={r.template.id}><ReadRow exercise={r.exercise} place={loc.id} sub={r.template.slow && <span class="sub">Rolig tempo</span>} right={goalText(r.goal, r.exercise.type)} /></li>)}
+              {next.rows.map((r) => { const lacks = loc.id === 'hjemme' && !canDo(r.exercise.id, loc); return (
+                <li key={r.template.id}><ReadRow exercise={r.exercise} place={loc.id} sub={<>{r.template.slow && <span class="sub">Rolig tempo</span>}{lacks && <span class="sub warn">Mangler utstyr</span>}</>} right={goalText(r.goal, r.exercise.type)}>
+                  {lacks && <button class="pick" aria-label={`Bytt ${lower(r.exercise.name)}`} onClick={() => go(`utstyr/${r.exercise.id}`)}>Bytt</button>}
+                </ReadRow></li>
+              ); })}
             </ul>
           </section>
         )}

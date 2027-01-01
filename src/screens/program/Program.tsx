@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { useLive } from '../../components/hooks';
+import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { stepsFor } from '../../components/Keypad';
 import { BarChoice } from '../../components/Plates';
@@ -10,7 +10,7 @@ import { PlaceButton, PlaceList } from '../../components/PlaceSheet';
 import { GuidePicture, GuideText, Say } from '../../components/ExerciseArt';
 import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
-import { atPlace, goalText, muscleText } from '../../components/text';
+import { atPlace, goalText, lower, muscleText } from '../../components/text';
 import { db } from '../../db/db';
 import { currentPeriod } from '../../db/periods';
 import { currentLocationId, workoutView } from '../../db/queries';
@@ -18,6 +18,7 @@ import { RestTime } from '../../components/RestTime';
 import { setRest, setStep } from '../../db/sessions';
 import { num } from '../../logic/format';
 import { careTips } from '../../logic/joints';
+import { canDo } from '../../logic/gear';
 import { bareAt, byPlace } from '../../logic/place';
 import { restartState } from '../../logic/plan';
 import { bandName, isBand, scaleFor } from '../../logic/weights';
@@ -55,14 +56,15 @@ export function Program() {
         </div>
         <p class="muted small">{v.easy.left > 0 ? 'Slik blir øktene etter rolig start' : w.workout.short}, ca. {w.minutes.total} min{v.focus === 'grunnstyrke' ? '' : `. Fokus: ${v.focus}`}</p>
         <ul class="list end flush">
-          {w.rows.map((r, i) => (
-            <li key={r.template.id}>
+          {w.rows.map((r, i) => { const lacks = loc.id === 'hjemme' && !canDo(r.exercise.id, loc); return (
+            <li key={r.template.id} class="read-row">
               <button class="item" onClick={() => setOpen(i)}>
-                <span>{r.exercise.name}<small>{muscleText(r.exercise)}{r.template.slow ? ', rolig tempo' : ''}</small>{careTips(r.exercise.id, v.joints).length > 0 && <small>Ta hensyn: {careTips(r.exercise.id, v.joints).map((t) => t.joint).join(', ')}</small>}</span>
+                <span>{r.exercise.name}<small>{muscleText(r.exercise)}{r.template.slow ? ', rolig tempo' : ''}</small>{lacks && <small class="warn">Mangler utstyr</small>}{careTips(r.exercise.id, v.joints).length > 0 && <small>Ta hensyn: {careTips(r.exercise.id, v.joints).map((t) => t.joint).join(', ')}</small>}</span>
                 <span class="soft nowrap">{goalText(r.goal, r.exercise.type)}</span><Icon name="hoyre" small />
               </button>
+              {lacks && <button class="pick" aria-label={`Bytt ${lower(r.exercise.name)}`} onClick={() => go(`utstyr/${r.exercise.id}`)}>Bytt</button>}
             </li>
-          ))}
+          ); })}
         </ul>
         <button class="item notice" onClick={() => setLadder(true)}><span>{bareAt(loc.id) ? 'Trinn mot push-ups' : 'Trinn mot push-ups og pull-ups'}<span class="sub">Se hvor du er, og bytt trinn</span></span><Icon name="hoyre" small /></button>
         <RestartChoice easy={v.easy} active={v.active} />

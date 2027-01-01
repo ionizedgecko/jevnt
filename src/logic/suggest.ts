@@ -6,7 +6,7 @@ export interface Values { kg: number | null; reps: number | null; meters: number
 
 export interface SuggestInput {
   type: ExerciseType; scale: Scale;
-  proposal: Pick<Proposal, 'kg' | 'amounts'>;
+  proposal: Pick<Proposal, 'kg' | 'amounts' | 'kgs'>;
   /** Hvilket arbeidssett det er, fra 0. */
   index: number;
   /** Arbeidssett gjort før dette i økten. */
@@ -18,11 +18,13 @@ export interface SuggestInput {
 /** Ett sett: vekten jeg nettopp brukte, ellers forslaget. Har noe gjort vondt i dag, blir resten av settene lettere. */
 export function suggestSet(i: SuggestInput): Values {
   const weighted = i.type === 'vekt' || i.type === 'assistert' || i.type === 'distanse' || isBand(i.scale);
-  let kg = i.current.at(-1)?.kg ?? i.proposal.kg, fewer = false;
+  // Er settene delt mellom to vekter, følges planen, men aldri tyngre enn det jeg nettopp valgte.
+  const split = i.proposal.kgs, plan = split ? split[i.index] ?? split.at(-1)! : null, used = i.current.at(-1)?.kg ?? null;
+  let kg = plan === null ? used ?? i.proposal.kg : used === null ? plan : Math.min(plan, used), fewer = false;
   if (i.painAt !== undefined && kg !== null) {
     const help = i.type === 'assistert';
-    const used = i.current.flatMap((s) => (s.kg !== null && s.completedAt <= i.painAt! ? [s.kg] : []));
-    const low = easier(i.type, i.scale, used.length ? (help ? Math.max(...used) : Math.min(...used)) : i.proposal.kg);
+    const before = i.current.flatMap((s) => (s.kg !== null && s.completedAt <= i.painAt! ? [s.kg] : []));
+    const low = easier(i.type, i.scale, before.length ? (help ? Math.max(...before) : Math.min(...before)) : i.proposal.kg);
     // Har jeg ingen lettere strikk, blir det færre reps i stedet.
     if (low === null && isBand(i.scale)) fewer = true;
     else kg = low === null ? null : help ? Math.max(kg, low) : Math.min(kg, low);

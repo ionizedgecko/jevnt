@@ -91,8 +91,9 @@ const goalLine = (e: Exercise, g: { sets: number; min: number; max: number }) =>
 function proposalLine(e: Exercise, p: Proposal, has: (p: Part) => boolean): string | null {
   const hidden = (/vondt/i.test(p.reason) && !has('vondt')) || (/dagsform/i.test(p.reason) && !has('dagsform'));
   if (hidden && (p.rest || (p.kg === null && e.type !== 'kroppsvekt'))) return null;
-  const amounts = p.amounts.map((n) => goalText(p, n)).join(', ') + (amountOf(e).unit || (e.type === 'kroppsvekt' ? ' reps' : '')) + (e.perSide ? ' per side' : '');
-  return `Appens forslag til neste gang: ${p.kg === null ? '' : `${load(e, p.kg)} × `}${amounts}${p.tempo ? ', rolig tempo' : ''}.${hidden ? '' : ` ${p.reason}`}${p.stuck ? ' Tre økter på rad uten flere reps.' : ''}`;
+  const split = p.kgs && p.kgs[0] !== p.kg ? p.kgs : null;
+  const amounts = p.amounts.map((n, s) => (split ? `${s && split[s] === split[s - 1] ? '' : `${load(e, split[s]!)} × `}${goalText({ orMore: split[s] !== p.kg }, n)}` : goalText(p, n))).join(', ') + (amountOf(e).unit || (e.type === 'kroppsvekt' ? ' reps' : '')) + (e.perSide ? ' per side' : '');
+  return `Appens forslag til neste gang: ${p.kg === null || split ? '' : `${load(e, p.kg)} × `}${amounts}${p.tempo ? ', rolig tempo' : ''}.${hidden ? '' : ` ${p.reason}`}${p.stuck ? ' Tre økter på rad uten flere reps.' : ''}`;
 }
 const joints = (list: string[]) => (list.length ? ` (${list.join(', ')})` : '');
 

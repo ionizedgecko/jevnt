@@ -39,7 +39,7 @@ export function setToAsk(sets: (S & Pick<SetRow, 'id' | 'completedAt'>)[], workL
 }
 
 /** Hvorfor svaret ikke gir mer vekt neste gang. «gammel» er en økt som rettes i etterkant. */
-export type Stop = 'vondt' | 'lett' | 'tyngst' | 'tempo' | 'gammel' | null;
+export type Stop = 'vondt' | 'lett' | 'tyngst' | 'tempo' | 'gammel' | 'hopp' | null;
 
 /** Hva svaret betyr for neste forslag. */
 export function feelText(feel: Feel, phase: Phase, type: ExerciseType, max: number, stop: Stop = null): string {
@@ -52,6 +52,7 @@ export function feelText(feel: Feel, phase: Phase, type: ExerciseType, max: numb
     return `${feel === 'lett' ? 'Akkurat riktig i rolig start.' : 'Litt tyngre enn målet, men greit.'} ${help ? 'Neste forslag er samme hjelp.' : weighted ? 'Neste forslag er samme vekt.' : 'Fortsett slik.'}`;
   }
   if (feel === 'tungt') return `Nær grensen i dag. ${help ? 'Hjelpen blir ikke mindre' : weighted ? 'Vekten øker ikke' : 'Målet øker ikke'} neste gang.`;
+  if (stop === 'hopp') return 'Notert. Nådde de tunge settene målet, blir det ett tungt sett til neste gang.';
   const start = feel === 'passe' ? 'Akkurat riktig.' : 'Du har mer å gå på.';
   if (stop === 'tempo') return `${start} Neste gang: flere rolige reps, eller en tyngre variant når alle settene når 15.`;
   if (stop === 'tyngst') return `${start} Neste gang: flere reps, eller roligere tempo når alle settene når 20.`;

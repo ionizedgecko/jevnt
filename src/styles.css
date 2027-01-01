@@ -353,6 +353,8 @@ main.exercise h1.long { font-size: min(1.3rem, 5.8vw); }
 .read-row > .item { flex: 1; min-width: 0; }
 .read-row > .item > span:first-child { overflow-wrap: anywhere; }
 .pick { flex: none; min-height: 44px; font-size: 1rem; padding: .4rem .9rem; }
+.item small.warn, .sub.warn { color: var(--warn); }
+.pick > svg.i.s, .chips svg.i.s, .segments svg.i.s, .gear-change .plain > svg.i.s { margin-right: .35rem; }
 .swap-options { padding: .8rem 0 .3rem .9rem; margin-top: .3rem; border-left: 3px solid var(--raised); display: grid; gap: 1.1rem; }
 .say { font-weight: 500; }
 

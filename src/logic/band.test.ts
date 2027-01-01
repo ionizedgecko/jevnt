@@ -70,7 +70,7 @@ describe('store hopp i vekt', () => {
   it('øker øvre grense med 5 reps når neste vekt er mer enn 20 % tyngre', () => {
     expect([ceiling(scale, 9, 12), ceiling(scale, 14, 12), ceiling(bells(10, 12), 10, 12), ceiling({ step: 5 }, 10, 12)]).toEqual([17, 12, 12, 12]);
     expect(go([past(3, 9, [12, 12, 12])])).toMatchObject({ kg: 9, amounts: [13, 13, 13] });
-    expect(go([past(3, 9, [17, 17, 17])])).toMatchObject({ kg: 14, amounts: [8, 8, 8], rule: 'øk', orMore: true });
+    expect(go([past(3, 9, [17, 17, 17])])).toMatchObject({ kg: 9, kgs: [14, 9, 9], amounts: [8, 17, 17], rule: 'hopp', orMore: true, reason: 'Stort hopp til neste vekt. Prøv den i ett sett først.' });
     expect(go([past(3, 9, [17, 17, 17], {}, 'tungt')])).toMatchObject({ kg: 9, rule: 'behold' });
   });
   it('går tilbake når den nye vekten er for tung', () => expect(go([past(3, 14, [6, 5, 5], {}, 'tungt'), past(6, 9, [17, 17, 17])])).toMatchObject({ kg: 9, rule: 'for tungt' }));

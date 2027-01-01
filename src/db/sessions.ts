@@ -5,6 +5,7 @@ import { adjustRest } from '../logic/rest';
 import { dateKey } from '../logic/week';
 import { doNow, exerciseDone, type Item, moveBy, takeLater } from '../logic/order';
 import { goalFor, isBonus, isStrength, nextIndex, phaseFor, undoLeft, workDone } from '../logic/plan';
+import { EXERCISES } from '../data/exercises';
 import { EXTRAS, extraOf, INSTEAD, LONG, STEADY } from '../data/extras';
 import { standardExtras, extrasAt, pickExtras } from '../logic/extras';
 import { muchOn } from '../logic/joints';
@@ -200,7 +201,9 @@ export async function restFor(locationId: string, exerciseId: string, other: num
 }
 
 /** Ekstra øvelser og korte øvelser på tid har egne mål. Ellers beholdes målene fra plassen i økten. */
-const targetsFor = (exerciseId: string, t: Targets, extra?: boolean): Targets => ((extra || STEADY.has(exerciseId)) && extraOf(exerciseId)) || t;
+const BANDED = new Set(EXERCISES.filter((e) => e.equipment === 'strikk').map((e) => e.id));
+/** Målene når jeg bytter eller legger til i økten. Strikk har samme mål her som i programmet. */
+const targetsFor = (exerciseId: string, t: Targets, extra?: boolean): Targets => ((extra || STEADY.has(exerciseId)) && extraOf(exerciseId)) || (BANDED.has(exerciseId) ? { ...t, min: 10, max: 15, easyMin: 10, easyMax: 15 } : t);
 
 export async function addExercise(session: Session, exerciseId: string): Promise<number> {
   return db.transaction('rw', restTables(), async () => {

@@ -155,7 +155,7 @@ test('fokus kommer etter rolig start, og tar ikke plassen til en hovedøvelse', 
   expect(last).toMatchObject({ exerciseId: 'roing-bryststotte', afterEasy: true, targets: { sets: 2 } });
 });
 test('push-up-trinnet mitt beholdes, og nye starter mot høy benk', () => {
-  expect(ids(plan({ places: ['hjemme'] }, { push: 'pushup-lav-benk' }), 0)).toContain('pushup-lav-benk');
+  expect(ids(plan({ places: ['hjemme'], goal: 'armer' }, { push: 'pushup-lav-benk' }), 0)).toContain('pushup-lav-benk');
   expect(ids(plan({ experience: 'ny' }), 0)).toContain('pushup-hoy-benk');
   expect(ids(plan({ experience: 'ny' }), 1)).toContain('pushup-vegg');
   expect(ids(plan({ experience: 'ny' }, { push: 'pushup' }), 0)).toContain('pushup');
@@ -186,4 +186,22 @@ test('råd ved to styrkedager på rad, og kondisjon denne uka', () => {
 test('mange slags skiver regnes ut raskt', () => {
   const t = performance.now(), l = buildLoads(10, [0.25, 0.5, 1, 1.25, 2, 2.5, 5, 10, 15, 20].map((kg) => ({ kg, count: 20 })), 1);
   expect(l[0]!.kg).toBe(10); expect(l.at(-1)!.kg).toBe(10 + 20 * 57.5); expect(performance.now() - t).toBeLessThan(1500);
+});
+
+describe('mer trekk hjemme', () => {
+  const home = (a: object) => plan({ places: ['hjemme'], gear: ['manualer'], ...a }).places[0]!.workouts;
+  const push = (l: string[]) => l.some((id) => id.startsWith('pushup'));
+  it('push-ups byttes til trekk for øvre rygg når målet ikke er push-ups', () => {
+    for (const [gear, id] of [[['manualer'], 'skulderbladtrekk'], [['kettlebell'], 'skulderbladtrekk'], [['strikk'], 'dra-fra-hverandre'], [['manualer', 'strikk'], 'dra-fra-hverandre']] as const) for (const w of home({ gear: [...gear] })) {
+      const l = w.rows.map((r) => r.exerciseId); expect(l).toContain(id); expect(push(l)).toBe(false); expect(w.rows.find((r) => r.exerciseId === id)!.targets.sets).toBe(2); expect(w.missing).toEqual([]);
+    }
+  });
+  it('er målet push-ups, viker skulderpress i stedet, og roingen kommer før', () => {
+    for (const w of home({ goal: 'armer' })) { const l = w.rows.map((r) => r.exerciseId); expect(push(l)).toBe(true); expect(l).not.toContain('skulderpress'); expect(l.indexOf('skulderbladtrekk')).toBeGreaterThan(l.indexOf('enarms-roing')); expect(l.length).toBe(7); }
+  });
+  it('bortvalgte øvelser gjelder, og finnes ingen trekkøvelse, blir push-ups stående', () => {
+    const l = home({ avoid: ['skulderbladtrekk'] })[0]!.rows.map((r) => r.exerciseId); expect(l).not.toContain('skulderbladtrekk'); expect(push(l)).toBe(true);
+    expect(home({ gear: ['strikk'], avoid: ['dra-fra-hverandre'] })[0]!.rows.map((r) => r.exerciseId)).toContain('skulderbladtrekk');
+  });
+  it('senteret og «Uten utstyr» er som før', () => { expect(push(plan({ places: ['uten'] }).places[0]!.workouts[0]!.rows.map((r) => r.exerciseId))).toBe(true); });
 });

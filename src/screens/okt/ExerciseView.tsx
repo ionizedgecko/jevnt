@@ -27,8 +27,8 @@ import { goalFor } from '../../logic/plan';
 import { feelOf } from '../../logic/feel';
 import { painNote, propose } from '../../logic/progression';
 import { lightMode, lightSets, suggestSet } from '../../logic/suggest';
-import { bandName, ceiling, hasLoad, isBand, isFree, scaleFor, setupFor, stepWeight } from '../../logic/weights';
-import type { Exercise, Joint, Location, Session, SessionExercise, SetRow, SetType } from '../../types';
+import { bandName, ceiling, hasLoad, isBand, isFree, isSplit, scaleFor, setupFor, stepWeight } from '../../logic/weights';
+import type { Exercise, Joint, Location, Prior, Session, SessionExercise, SetRow, SetType } from '../../types';
 import { PainSheet } from './PainSheet';
 import { SetSheet } from './SetSheet';
 
@@ -44,6 +44,14 @@ export const FIELD: Record<Exclude<Field, 'kg'>, { unit: string; name: string; s
 /** «Gjør vondt» fra en tidligere økt, når jeg ikke har fjernet den. */
 export const markOf = (ex: SessionExercise): { joint: Joint | null } | null => (ex.clearedAt ? null : ex.marked ?? null);
 const inJoint = (j: Joint | null | undefined) => (j ? ` (${j})` : '');
+
+/** Forslaget for øvelsen i dag. Brukes både her og i hvilen. */
+export function proposalToday(session: Session, ex: SessionExercise, exercise: Exercise, loc: Location, history: Partial<Prior>, marked: boolean) {
+  return propose({
+    type: exercise.type, scale: scaleFor(loc, exercise), phase: session.phase, goal: goalFor(ex.targets, session.phase), now: session.startedAt, history: history.past ?? [], slow: ex.targets.slow, steady: STEADY.has(exercise.id), strength: history.strength ?? [], readiness: readinessOf(session.form),
+    pain: marked, cleared: !!ex.clearedAt, chose: ex.chose, reference: history.foreign ? undefined : loc.references[exercise.id], other: history.other, easyWeek: session.easyWeek, arrivedAt: history.arrivedAt,
+  });
+}
 
 interface Props { hideArt: boolean; session: Session; ex: SessionExercise; exercise: Exercise; loc: Location; sets: SetRow[];
   header: ComponentChildren; mini: ComponentChildren; next: { action: string; onClick: () => void; skip?: { action: string; onClick: () => void }; extra?: { action: string; onClick: () => void } };
@@ -80,11 +88,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   const hasKg = hasLoad(exercise, scale), band = isBand(scale);
 
   const marked = ready ? markOf(ex) : ex.clearedAt ? null : history.pain;
-  const readiness = readinessOf(session.form);
-  const proposal = propose({
-    type: exercise.type, scale, phase: session.phase, goal, now: session.startedAt, history: history.past ?? [], slow: ex.targets.slow, steady: STEADY.has(exercise.id), strength: history.strength ?? [], readiness,
-    pain: !!marked, cleared: !!ex.clearedAt, chose: ex.chose, reference: history.foreign ? undefined : loc.references[exercise.id], other: history.other, easyWeek: session.easyWeek, arrivedAt: history.arrivedAt,
-  });
+  const proposal = proposalToday(session, ex, exercise, loc, history, !!marked);
   const sore = soreJoints(session.form, JOINT_LOAD[exercise.id] ?? {});
   const hurting = ex.pain ?? marked;
   /** Alle som er skånsomme nok, med minst belastning øverst. */
@@ -121,7 +125,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
     const type = done?.type ?? draft.type ?? 'arbeid';
     const s = suggestSet({ type: exercise.type, scale, proposal, index: workIndex, current: work.filter((w) => w.order < slot), painAt: ex.pain?.at });
     // En vekt jeg har skrevet inn, følger med til de neste settene.
-    if (carried !== undefined && type === 'arbeid' && !done) s.kg = carried;
+    if (carried !== undefined && type === 'arbeid' && !done) s.kg = proposal.kgs && carried !== null && s.kg !== null ? Math.min(carried, s.kg) : carried;
     const { type: _type, ...typed } = draft;
     const values: SetValues = done ?? { ...s, ...typed };
     if (type === 'arbeid') {
@@ -173,7 +177,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   const nameOf = (r: (typeof rows)[number]) => (r.type === 'arbeid' ? `Sett ${r.number}` : LINE_NAME[r.type]);
   const amountUnit = `${FIELD[amountField].unit}${exercise.perSide ? ' per side' : ''}`;
   const kgName = kgUnit(exercise);
-  const target = (r: (typeof rows)[number]) => !!proposal.orMore && r.type === 'arbeid' && !drafts[r.slot]?.reps && r.values.kg === proposal.kg;
+  const target = (r: (typeof rows)[number]) => !!proposal.orMore && r.type === 'arbeid' && !drafts[r.slot]?.reps && r.values.kg === (proposal.kgs?.[0] ?? proposal.kg);
   const heaviest = hasKg && !band && active === undefined && work.at(-1)?.kg !== null && work.at(-1)?.kg !== undefined && stepWeight(scale, work.at(-1)!.kg!, exercise.type === 'assistert' ? -1 : 1) === work.at(-1)!.kg;
 
   return (
@@ -287,7 +291,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
       </div>
 
       {openedRow?.done && (
-        <SetSheet title={nameOf(openedRow)} set={openedRow.done} phase={session.phase} type={exercise.type} max={ceiling(scale, openedRow.done.kg, goal.max)} stop={hurting ? 'vondt' : session.light || session.easyWeek ? 'lett' : ex.tempo ? 'tempo' : heaviest ? 'tyngst' : null} load={hasKg || openedRow.done.kg !== null ? { name: exercise.equipment === 'strikk' ? 'Strikk' : 'Vekt', text: loadText(exercise, openedRow.done.kg ?? 1) } : null}
+        <SetSheet title={nameOf(openedRow)} set={openedRow.done} phase={session.phase} type={exercise.type} max={ceiling(scale, openedRow.done.kg, goal.max)} stop={hurting ? 'vondt' : session.light || session.easyWeek ? 'lett' : ex.tempo ? 'tempo' : isSplit(scale, work) ? 'hopp' : heaviest ? 'tyngst' : null} load={hasKg || openedRow.done.kg !== null ? { name: exercise.equipment === 'strikk' ? 'Strikk' : 'Vekt', text: loadText(exercise, openedRow.done.kg ?? 1) } : null}
           amount={{ field: amountField, name: FIELD[amountField].name, unit: amountUnit }}
           onEdit={(field) => setEditing({ slot: openedRow.slot, field })} onFeel={(feel) => patchSet(openedRow.done!.id, { feel })} onRemove={() => undo(openedRow.done!)} removeText="Angre settet" onClose={() => setOpened(null)} />
       )}

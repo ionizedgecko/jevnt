@@ -31,13 +31,13 @@ function PlateFields({ name, list, onChange }: { name: string; list: PlateText[]
 }
 
 /** Utstyret hjemme. Ingenting lagres før «Lagre», og gamle økter beholder vektene sine. */
-export function Utstyr() {
+export function Utstyr({ swap }: { /** Åpnes rett på byttene, med denne øvelsen synlig. */ swap?: string }) {
   const v = useLive(async () => ({ loc: (await db.locations.get('hjemme'))!, band: !!(await db.locations.get('uten'))?.band, view: await gearView() }), []);
   const [draft, setDraft] = useState<KitForm | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [changed, setChanged] = useState<Location | null>(null);
   if (!v) return <main />;
-  if (changed) return <Bytte before={changed} />;
+  if (changed || swap) return <Bytte before={changed ?? v.loc} show={swap} />;
   const f = draft ?? formOf(v.loc, v.band), set = (p: Partial<KitForm>) => { setDraft({ ...f, ...p }); setErrors([]); };
   const kit = readKit(f, v.loc);
   const range = (q: Equipment, name: string) => {
@@ -54,7 +54,7 @@ export function Utstyr() {
       if (gearChanges(view.rows, before, view.loc, view.answers).length) { setChanged(before); window.scrollTo(0, 0); } else history.back();
     } };
   const flip = (id: HomeGear, x: boolean) => set({ has: { ...f.has, [id]: x } });
-  const pair = (two: boolean, onPick: (two: boolean) => void, label: string) => <div class="segments" role="group" aria-label={label}>{([false, true] as const).map((t) => <button key={String(t)} aria-pressed={two === t} onClick={() => onPick(t)}>{t ? 'To' : 'Én'}</button>)}</div>;
+  const pair = (two: boolean, onPick: (two: boolean) => void, label: string) => <div class="segments" role="group" aria-label={label}>{([false, true] as const).map((t) => <button key={String(t)} aria-pressed={two === t} onClick={() => onPick(t)}>{two === t && <Icon name="hake" small />}{t ? 'To' : 'Én'}</button>)}</div>;
   const details: Partial<Record<HomeGear, () => preact.ComponentChildren>> = {
     stang: () => <>
       <p class="small muted">{SKIP}</p>
@@ -63,9 +63,9 @@ export function Utstyr() {
       <PlateFields name="Skiver til stangen" list={f.barPlates} onChange={(barPlates) => set({ barPlates })} />
     </>,
     manualer: () => <>
-      <div class="segments wrap" role="group" aria-label="Type manualer">{(Object.keys(KINDS) as (keyof typeof KINDS)[]).map((k) => <button key={k} aria-pressed={f.kind === k} onClick={() => set({ kind: k })}>{KINDS[k]}</button>)}</div>
+      <div class="segments wrap" role="group" aria-label="Type manualer">{(Object.keys(KINDS) as (keyof typeof KINDS)[]).map((k) => <button key={k} aria-pressed={f.kind === k} onClick={() => set({ kind: k })}>{f.kind === k && <Icon name="hake" small />}{KINDS[k]}</button>)}</div>
       <p class="small muted">{SKIP}</p>
-      {f.kind !== 'fast' && <div class="segments" role="group" aria-label="Antall manualer">{([1, 2] as const).map((n) => <button key={n} aria-pressed={f.count === n} onClick={() => set({ count: n })}>{n === 1 ? 'Én manual' : 'To manualer'}</button>)}</div>}
+      {f.kind !== 'fast' && <div class="segments" role="group" aria-label="Antall manualer">{([1, 2] as const).map((n) => <button key={n} aria-pressed={f.count === n} onClick={() => set({ count: n })}>{f.count === n && <Icon name="hake" small />}{n === 1 ? 'Én manual' : 'To manualer'}</button>)}</div>}
       {f.kind === 'skiver' && <>
         <Field label="Ett håndtak veier, med låser (kg)" value={f.handle} onChange={(handle) => set({ handle })} />
         <h3>Skiver til manualene</h3>
@@ -90,7 +90,7 @@ export function Utstyr() {
         <button class="icon" aria-label={`Fjern kettlebell ${n + 1}`} onClick={() => set({ bells: f.bells.filter((_, i) => i !== n) })}><Icon name="lukk" small /></button></div>)}
       <button class="wide" onClick={() => set({ bells: [...f.bells, ''] })}>Legg til kettlebell</button>
     </>,
-    strikk: () => <><p class="small muted">Velg alle du har</p><div class="chips" role="group" aria-label="Strikkene du har">{BANDS.map((b) => <button key={b} aria-pressed={f.bands.includes(b)} onClick={() => set({ bands: f.bands.includes(b) ? f.bands.filter((x) => x !== b) : [...f.bands, b] })}>{b[0]!.toUpperCase() + b.slice(1)}</button>)}</div></>,
+    strikk: () => <><p class="small muted">Velg alle du har</p><div class="chips" role="group" aria-label="Strikkene du har">{BANDS.map((b) => <button key={b} aria-pressed={f.bands.includes(b)} onClick={() => set({ bands: f.bands.includes(b) ? f.bands.filter((x) => x !== b) : [...f.bands, b] })}>{f.bands.includes(b) && <Icon name="hake" small />}{b[0]!.toUpperCase() + b.slice(1)}</button>)}</div></>,
   };
   return (
     <>

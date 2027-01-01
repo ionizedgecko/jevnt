@@ -25,6 +25,8 @@ const ex = (id: string) => KNOWN.get(id)!;
 const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const and = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} og ${l.at(-1)}`);
 
+/** Trekk for øvre rygg, den beste først. Den første trenger strikk. */
+const UPPER_BACK = ['dra-fra-hverandre', 'skulderbladtrekk'];
 const isPush = (id: string) => LADDERS.push.steps.some((s) => s.id === id), isPull = (id: string) => LADDERS.pull.steps.some((s) => s.id === id);
 
 const EXTRA: Record<FocusArea, string[]> = {
@@ -168,6 +170,19 @@ function placePlan(a: Answers, base: BasePlace, loc: Here['loc'], k: Known & { c
     if (at >= 0) for (const r of w.rows) if (isPush(r.exerciseId)) { const to = steps[Math.max(0, r.targets.slow ? at - 1 : at)]!; if (to !== r.exerciseId) { r.exerciseId = to; r.from = to; } }
     if (loc.band && bareAt(loc.id)) for (const r of w.rows) if (r.exerciseId === 'handkle-roing' && !avoid.includes('strikk-roing')) swap(r, 'strikk-roing', 'du har strikk.');
 
+    // Hjemme får øvre rygg en øvelse til. Er målet push-ups, viker skulderpress. Ellers viker push-ups.
+    if (base.id === 'hjemme') {
+      const keep = a.goal === 'armer' && w.rows.some((r) => isPush(r.exerciseId) && !avoid.includes(r.exerciseId));
+      const r = w.rows.find((x) => (keep ? x.exerciseId === 'skulderpress' : isPush(x.exerciseId)));
+      const to = UPPER_BACK.find((id) => gear.includes(ex(id).equipment) && hasGear(id, loc) && !avoid.includes(id) && !ids().includes(id) && !muchOn(id, joints).length);
+      if (r && to) {
+        swap(r, to, `mer trekk for øvre rygg${keep ? ', siden målet er push-ups' : ''}.`); r.targets = { ...r.targets, sets: 2, easySets: 2 };
+        // Roingen er hovedøvelsen for trekk, så den skal komme først.
+        const last = w.rows.findLastIndex((x) => x !== r && partOf(x.exerciseId) === 'Trekk'), now = w.rows.indexOf(r);
+        if (now < last) { w.rows.splice(now, 1); w.rows.splice(last, 0, r); }
+      }
+    }
+
     for (const r of [...w.rows]) {
       const no = avoid.includes(r.exerciseId), lacks = !gear.includes(ex(r.exerciseId).equipment) || !hasGear(r.exerciseId, loc);
       if (!no && !lacks) continue;
@@ -207,7 +222,7 @@ function placePlan(a: Answers, base: BasePlace, loc: Here['loc'], k: Known & { c
     if (limit) {
       const over = () => minutesOf(w, base, 'styrke', k.switchSec) > limit + 3, why = `økten skal vare omtrent ${limit} minutter`;
       if (over() && w.spin) { w.spin = false; out.push(`Spinning: ${why}.`); }
-      const keep = (r: PlanRow) => a.goal === 'armer' && isPull(r.exerciseId);
+      const keep = (r: PlanRow) => a.goal === 'armer' && (isPull(r.exerciseId) || (base.id === 'hjemme' && isPush(r.exerciseId)));
       while (over()) {
         const small = w.rows.filter((r) => !r.focus && !isMain(r)), r = small.filter((x) => !keep(x)).at(-1) ?? small.at(-1);
         if (!r) break;

@@ -79,7 +79,14 @@ export const hasLoad = (e: { equipment: Equipment }, scale: Scale): boolean => e
 const MORE_FIRST = 5;
 /** Øvre grense for reps. Er neste vekt mer enn 20 % tyngre, er den høyere. */
 export function ceiling(scale: Scale, kg: number | null, max: number): number {
-  return kg && 'loads' in scale && scale.whole && stepWeight(scale, kg, 1) > kg * 1.2 + 1e-9 ? max + MORE_FIRST : max;
+  return bigJump(scale, kg) ? max + MORE_FIRST : max;
+}
+/** Neste vekt er mer enn 20 % tyngre, og finnes ikke i mindre trinn. Da byttes ett sett om gangen. */
+export const bigJump = (scale: Scale, kg: number | null): boolean => !!kg && 'loads' in scale && !!scale.whole && stepWeight(scale, kg, 1) > kg * 1.2 + 1e-9;
+/** Settene er delt mellom to vekter med et stort hopp imellom. */
+export function isSplit(scale: Scale, sets: { kg: number | null }[]): boolean {
+  const all = sets.flatMap((s) => (s.kg === null ? [] : [s.kg])), high = Math.max(0, ...all), low = high ? stepWeight(scale, high, -1) : 0;
+  return low < high && bigJump(scale, low) && all.length === sets.length && all.includes(low) && all.every((k) => k === low || k === high);
 }
 export const isFree = (s: Scale): boolean => 'step' in s && !!s.free;
 const LOOSE: Equipment[] = ['stang', 'en manual', 'to manualer', 'kettlebell'];

@@ -2,7 +2,7 @@ import type { ExerciseType, Phase, Readiness, Reference, SetRow } from '../types
 import { easyStartKg, exerciseFeel, mayIncrease } from './feel';
 import { num } from './format';
 import { daysBetween } from './week';
-import { bandName, ceiling, isBand, isFree, roundDown, type Scale, stepWeight } from './weights';
+import { bandName, bigJump, ceiling, isBand, isFree, isSplit, roundDown, type Scale, stepWeight } from './weights';
 
 export interface Goal { sets: number; min: number; max: number }
 
@@ -51,10 +51,12 @@ export interface Input {
   arrivedAt?: number;
 }
 export type Rule = 'første' | 'tidligere' | 'vondt' | 'etter vondt' | 'dårlig' | 'lettere uke' | 'etter bytte' | 'pause28' | 'pause14' | 'lenge' | 'tungt' | 'for tungt' | 'nedsatt' | 'rolig' | 'tredje sett'
-  | 'tilbake' | 'ned ett steg' | 'øk' | 'tyngst' | 'tempo' | 'variant' | 'behold' | 'tungt sist' | 'middels' | 'én til';
+  | 'tilbake' | 'ned ett steg' | 'øk' | 'tyngst' | 'tempo' | 'variant' | 'behold' | 'tungt sist' | 'middels' | 'én til' | 'hopp' | 'hopp tilbake' | 'hopp venter';
 export interface Proposal {
   /** Null når jeg må finne vekten selv, eller øvelsen er uten vekt. */
   kg: number | null;
+  /** Vekten i hvert sett, når settene er delt mellom to vekter. Da er `kg` den letteste. */
+  kgs?: number[];
   /** Reps, meter eller sekunder for hvert arbeidssett. */
   amounts: number[];
   /** Etter en vektøkning er målet «6 eller flere». */
@@ -73,6 +75,11 @@ export interface Proposal {
 }
 
 const MOST_REPS = 20;
+/** Så mange økter går det før en mye tyngre vekt prøves igjen. */
+const WAIT = 4;
+/** Færre reps enn dette med den tyngre vekten betyr at den er for tung ennå. */
+const TOO_FEW = 5;
+const COUNT = ['null', 'én', 'to', 'tre', 'fire', 'fem'];
 /** Målene når tempoet blir roligere på den tyngste vekten. */
 const SLOW = { min: 10, max: 15 };
 /** Målet for ett sett slik det vises, for eksempel «6 eller flere». */
@@ -101,6 +108,17 @@ export function pauseBetween(from: number, to: number, strength: number[]): { da
 
 /** Omtrent 30 % færre reps, når det ikke finnes noe lettere. */
 export const fewerReps = (n: number): number => Math.min(n, Math.max(5, Math.round(n * 0.7)));
+
+/** Et stort hopp i vekt som er i gang: settene med den tyngre vekten, og settene med den gamle. */
+function splitOf(scale: Scale, done: Past, past: Past[]): { low: number; high: number; heavy: Past['sets']; light: Past['sets'] } | null {
+  const all = done.sets.flatMap((s) => (s.kg === null ? [] : [s.kg])), high = Math.max(0, ...all), low = high ? stepWeight(scale, high, -1) : 0;
+  const at = (p: Past, kg: number) => p.sets.filter((s) => s.kg === kg);
+  if (isSplit(scale, done.sets)) return { low, high, heavy: at(done, high), light: at(done, low) };
+  // Stoppet jeg etter de tunge settene, er byttet fortsatt i gang.
+  if (low >= high || !bigJump(scale, low) || all.length !== done.sets.length || at(done, high).length !== all.length || all.length >= done.goal.sets) return null;
+  const before = past.slice(past.indexOf(done) + 1).find((p) => !p.reduced);
+  return before && at(before, low).length ? { low, high, heavy: at(done, high), light: at(before, low) } : null;
+}
 
 const touched = (p: Past) => !!p.pain || !!p.marked;
 
@@ -167,7 +185,8 @@ function decide(i: Input): Proposal {
   }
 
   // Øvelsen kan være gjort før strikkene ble lagt inn, eller med en strikk jeg ikke har lenger.
-  const kg = band ? roundDown(scale, mainKg(done.sets) ?? 0) : mainKg(done.sets);
+  const split = splitOf(scale, done, past), own = split?.light ?? done.sets;
+  const kg = band ? roundDown(scale, mainKg(done.sets) ?? 0) : split?.low ?? mainKg(done.sets);
   const lowest = band && roundDown(scale, 0) === kg;
   /** Er a lettere enn b? For assistert pull-up er mer hjelp lettere. */
   const lighter = (a: number, b: number) => (help ? a > b : a < b);
@@ -177,10 +196,10 @@ function decide(i: Input): Proposal {
     return Array.from({ length: part / 5 }).reduce<number>((k) => stepWeight(scale, k, 1), from);
   };
   // Et sett med lettere vekt enn de andre regnes som under målet.
-  const got = done.sets.map((s) => (kg !== null && s.kg !== null && lighter(s.kg, kg) ? 0 : s[field] ?? 0));
+  const got = own.map((s) => (kg !== null && s.kg !== null && lighter(s.kg, kg) ? 0 : s[field] ?? 0));
   // Reps på en lettere vekt sier ikke at jeg klarer like mange på hovedvekten.
-  const onMain = Math.min(...done.sets.filter((s) => s.kg === kg).map((s) => s[field] ?? 0));
-  const real = done.sets.map((s, n) => (got[n] === 0 ? Math.min(onMain, s[field] ?? 0) : s[field] ?? 0));
+  const onMain = Math.min(...own.filter((s) => s.kg === kg).map((s) => s[field] ?? 0));
+  const real = own.map((s, n) => (got[n] === 0 ? Math.min(onMain, s[field] ?? 0) : s[field] ?? 0));
   const feel = exerciseFeel(done.sets);
   /** Det jeg faktisk gjorde sist. Sett jeg lot være fordi det gjorde vondt, regnes ikke som svake. */
   const held = Array.from({ length: sets }, (_, n) => real[n] ?? (done.pain ? Math.max(...real) : real.at(-1)!));
@@ -204,7 +223,8 @@ function decide(i: Input): Proposal {
     const end = chain.findIndex((p) => !touched(p));
     const hurt = (end < 0 ? chain : chain.slice(0, end)).find((p) => p.pain);
     const weights = hurt?.sets.flatMap((s) => (s.kg === null ? [] : [s.kg])) ?? [];
-    const hurtKg = weights.length ? weights.reduce((a, b) => (lighter(b, a) ? b : a)) : kg;
+    // I et stort hopp var det den tyngre vekten som var ny, så da er den gamle trygg å gå tilbake til.
+    const hurtKg = !weights.length ? kg : hurt && isSplit(scale, hurt.sets) ? Math.max(...weights) : weights.reduce((a, b) => (lighter(b, a) ? b : a));
     let next = kg;
     if (hurt) {
       const low = down(hurtKg, 10);
@@ -232,7 +252,7 @@ function decide(i: Input): Proposal {
   } else if (pause.part) lowering(pause.own ? 'lenge' : pause.part === 20 ? 'pause28' : 'pause14', pause.own ? `${pause.days} dager siden du gjorde øvelsen` : `${pause.days} dager uten styrkeøkt`, pause.part);
   if (done.phase === 'rolig' && feel === 'tungt') lowering('tungt', 'Tungt i rolig start', 10, kg === null ? null : easyStartKg(kg, feel, type, scale));
   // Sett jeg lot være fordi det gjorde vondt, er ikke under målet.
-  const failed = (p: Past) => p.sets.filter((s) => (s[field] ?? 0) < p.goal.min).length * 2 >= (p.pain ? Math.max(p.goal.sets, p.sets.length) : p.sets.length);
+  const failed = (p: Past) => { const l = p === done ? own : p.sets; return l.filter((s) => (s[field] ?? 0) < p.goal.min).length * 2 >= (p.pain ? Math.max(p.goal.sets, l.length) : l.length); };
   const unit = field === 'meters' ? 'meter' : field === 'seconds' ? 'sekunder' : 'reps';
   const normal = past.filter((p) => !p.reduced && p.phase === 'styrke').slice(0, 2);
   // Med den letteste strikken bygges repsene opp igjen i stedet.
@@ -257,6 +277,29 @@ function decide(i: Input): Proposal {
     return { kg, amounts: same, rule: 'tredje sett', alternative, reason: `Rolig start er ferdig: ${keep.toLowerCase()}${goal.sets > done.goal.sets ? `, nå med ${goal.sets} sett` : ''}.` };
   }
 
+  // Er neste vekt mye tyngre, byttes ett sett om gangen, så vekten aldri hopper i alle settene samtidig.
+  const jump = bigJump(scale, kg), above = jump ? stepWeight(scale, kg!, 1) : 0;
+  const light = held.map((n) => Math.min(ceiling(scale, kg, goal.max), Math.max(goal.min, n)));
+  /** Forslaget med `count` tunge sett først. `reps` er det jeg klarte i de tunge settene sist. */
+  const heavyFirst = (count: number, reps: number[], rule: Rule, reason: string): Proposal => {
+    const n = Math.min(count, sets), want = (s: number) => Math.min(goal.max, Math.max(goal.min, reps[s] ?? goal.min));
+    return { kg: n === sets ? above : kg, ...(n === sets ? {} : { kgs: Array.from({ length: sets }, (_, s) => (s < n ? above : kg!)) }), amounts: light.map((l, s) => (s < n ? want(s) : l)), orMore: true, rule, reason, alternative };
+  };
+  const asSets = (n: number) => `${n === 1 ? 'ett sett' : `${COUNT[n] ?? n} sett`} med ${num(above)} kg`;
+  if (split) {
+    const reps = split.heavy.map((s) => s.reps ?? 0), n = reps.length, again = `${asSets(Math.min(n, sets))} en gang til`;
+    if (reps.some((r) => r < Math.min(TOO_FEW, goal.min))) return { kg, amounts: light, rule: 'hopp tilbake', alternative, reason: `${num(above)} kg ble for tungt ennå: tilbake til ${num(kg!)} kg. Prøv igjen tidligst etter ${COUNT[WAIT]} økter.` };
+    if (i.readiness === 'middels') return heavyFirst(n, reps, 'middels', `Middels dagsform: ${again}.`);
+    if (reps.some((r) => r < goal.min)) return heavyFirst(n, reps, 'hopp', `Ikke ${goal.min} reps ennå: ${again}.`);
+    if (feel === 'tungt') return heavyFirst(n, reps, 'hopp', `Tungt sist: ${again}.`);
+    return n + 1 >= sets ? heavyFirst(sets, reps, 'øk', `Det gikk bra: nå ${num(above)} kg i alle settene. Ta gjerne flere reps, så lenge du har 2–3 igjen.`)
+      : heavyFirst(n + 1, reps, 'hopp', `Det gikk bra: nå ${asSets(n + 1)}. Ta så mange reps som går med 2–3 igjen.`);
+  }
+  /** Så mange økter det er igjen før den tyngre vekten prøves på nytt. */
+  const bad = jump ? past.findIndex((p) => p.sets.some((s) => s.kg !== null && s.kg >= above && (!!p.pain || (s.reps ?? 0) < Math.min(TOO_FEW, goal.min)))) : -1;
+  const wait = bad < 0 ? 0 : Math.max(0, WAIT - past.slice(0, bad).filter((p) => !p.reduced).length);
+  const FIRST = 'Stort hopp til neste vekt. Prøv den i ett sett først.';
+
   // 3. Valget jeg tok fordi øvelsen sto stille.
   if (i.chose === 'ned' && kg !== null) return { kg: stepWeight(scale, kg, help ? 1 : -1), amounts: same, rule: 'ned ett steg', alternative, reason: `${band ? 'Lettere strikk' : `Ett steg ${help ? 'mer hjelp' : 'ned'}`} for å bygge opp igjen.` };
 
@@ -265,7 +308,8 @@ function decide(i: Input): Proposal {
   const harder = kg === null ? null : stepWeight(scale, kg, help ? -1 : 1);
   // 4. Etter en pause: Lett gir ett steg per økt, til jeg er tilbake på gammel vekt.
   const old = !middling && feel === 'lett' ? weightBeforePause(past, strength, lighter, i.reference) : null;
-  if (old !== null && harder !== null && harder !== kg && !lighter(old, harder)) {
+  if (old !== null && harder !== null && harder !== kg && !lighter(old, harder) && !wait) {
+    if (jump) return heavyFirst(1, [], 'hopp', FIRST);
     return { kg: harder, amounts: held, rule: 'tilbake', alternative, ...(past.find((p) => mainKg(p.sets) === harder)?.tempo && stepWeight(scale, harder, help ? -1 : 1) === harder ? { tempo: true } : {}), reason: `Lett etter pausen: ett steg ${help ? 'mindre hjelp' : 'opp'} mot ${named(old)}, samme ${unit}.` };
   }
 
@@ -286,6 +330,8 @@ function decide(i: Input): Proposal {
       if (!mayIncrease(got, done.goal.sets, top, feel)) return { kg, amounts: held, rule: 'behold', reason: `Alle settene nådde målet, men det var tungt: ${hold}.`, alternative };
       if (middling) return { kg, amounts: held, rule: 'middels', reason: `Middels dagsform: ${hold}.`, alternative };
       if (slow) return { kg, amounts: held, rule: 'variant', variant: !i.chose, alternative, reason: `${slowMax} rolige reps i alle settene${i.chose ? `: ${hold}` : '. Nå er det på tide med en tyngre variant'}.` };
+      if (jump && wait) return { kg, amounts: light, rule: 'hopp venter', alternative, reason: `${num(above)} kg ${past[bad]!.pain ? 'gjorde vondt' : 'ble for tungt'} sist. Hold ${num(kg!)} kg i ${wait === 1 ? 'denne økten' : `${COUNT[wait]} økter til`} før du prøver igjen.` };
+      if (jump) return heavyFirst(1, [], 'hopp', FIRST);
       if (!heaviest) {
         return { kg: harder, amounts: fill(goal.min), rule: 'øk', orMore: field === 'reps', alternative, reason: `Alle settene nådde ${most} ${unit}: ${help ? 'mindre hjelp' : band ? 'neste strikk' : 'mer vekt'}.${field === 'reps' ? ' Ta gjerne flere, så lenge du har omtrent 2 igjen.' : ''}` };
       }
@@ -318,7 +364,7 @@ function decide(i: Input): Proposal {
     return { kg, amounts, rule: 'én til', reason: `${keep}. Prøv ${amounts[weakest]} reps i sett ${weakest + 1}.`, alternative };
   })();
   if (slow) next.tempo = true;
-  const moving = next.rule === 'øk' || next.rule === 'tempo' || next.rule === 'variant';
+  const moving = next.rule === 'øk' || next.rule === 'tempo' || next.rule === 'variant' || next.rule === 'hopp' || next.rule === 'hopp venter';
   return !i.steady && !middling && !i.chose && !moving && !(band && heaviest) && standsStill(past, field) ? { ...next, stuck: true } : next;
 }
 
@@ -348,6 +394,8 @@ export function standsStill(past: Past[], field: 'reps' | 'meters' | 'seconds'):
     if (p.chose) return false;
   }
   if (run.length < 3 || run.some((p) => mainKg(p.sets) !== mainKg(run[0]!.sets) || !!p.tempo !== !!run[0]!.tempo)) return false;
+  // Byttes vekten ett sett om gangen, blir det færre reps i alt uten at øvelsen står stille.
+  if (run.some((p) => (p.sets[0]?.kg ?? 0) > (p.sets.at(-1)?.kg ?? 0) * 1.2)) return false;
   const total = (p: Past) => p.sets.reduce((sum, s) => sum + (s[field] ?? 0), 0);
   return run.slice(0, 2).every((p) => total(p) <= total(run[2]!));
 }

@@ -4,7 +4,7 @@ const ALL: Equipment[] = ['maskin', 'kabel', 'en manual', 'to manualer', 'stang'
 /** Utstyret som finnes på hvert sted. Et sted som ikke står her, har bare kroppsvekt. */
 const AT: Record<string, Equipment[]> = { senter: ALL, hjemme: ['en manual', 'to manualer', 'stang', 'kropp', 'kettlebell', 'kabel', 'strikk'] };
 
-type Place = Pick<Location, 'id'> & Partial<Pick<Location, 'has' | 'dumbbells' | 'band' | 'hand'>>;
+type Place = Pick<Location, 'id'> & Partial<Pick<Location, 'noBar' | 'has' | 'dumbbells' | 'band' | 'hand'>>;
 const twoHands = (p: Place): boolean => (p.hand ? (p.hand.kind === 'fast' ? !p.hand.list.length || p.hand.list.some((x) => x.two) : p.hand.two) : p.dumbbells?.count !== 1);
 /** Utstyret på stedet. Hjemme følger det svarene mine, når jeg har svart. */
 export function equipmentAt(place: string | Place): Equipment[] {
@@ -21,10 +21,11 @@ export const sameEverywhere = (e: { equipment: Equipment }): boolean => e.equipm
 
 /** Øvelser uten vekter som likevel trenger noe. */
 const NEEDS: Record<string, HomeGear> = { manualpress: 'benk', 'hip-thrust': 'benk', heng: 'pullupstang', 'skulderblad-heng': 'pullupstang', senkefase: 'pullupstang', pullup: 'pullupstang', 'skra-manualpress': 'justerbar' };
-/** Har stedet benken eller pull-up-stangen øvelsen trenger? Det jeg ikke har svart på, regnes som at det finnes, bortsett fra justerbar benk. */
+export const needsBar = (exerciseId: string): boolean => NEEDS[exerciseId] === 'pullupstang';
+/** Har stedet benken eller pull-up-stangen øvelsen trenger? Det jeg ikke har svart på, regnes som at det finnes, bortsett fra justerbar benk. Et senter har stang til jeg sier noe annet. */
 export function hasGear(exerciseId: string, loc: Place): boolean {
   const need = NEEDS[exerciseId];
-  return !need || (!bareAt(loc.id) && (loc.id === 'senter' || (need === 'justerbar' ? loc.has?.justerbar === true : loc.has?.[need] !== false || (need === 'benk' && loc.has?.justerbar === true))));
+  return !need || (!bareAt(loc.id) && (loc.id === 'senter' ? need !== 'pullupstang' || !loc.noBar : (need === 'justerbar' ? loc.has?.justerbar === true : loc.has?.[need] !== false || (need === 'benk' && loc.has?.justerbar === true))));
 }
 
 const ORDER = ['senter', 'hjemme', 'uten'];

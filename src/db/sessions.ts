@@ -144,7 +144,7 @@ export async function completeSet(session: Session, ex: SessionExercise, slot: n
       ...row(id), sessionId: session.id, sessionExerciseId: ex.id, exerciseId: ex.exerciseId, locationId: session.locationId,
       order: slot, type, ...values, rir: null, feel: null, completedAt: now,
     });
-    await patchSession(session.id, { restEndsAt: type === 'oppvarming' ? null : now + ex.targets.restSec * 1000 });
+    await patchSession(session.id, { restEndsAt: type === 'oppvarming' ? null : now + ex.targets.restSec * 1000, ...(session.hold ? { hold: null } : {}) });
   });
 }
 
@@ -329,7 +329,7 @@ async function closeSession(id: string, counts: boolean): Promise<void> {
     if (!s || s.status !== 'aktiv') return;
     const now = Date.now();
     await patchSession(id, {
-      status: 'fullført', endedAt: now, restEndsAt: null, ...(counts ? {} : { uncounted: true }),
+      status: 'fullført', endedAt: now, restEndsAt: null, ...(s.hold ? { hold: null } : {}), ...(counts ? {} : { uncounted: true }),
       ...(s.cardio ? { cardio: s.kind === 'kondisjon' || hasCardio(s.cardio, now) ? closeCardio(s.cardio, now) : null } : {}),
     });
     await db.sessionExercises.where('sessionId').equals(id).modify((e) => { delete e.prior; });

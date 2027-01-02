@@ -20,8 +20,10 @@ export interface PathStep {
   help?: number;
   /** Vekten følger de vanlige reglene. «mer»: to vekttrinn tyngre enn på trinnet før. */
   load?: 'vanlig' | 'mer';
-  /** Bare der maskinene ikke finnes. */
+  /** Krever en stang som sitter fast. */
   bar?: boolean;
+  /** Bare når senteret ikke har stang. */
+  noBar?: boolean;
 }
 export interface Path {
   id: PathId; name: string;
@@ -41,7 +43,7 @@ export interface Path {
 }
 
 const t = (sets: number, min: number, max: number, restSec: number): Targets => ({ sets, min, max, restSec, easySets: Math.min(2, sets), easyMin: min, easyMax: max });
-type Extra = Partial<Pick<PathStep, 'goalText' | 'did' | 'once' | 'hold' | 'help' | 'load' | 'bar'>> & { side?: boolean };
+type Extra = Partial<Pick<PathStep, 'goalText' | 'did' | 'once' | 'hold' | 'help' | 'load' | 'bar' | 'noBar'>> & { side?: boolean };
 const reps = (key: string, exerciseId: string, name: string, targets: Targets, goal: number, { side, ...x }: Extra = {}): PathStep => ({ key, exerciseId, name, did: name, targets, goal, goalText: `${targets.sets} × ${goal}${side ? ' per side' : ''}`, ...x });
 const sek = (key: string, exerciseId: string, name: string, min: number, goal: number, { side, ...x }: Extra = {}): PathStep => ({ key, exerciseId, name, did: `${name} i ${goal} sekunder`, targets: t(2, min, goal, 45), goal, goalText: `2 × ${goal} sekunder${side ? ' per side' : ''}`, ...x });
 const SIDE = { side: true }, FIRST = { once: true, goalText: 'Din første, med god kontroll' };
@@ -58,6 +60,7 @@ export const PATHS: Path[] = [
   { id: 'pullup', name: 'Veien til første pull-up', short: 'Pull-up', part: 'Trekk', keep: true, muscles: [], spots: { 'senter-a': ['nedtrekk'], 'senter-b': ['assistert-pullup'], 'hjemme-b': ['skulderpress', 'skulderpress-kettlebell', 'skulderpress-strikk', 'sidehev'] },
     note: 'Stangen må sitte fast og tåle kroppsvekten din. Velg grepet som er best for fingre, håndledd og skuldre.', steps: [
       pull('nedtrekk', 'nedtrekk', 10, { load: 'vanlig' }), pull('assistert-pullup', 'assistert pull-up', 6, { load: 'vanlig', help: 15, goalText: '3 × 6 med 15 kg hjelp eller mindre', did: 'assistert pull-up med lite hjelp' }),
+      ...[10, 5].map((kg) => ({ ...pull('assistert-pullup', `assistert pull-up med ${kg} kg hjelp`, 6, { load: 'vanlig', help: kg, noBar: true, goalText: `3 × 6 med ${kg} kg hjelp eller mindre` }), key: `assistert-${kg}` })),
       pull('heng', 'heng i stangen', 20, { bar: true, goalText: '2 × 20 sekunder', did: 'å henge i stangen i 20 sekunder' }), pull('skulderblad-heng', 'skulderblad ned i heng', 8, { bar: true }),
       pull('senkefase', 'rolig senkefase', 5, { goalText: '2 × 5, med 5 sekunder ned' }), pull('pullup', 'pull-up eller chin-up', 1, { ...FIRST, did: 'din første pull-up' })] },
   { id: 'planke', name: 'Veien til planke i ett minutt', short: 'Planke', part: 'Mage', muscles: ['mage'], spots: { 'senter-b': ['pallof', 'dead-bug'], 'hjemme-a': ['dead-bug'], 'hjemme-b': ['dead-bug'], 'uten-a': ['dead-bug'], 'uten-b': ['sideplanke-kne'] },

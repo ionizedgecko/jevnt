@@ -5,6 +5,7 @@ import { EndDateSheet } from '../../components/EndDate';
 import { Sheet } from '../../components/Sheet';
 import { Switch } from '../../components/Switch';
 import { ABOUT } from '../../data/about';
+import { READY_CHOICES, READY_SEC } from '../../logic/hold';
 import { SWITCH_CHOICES, SWITCH_SEC } from '../../logic/routine';
 import { download } from '../../components/share';
 import { signal, unlockAudio, type VibrationResult } from '../../components/signal';
@@ -103,6 +104,10 @@ export function Mer() {
         <div><h3 id="byttetid">Byttetid i oppvarming og tøying</h3><p class="small muted">Tid til å bytte side eller gjøre klar neste øvelse.</p></div>
         <div class="segments" role="group" aria-labelledby="byttetid">
           {SWITCH_CHOICES.map((s) => <button key={s} aria-pressed={s === (settings.switchSec ?? SWITCH_SEC)} onClick={() => set({ switchSec: s })}>{s} sek</button>)}
+        </div>
+        <div><h3 id="klartid">Klar til øvelser på tid</h3><p class="small muted">Tid til å komme på plass før klokken teller, for eksempel i planke.</p></div>
+        <div class="segments" role="group" aria-labelledby="klartid">
+          {READY_CHOICES.map((s) => <button key={s} aria-pressed={s === (settings.readySec ?? READY_SEC)} onClick={() => set({ readySec: s })}>{s} sek</button>)}
         </div>
       </section>
 

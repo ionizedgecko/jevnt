@@ -186,7 +186,7 @@ export const GUIDES: Record<string, Guide> = {
   'planke-kne': g(['Legg underarmene i gulvet, med albuene under skuldrene.', 'Flytt knærne bakover til kroppen er rett fra kne til skulder.', 'Stram magen og setet lett, og hold.', 'Senk hoften rolig når tiden er ute.'],
     'Rumpa stikker opp, så magen slipper å jobbe.', 'Knær: Legg en pute under, eller bruk benk. Skuldre: Gå tilbake til benk.'),
   planke: g(['Legg underarmene i gulvet, med albuene under skuldrene.', 'Strekk ut ett bein om gangen, og stå på tærne.', 'Stram magen og setet, og hold.', 'Sett knærne i gulvet når tiden er ute.'],
-    'Hoften synker, så du kjenner det i korsryggen.', 'Skuldre eller tær: Bruk planke fra knærne. Ikke hold lenger enn 60 sekunder.'),
+    'Hoften synker, så du kjenner det i korsryggen.', 'Skuldre eller tær: Bruk planke på knærne. Ikke hold lenger enn 60 sekunder.'),
   'hofteloft-pause': g(['Ligg på ryggen med bøyde knær og føttene i gulvet.', 'Press hælene ned, og løft hoften.', 'Hold i 3 sekunder med setet stramt.', 'Senk rolig.'],
     'Korsryggen svaier på toppen i stedet for at setet jobber.', 'Krampe bak i låret: Flytt hælene litt nærmere. Rygg: Løft lavere.'),
   'hofteloft-mest-ett': g(['Ligg på ryggen med den ene foten nær setet.', 'Sett hælen på den andre foten lenger frem.', 'Press mest med foten som er nær, og løft hoften.', 'Senk rolig. Gjør ferdig én side før du bytter.'],

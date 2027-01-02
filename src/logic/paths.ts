@@ -2,6 +2,7 @@ import { EXERCISES } from '../data/exercises';
 import { MOST_PATHS, type Path, PATHS, pathOf, type PathStep } from '../data/paths';
 import type { Location, PathId, PathState, Readiness, Stage, Targets, TemplateExercise } from '../types';
 import { canDo } from './gear';
+import { needsBar } from './place';
 import { partOf } from './joints';
 import type { Proposal } from './progression';
 
@@ -16,9 +17,25 @@ export const stepAt = (p: Path, key: string | null | undefined): PathStep | unde
 const order = (p: Path, key: string) => p.steps.findIndex((s) => s.key === key);
 export const active = (list: PathState[] | undefined): PathState[] => (list ?? []).filter((s) => !s.ended);
 
+const barless = (loc: Loc): boolean => loc.id === 'senter' && !!loc.noBar;
 /** Trinnene som kan gjøres på stedet. Trinn i kondisjon går overalt. */
 export function stepsHere(p: Path, loc: Loc): PathStep[] {
-  return p.steps.filter((s) => s.exerciseId === null || (canDo(s.exerciseId, loc) && !(s.bar && loc.id === 'senter')));
+  return p.steps.filter((s) => s.exerciseId === null || (canDo(s.exerciseId, loc) && (!s.noBar || barless(loc))));
+}
+/** Trinnene som vises. De ekstra med mindre hjelp er bare med når senteret ikke har stang. */
+export const shownSteps = (p: Path, locs: Loc[], step?: string): PathStep[] => p.steps.filter((s) => !s.noBar || s.key === step || locs.some(barless));
+/** Går rett over på neste trinn, uten å prøve det i ett sett først. */
+export const goesStraight = (p: Path, to: PathStep): boolean => !!p.cardio || to.load === 'mer' || !!to.noBar;
+/** Trinnet og målet når senteret får eller mister stangen. `here` er stedene der veien er med. */
+export function settleBar(s: PathState, here: Loc[]): PathState {
+  const p = pathOf(s.id), can = (k: string | null | undefined) => here.some((l) => stepsHere(p, l).some((x) => x.key === k));
+  if (s.id !== 'pullup' || !here.length) return s;
+  const back = (k: string) => (stepAt(p, k)?.noBar && !here.some(barless) ? 'assistert-pullup' : k);
+  let out = s;
+  if (s.tryAt != null && !can(s.next)) out = { ...out, tryAt: null, next: null };
+  if (back(s.step) !== s.step) out = { ...out, step: back(s.step) };
+  else if (!can(s.step) && here.some(barless) && needsBar(stepAt(p, s.step)?.exerciseId ?? '')) out = { ...out, step: 'assistert-10', tryAt: null, next: null, laterAt: null };
+  return back(s.goal) !== s.goal ? { ...out, goal: 'pullup' } : out;
 }
 /** Neste trinn på stedet, opp til målet. Øvelser jeg ikke vil ha, hoppes over. */
 export function nextStep(p: Path, s: Pick<PathState, 'step' | 'goal'>, loc: Loc, avoid: string[] = []): PathStep | undefined {
@@ -115,9 +132,13 @@ export function rowAt<T extends TemplateExercise>(r: T, s: Pick<PathState, 'id' 
   if (!step?.exerciseId || !onPath(r, s.id)) return r;
   // Push-ups i rolig tempo ligger alltid ett trinn under, med sine egne mål.
   if (r.slow) { const low = p.steps[Math.max(0, p.steps.indexOf(step) - 1)]!.exerciseId!; return low === r.exerciseId ? r : { ...r, exerciseId: low }; }
-  if (!stepsHere(p, loc).includes(step)) return r;
+  if (!stepsHere(p, loc).includes(step)) {
+    // Veien er på et trinn med stang et annet sted. Her fortsetter assistert pull-up.
+    const low = barless(loc) && needsBar(r.exerciseId) ? stepBelow(p, step.key, loc) : undefined;
+    return low ? { ...r, ...plain(low.targets), exerciseId: low.exerciseId! } : r;
+  }
   if (r.exerciseId === step.exerciseId && (p.keep || (r.min === step.targets.min && r.max === step.targets.max))) return r;
-  return { ...r, ...plain(step.targets), ...(p.keep ? { sets: Math.max(r.sets, step.targets.sets) } : {}), exerciseId: step.exerciseId };
+  return { ...r, ...plain(step.targets), ...(p.id === 'pushup' ? { sets: Math.max(r.sets, step.targets.sets) } : {}), exerciseId: step.exerciseId };
 }
 /** Raden når jeg begynner på veien. Det som sto der, huskes. */
 export function joinRow<T extends TemplateExercise>(r: T, s: Pick<PathState, 'id' | 'step'>, loc: Loc): T {
@@ -159,7 +180,7 @@ export function spotsIn(p: Path, step: PathStep, rows: TemplateExercise[], other
 }
 
 /** Trinnet programmet alt er på, for push-ups og pull-ups. Det høyeste gjelder. */
-export const stepInProgram = (p: Path, rows: Pick<TemplateExercise, 'exerciseId' | 'slow'>[]): PathStep | undefined => (p.keep ? p.steps.findLast((s) => rows.some((r) => r.exerciseId === s.exerciseId && !r.slow)) : undefined);
+export const stepInProgram = (p: Path, rows: Pick<TemplateExercise, 'exerciseId' | 'slow'>[]): PathStep | undefined => (p.keep ? p.steps.findLast((s) => !s.noBar && rows.some((r) => r.exerciseId === s.exerciseId && !r.slow)) : undefined);
 
 /** Legger trinnene inn i øvelsene for økten. Prøver jeg neste trinn, tar det de første settene, så økten ikke blir lengre. */
 export function expand(items: TemplateExercise[], states: PathState[] | undefined, tries: Partial<Record<PathId, number>>, off: boolean): TemplateExercise[] {
@@ -200,7 +221,7 @@ export function forStep(p: Proposal, on: Stage | undefined, lastKg: number | nul
     if (step.hold && lastKg !== null) out.kg = lastKg;
     out.rule = 'behold'; out.reason = `Du når målet på trinnet: ${step.goalText}.`;
   }
-  if (on.trying) return { ...out, orMore: true, ...(p.rule === 'første' ? { reason: 'Nytt trinn. Ta det rolig, og stopp mens du fortsatt har litt igjen.' } : {}) };
+  if (on.trying) return { ...out, orMore: true, ...(p.rule === 'første' ? { reason: 'Ta det rolig, og stopp mens du fortsatt har litt igjen.' } : {}) };
   const next = on.next ? stepAt(path, on.next) : undefined;
   if (!next || !['behold', 'én til', 'tungt sist'].includes(out.rule)) return out;
   // Samme øvelse på begge trinnene: de første settene går litt lenger.
@@ -228,6 +249,6 @@ export function balanceRounds(b: { step: string; next?: string; tries?: number }
 }
 /** «Trinn 2 av 6» slik det telles på stedet. */
 export function stepNumber(p: Path, key: string, loc: Loc | Location): string {
-  const here = stepsHere(p, loc), list = here.some((s) => s.key === key) ? here : p.steps;
+  const here = stepsHere(p, loc), list = here.some((s) => s.key === key) ? here : shownSteps(p, [loc], key);
   return `Trinn ${list.findIndex((s) => s.key === key) + 1} av ${list.length}`;
 }

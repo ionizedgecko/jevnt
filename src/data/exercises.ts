@@ -85,7 +85,7 @@ export const EXERCISES: Def[] = [
   // Trinn for trinn
   e('planke-hoy', 'Planke mot høy benk', 'mage', ['skuldre'], 'kropp', 'Hold kroppen rett fra hode til hæl.', ['planke-lav'], 'tid'),
   e('planke-lav', 'Planke mot lav benk', 'mage', ['skuldre'], 'kropp', 'Hold kroppen rett, og ikke la hoften synke.', ['planke-hoy', 'planke-kne'], 'tid'),
-  e('planke-kne', 'Planke fra knærne', 'mage', ['skuldre'], 'kropp', 'Hold kroppen rett fra kne til skulder.', ['planke-lav', 'planke'], 'tid'),
+  e('planke-kne', 'Planke på knærne', 'mage', ['skuldre'], 'kropp', 'Hold kroppen rett fra kne til skulder.', ['planke-lav', 'planke'], 'tid'),
   e('planke', 'Planke på tærne', 'mage', ['skuldre'], 'kropp', 'Hold kroppen rett fra hode til hæl.', ['planke-kne'], 'tid'),
   e('hofteloft-pause', 'Hofteløft med pause på toppen', 'sete', ['bakside lår'], 'kropp', 'Hold 3 sekunder på toppen i hver rep.', ['glute-bridge-gulv', 'hofteloft-mest-ett']),
   e('hofteloft-mest-ett', 'Hofteløft med mest vekt på ett bein', 'sete', ['bakside lår'], 'kropp', 'Det fremste beinet hjelper bare litt.', ['hofteloft-pause'], 'kroppsvekt', true),

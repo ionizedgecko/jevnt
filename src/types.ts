@@ -111,6 +111,19 @@ export interface Cardio {
   /** Trapper: trinnet på veien, og om jeg gikk uten pause. */
   stairs?: { step: string; ok: boolean | null };
 }
+/** Klokken på et sett som går på tid. Lagres, så tiden er riktig etter at appen har vært i bakgrunnen eller lukket. */
+export interface HoldRun { ex: string; exerciseId: string; slot: number; goal: number; cap: number;
+  /** Samme tid på hver side. `side` er siden jeg er på, og `first` er tiden på den første. */
+  sides: boolean; side: 0 | 1; first?: number;
+  stage: 'klar' | 'aktiv' | 'ferdig';
+  /** Når klokken starter, eller startet. Null når den venter på meg. */
+  at: number | null;
+  /** Sekundene jeg får til å gjøre meg klar. */
+  wait: number;
+  /** Signalet for målet er gitt. */
+  reached?: boolean;
+  /** Tiden som ble målt. */
+  sec?: number }
 export interface Session extends Row {
   locationId: string; workoutId: string | null; name: string;
   startedAt: number; endedAt: number | null;
@@ -127,6 +140,7 @@ export interface Session extends Row {
   /** Delen av økten som vises. */
   part?: RoutinePart | 'styrke';
   run?: RoutineRun | null;
+  hold?: HoldRun | null;
   stretch?: StretchPlan;
   /** «Lang økt». Teller som en vanlig økt. */
   long?: boolean;
@@ -297,6 +311,8 @@ export interface Location extends Row {
   band?: boolean;
   /** Ekstra øvelser jeg har valgt i «Lang økt», per økt. Mangler økten, brukes standarden. */
   extras?: Record<string, string[]>;
+  /** Senteret har ingen stang til pull-up. Da fortsetter veien med assistert pull-up med mindre hjelp. */
+  noBar?: boolean;
   /** Tilbudet om pull-up-trinn er besvart. */
   pullAsked?: boolean;
 }
@@ -342,7 +358,9 @@ export interface Settings extends Row {
   form?: (Form & { date: string }) | null;
   sound: boolean; vibration: boolean;
   /** Sekunder mellom stegene i oppvarming og tøying. Mangler den, brukes standarden. */
-  switchSec?: number; theme: 'mørk' | 'lys';
+  switchSec?: number;
+  /** Sekunder til å komme på plass før klokken på en øvelse starter. Mangler den, brukes standarden. */
+  readySec?: number; theme: 'mørk' | 'lys';
   /** Om egne bilder skal være med i sikkerhetskopien. Mangler den, er de med. */
   backupImages?: boolean;
   /** Skjuler tegninger og egne bilder under økten. Forklaringen kan fortsatt åpnes. */

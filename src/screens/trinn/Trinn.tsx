@@ -9,9 +9,9 @@ import { Switch } from '../../components/Switch';
 import { atPlace, lower } from '../../components/text';
 import { TRAPPER } from '../../data/moves';
 import { type Path, PATHS, type PathStep } from '../../data/paths';
-import { endPath, followPath, pathList, type PathPlace, type PathView, pathView, setPathGoal, setPathStep } from '../../db/paths';
+import { endPath, setBarAt, followPath, pathList, type PathPlace, type PathView, pathView, setPathGoal, setPathStep } from '../../db/paths';
 import { careTips } from '../../logic/joints';
-import { active, blocked, spotsIn, stepAt, stepNumber, stepsHere } from '../../logic/paths';
+import { active, blocked, shownSteps, spotsIn, stepAt, stepNumber, stepsHere } from '../../logic/paths';
 import type { Exercise, PathId } from '../../types';
 
 const day = (t: number) => new Date(t).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -35,7 +35,7 @@ function AllPaths() {
       {v.mine.length > 0 && <section class="group"><h2>Mine veier</h2><ul class="list end">{v.mine.map((m) => row(m.path, `${stepNumber(m.path, m.step.key, m.places[0] ?? { id: 'senter' })}: ${m.step.name}`))}</ul></section>}
       <section class="group">
         {v.mine.length > 0 && <h2>Andre veier</h2>}
-        <ul class="list end">{[...v.others].sort((a, b) => Number(wished(b)) - Number(wished(a))).map((p) => row(p, `${p.steps.length} trinn${p.cardio ? ', utenom styrkeøkten' : ''}`))}</ul>
+        <ul class="list end">{[...v.others].sort((a, b) => Number(wished(b)) - Number(wished(a))).map((p) => row(p, `${p.steps.filter((s) => !s.noBar).length} trinn${p.cardio ? ', utenom styrkeøkten' : ''}`))}</ul>
       </section>
       <p class="small muted">Du kan følge opptil tre veier, én for hver del av kroppen. Alle mål er like gode, og ingen av dem har en frist.</p>
     </main>
@@ -80,8 +80,9 @@ function Following({ v, onAdd }: { v: PathView; onAdd: () => void }) {
         {!inUse && <div class="notice stack"><p>Trinnet er ikke i programmet nå.</p><button disabled={busy} onClick={onAdd}>Legg til i programmet</button></div>}
         {state.tryAt != null && next ? <p class="soft">Du prøver {next.name} i {run.tries === 1 ? 'ett sett' : `${run.tries} sett`}. Går det bra, tas ett sett til neste gang.</p>
           : !ask && !met && <p class="soft">{step.once ? 'Én rep med god kontroll er nok.' : 'Når målet på trinnet er nådd i to økter på rad, uten «Tungt» eller «Gjør vondt», foreslår appen neste trinn.'}{run.run === 1 && !step.once ? ' Det er nådd i én økt.' : ''}</p>}
-        <ol class="path" aria-label="Trinnene">{path.steps.map((s, n) => <StepRow key={s.key} v={v} step={s} n={n} tags={tags(s)} current={s.key === step.key} />)}</ol>
+        <ol class="path" aria-label="Trinnene">{shown(v).map((s, n) => <StepRow key={s.key} v={v} step={s} n={n} tags={tags(s)} current={s.key === step.key} />)}</ol>
         {path.note && <p class="small soft">{path.note}</p>}
+        <BarSwitch v={v} />
         {path.cardio ? <button class="wide" onClick={() => go('kondisjon')}>Til Kondisjon</button> : places.length > 0 && <p class="small muted">Trinnet er med {places.map(atPlace).join(' og ')}.</p>}
         {busy && <p class="small muted">{ON_GOING}</p>}
         <div class="stack">
@@ -94,13 +95,13 @@ function Following({ v, onAdd }: { v: PathView; onAdd: () => void }) {
       {panel === 'mål' && (
         <Sheet title="Hvilket trinn er målet ditt?" onClose={close}>
           <p class="soft small">Alle trinnene er like gode mål.</p>
-          <ul class="list choices">{path.steps.filter((s) => order(s.key) >= order(step.key)).map((s) => <li key={s.key}><button class="item" aria-pressed={s.key === state.goal} onClick={async () => { await setPathGoal(path.id, s.key); close(); }}><span>{cap(s.name)}<small>{s.goalText}</small></span>{s.key === state.goal && <Icon name="hake" />}</button></li>)}</ul>
+          <ul class="list choices">{shown(v).filter((s) => order(s.key) >= order(step.key)).map((s) => <li key={s.key}><button class="item" aria-pressed={s.key === state.goal} onClick={async () => { await setPathGoal(path.id, s.key); close(); }}><span>{cap(s.name)}<small>{s.goalText}</small></span>{s.key === state.goal && <Icon name="hake" />}</button></li>)}</ul>
         </Sheet>
       )}
       {panel === 'trinn' && (
         <Sheet title="Velg trinn" onClose={close}>
           <p class="soft small">Velg det første du klarer med god kontroll. Øvelsen byttes fra neste økt.</p>
-          <ul class="list choices">{path.steps.map((s) => { const no = lacks(v, s, places.length ? v.places.filter((x) => places.some((l) => l.id === x.loc.id)) : v.places); return <li key={s.key}>{no ? <div class="item off"><span>{cap(s.name)}<small>{no}</small></span></div> : <button class="item" aria-pressed={s.key === step.key} onClick={async () => { if (s.key !== step.key) await setPathStep(path.id, s.key); close(); }}><span>{cap(s.name)}<small>{s.goalText}</small></span>{s.key === step.key && <Icon name="hake" />}</button>}</li>; })}</ul>
+          <ul class="list choices">{shown(v).map((s) => { const no = lacks(v, s, places.length ? v.places.filter((x) => places.some((l) => l.id === x.loc.id)) : v.places); return <li key={s.key}>{no ? <div class="item off"><span>{cap(s.name)}<small>{no}</small></span></div> : <button class="item" aria-pressed={s.key === step.key} onClick={async () => { if (s.key !== step.key) await setPathStep(path.id, s.key); close(); }}><span>{cap(s.name)}<small>{s.goalText}</small></span>{s.key === step.key && <Icon name="hake" />}</button>}</li>; })}</ul>
         </Sheet>
       )}
       {panel === 'slutt' && (
@@ -120,6 +121,13 @@ function lacks(v: PathView, s: PathStep, places: PathPlace[]): string | null {
   return places.some((x) => stepsHere(v.path, x.loc).includes(s)) ? null : 'Utstyret til trinnet mangler. Velg et annet trinn.';
 }
 
+const shown = (v: PathView) => shownSteps(v.path, v.places.map((x) => x.loc), v.on?.step.key);
+/** Et senter har stang til jeg sier noe annet. */
+function BarSwitch({ v }: { v: PathView }) {
+  const loc = v.path.id === 'pullup' ? v.places.find((x) => x.loc.id === 'senter')?.loc : undefined;
+  return loc && !v.busy ? <div class="flat"><Switch checked={!loc.noBar} onChange={(on) => void setBarAt(loc.id, on)}>Senteret har stang til pull-up<span class="sub">Mangler den, fortsetter veien med assistert pull-up med mindre hjelp</span></Switch></div> : null;
+}
+
 interface Offer { key: string; place: PathPlace; rowId?: string; text: string; sub: string; first: boolean; /** Et trinn på veien står her fra før. */ own?: boolean }
 /** Det trinnet kan bytte plass med på hvert sted, og hva som skjer. */
 function offers(v: PathView, step: PathStep): { list: Offer[]; not: PathPlace[] } {
@@ -137,8 +145,8 @@ function offers(v: PathView, step: PathStep): { list: Offer[]; not: PathPlace[] 
         sub: [same ? path.keep ? 'Raden endres ikke.' : `Målet blir ${step.goalText}.` : 'Økten får like mange øvelser som før.', path.id === 'pullup' && loc.id === 'hjemme' && !own ? 'Da beholder du roingen.' : '', loaded ? 'Øvelsen med vekt er ute så lenge du følger veien.' : ''].filter(Boolean).join(' ') });
     }
   }
-  // Står push-ups eller pull-ups alt i programmet, følger bare de radene veien til jeg velger noe mer.
-  const kept = !!path.keep && list.some((o) => o.own);
+  // Står push-ups alt i programmet, følger bare de radene veien til jeg velger noe mer. Pull-up-trinnene er ulike fra sted til sted, så der gjelder stedet jeg trener på.
+  const kept = !!path.keep && list.some((o) => o.own && (path.id === 'pushup' || o.first));
   return { list: kept ? list.map((o) => ({ ...o, first: !!o.own })) : list, not };
 }
 
@@ -161,21 +169,22 @@ function Choosing({ v, onDone }: { v: PathView; onDone: () => void }) {
         {none && <p class="notice">Ingen av trinnene kan gjøres med utstyret du har lagt inn. Velg gjerne en annen vei.</p>}
         {v.inProgram && !v.on && <p class="soft">Du har alt et trinn i programmet. Det er valgt under.</p>}
         <p class="small muted">{READ_HINT}</p>
-        <ol class="path" aria-label="Trinnene">{path.steps.map((s, n) => { const no = lacks(v, s, v.places); return (
+        <ol class="path" aria-label="Trinnene">{shown(v).map((s, n) => { const no = lacks(v, s, v.places); return (
           <StepRow key={s.key} v={v} step={s} n={n} current={s.key === step} tags={[no ? lower(no.split('.')[0]!) : '', s.key === goal ? 'Målet ditt' : ''].filter(Boolean)}>
-            {!no && !stop && <button class="pick" aria-pressed={s.key === step} aria-label={`Start på ${s.name}`} onClick={() => { setStep(s.key); if (at(goal) < n) setGoal(s.key); }}>{s.key === step ? 'Valgt' : 'Start her'}</button>}
+            {!no && !stop && <button class="pick" aria-pressed={s.key === step} aria-label={`Start på ${s.name}`} onClick={() => { setStep(s.key); if (at(goal) < at(s.key)) setGoal(s.key); }}>{s.key === step ? 'Valgt' : 'Start her'}</button>}
           </StepRow>
         ); })}</ol>
         {path.note && <p class="small soft">{path.note}</p>}
+        {!stop && <BarSwitch v={v} />}
         {chosen && !stop && (
           <>
             {tips.map((t) => <p key={t.joint} class="small soft"><strong class="warn">Ta hensyn.</strong> {cap(t.joint)} belastes {t.grade}: {lower(t.tip)}</p>)}
-            <label class="note">Målet ditt<select class="field" value={goal} onChange={(e) => setGoal(e.currentTarget.value)}>{path.steps.slice(at(chosen.key)).map((s) => <option key={s.key} value={s.key}>{cap(s.name)}</option>)}</select></label>
+            <label class="note">Målet ditt<select class="field" value={goal} onChange={(e) => setGoal(e.currentTarget.value)}>{shown(v).filter((s) => at(s.key) >= at(chosen.key)).map((s) => <option key={s.key} value={s.key}>{cap(s.name)}</option>)}</select></label>
             {offer && (
               <section class="group">
                 <h2>Dette byttes</h2>
                 <p class="small muted">Fra neste økt. Velg hvor trinnet skal være med.</p>
-                <ul class="list end">{offer.list.map((o) => <li key={o.key} class="flat"><Switch checked={on(o)} onChange={(x) => setPicks({ ...picks, [o.key]: x })}>{o.text}<span class="sub">{o.sub}</span></Switch></li>)}</ul>
+                <ul class="list end">{offer.list.map((o) => <li key={o.key} class="flat"><Switch checked={on(o)} onChange={(x) => setPicks((p) => ({ ...p, [o.key]: x }))}>{o.text}<span class="sub">{o.sub}</span></Switch></li>)}</ul>
                 {offer.not.map((x) => <p key={x.loc.id} class="small muted">Trinnet kan ikke gjøres {atPlace(x.loc)}.</p>)}
               </section>
             )}

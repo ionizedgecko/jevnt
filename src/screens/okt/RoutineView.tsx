@@ -114,7 +114,7 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
     <>
       <main class="resting">
         {header(single ? view.title : `${view.title}, ${moves.indexOf(move.id) + 1} av ${moves.length}`, moves.length, moves.indexOf(move.id), moveDone)}
-        <div class={`guide${asking ? ' asking' : ''}`}>
+        <div class={`guide${asking ? ' asking' : ''}${untouched && move.path ? ' before' : ''}`}>
           <h1>{move.name}{changes?.ids.includes(move.id) && <> <span class="tag">Endret</span></>}</h1>
           {move.en && move.en !== move.name && <p class="en">{move.en}</p>}
           {ready ? <p class="side now" role="status">{switchText(steps, i)}</p> : detail(step) && <p class="side">{cap(detail(step))}</p>}

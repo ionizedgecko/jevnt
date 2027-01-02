@@ -1,5 +1,6 @@
 import { pathOf } from '../data/paths';
 import { notYet, type PathNow, setPathStep, tryNext } from '../db/paths';
+import { goesStraight } from '../logic/paths';
 import { cap } from './cardio';
 import { lower } from './text';
 
@@ -7,7 +8,7 @@ import { lower } from './text';
 export function PathAsk({ now: n }: { now: PathNow }) {
   const id = n.state.id, p = pathOf(id);
   if (n.ask === 'opp' && n.next) {
-    const { next } = n, whole = !!p.cardio || next.load === 'mer';
+    const { next } = n, whole = goesStraight(p, next);
     return (
       <section class="panel" aria-label="Neste trinn">
         <div><h2>Klar for neste trinn?</h2><p class="soft small">{cap(n.step.name)}: målet er nådd{n.step.once ? '' : ' i to økter på rad'}. Neste er {next.name}.{whole ? '' : ' Du prøver det i ett sett først.'}{next.bar ? ' Stangen må sitte fast og tåle kroppsvekten din.' : ''}</p></div>

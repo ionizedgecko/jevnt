@@ -1,15 +1,15 @@
 import { type Path, PATHS, pathOf, type PathStep } from '../data/paths';
 import { exerciseFeel } from '../logic/feel';
 import { readinessOf } from '../logic/form';
-import { active, joinRow, leaveRow, nextStep, notesFor, onPath, type PathDay, type PathRun, type PathSet, replay, rowAt, spotsIn, stepAt, stepBelow, stepInProgram } from '../logic/paths';
+import { active, goesStraight, joinRow, leaveRow, nextStep, notesFor, onPath, type PathDay, type PathRun, type PathSet, replay, rowAt, settleBar, spotsIn, stepAt, stepBelow, stepInProgram } from '../logic/paths';
 import { easyWeekLeft } from '../logic/periods';
 import { byPlace } from '../logic/place';
 import { goalFor, phaseOf } from '../logic/plan';
 import { scaleFor, stepWeight } from '../logic/weights';
-import type { Location, PathId, PathState, Session, SetRow, Settings, TemplateExercise } from '../types';
+import type { Location, PathId, PathState, Session, SessionExercise, SetRow, Settings, TemplateExercise } from '../types';
 import { db } from './db';
 import { currentLocationId } from './queries';
-import { formToday } from './sessions';
+import { formToday, newExercise, patchExercise, removeExercise, swapExercise } from './sessions';
 
 const tables = () => [db.settings, db.sessions, db.sessionExercises, db.sets, db.routineSteps, db.templateExercises, db.workoutTemplates, db.locations, db.exercises];
 /** Fra og med «svært hardt» regnes en tur som tung. */
@@ -182,7 +182,7 @@ const settled = { tryAt: null, next: null, laterAt: null };
 /** «Prøv»: neste trinn i ett sett. Kondisjon og tyngre vekt har ingen sett å dele, og går rett videre. */
 export const tryNext = (id: PathId, next: string) => change(id, async (s, p) => {
   const to = stepAt(p, next)!;
-  return p.cardio || to.load === 'mer' ? { ...s, ...settled, step: next, at: Date.now(), kg: await heavier(s, to) } : { ...s, tryAt: Date.now(), next, laterAt: null };
+  return goesStraight(p, to) ? { ...s, ...settled, step: next, at: Date.now(), kg: await heavier(s, to) } : { ...s, tryAt: Date.now(), next, laterAt: null };
 });
 /** «Ikke ennå» og «Bli her». */
 export const notYet = (id: PathId) => change(id, (s) => ({ ...s, tryAt: null, next: null, laterAt: Date.now() }));
@@ -191,12 +191,42 @@ export const setPathGoal = (id: PathId, goal: string) => change(id, (s) => ({ ..
 /** Øvelsene som sto der før, kommer tilbake. Det jeg har klart, huskes. */
 export const endPath = (id: PathId) => change(id, (s) => ({ ...s, ...settled, ended: true }));
 
+/** Flytter pull-up-veien til et trinn som kan gjøres når senteret får eller mister stangen. Aldri midt i en økt. */
+async function alignBar(): Promise<void> {
+  const s = active((await db.settings.get('app'))?.paths).find((x) => x.id === 'pullup');
+  if (!s || !(await idle())) return;
+  const next = settleBar(s, (await placesNow()).filter((x) => x.rows.some((r) => onPath(r, 'pullup'))).map((x) => x.loc));
+  if (next !== s) await patchState('pullup', () => next);
+}
+/** Om senteret har stang til pull-up. */
+export async function setBarAt(locationId: string, has: boolean): Promise<void> {
+  await db.transaction('rw', tables(), async () => {
+    await db.locations.update(locationId, { noBar: !has, updatedAt: Date.now() });
+    if (await idle()) { await alignBar(); await align(); }
+  });
+}
+/** Jeg fant ingen stang midt i økten. I dag byttes øvelsen, og veien og programmet følger etter når økten er lagret. */
+export async function noBarToday(session: Session, ex: SessionExercise): Promise<void> {
+  await db.transaction('rw', tables(), async () => {
+    await setBarAt(session.locationId, false);
+    const step = stepAt(pathOf('pullup'), 'assistert-10')!, id = step.exerciseId!;
+    const same = (await db.sessionExercises.where('sessionId').equals(session.id).toArray()).find((e) => e.exerciseId === id && e.id !== ex.id);
+    // Var resten av settene alt assistert pull-up, blir det bare flere av dem.
+    if (same && await removeExercise(ex)) { await patchExercise(same.id, { plannedSets: same.plannedSets + ex.plannedSets }); return; }
+    const at = await swapExercise(session, ex, id), now = (await db.sessionExercises.where('sessionId').equals(session.id).sortBy('order'))[at]!;
+    if (at !== ex.order) await db.sessions.update(session.id, { currentIndex: at });
+    const { targets, plannedSets } = newExercise(session, id, ex.order, step.targets);
+    await patchExercise(now.id, { targets, plannedSets });
+  });
+}
+
 /** Går gjennom veiene etter en økt: husker det jeg har klart, og flytter settene når neste trinn gikk bra eller ble for tungt. */
 export async function syncPaths(sessionId?: string): Promise<void> {
   const settings = await db.settings.get('app');
   if (!settings?.paths?.length) return;
   await db.transaction('rw', tables(), async () => {
     const session = sessionId ? await db.sessions.get(sessionId) : undefined, notes: string[] = [];
+    await alignBar();
     for (const s of active((await db.settings.get('app'))!.paths)) {
       const p = pathOf(s.id), step = stepAt(p, s.step), next = s.tryAt != null ? stepAt(p, s.next) : undefined;
       if (!step) continue;

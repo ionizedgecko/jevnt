@@ -3,7 +3,7 @@ import { PATHS, pathOf, type PathStep } from '../data/paths';
 import { EXERCISES } from '../data/exercises';
 import { PROGRAMS } from '../data/programs';
 import type { Location, PathState, TemplateExercise } from '../types';
-import { balanceRounds, blocked, expand, forStep, joinRow, keepSteps, leaveRow, nextStep, notesFor, type PathDay, replay, rowAt, spotsIn, stepAt, stepBelow, stepsHere } from './paths';
+import { balanceRounds, blocked, expand, forStep, joinRow, keepSteps, leaveRow, nextStep, notesFor, type PathDay, replay, rowAt, settleBar, shownSteps, spotsIn, stepAt, stepBelow, stepsHere } from './paths';
 import type { Proposal } from './progression';
 
 const loc = (id: string, has?: Location['has']) => ({ id, name: id, ...(has ? { has } : {}) }) as unknown as Location;
@@ -15,7 +15,7 @@ const day = (at: number, x: Partial<PathDay> = {}): PathDay => ({ at, now: [], n
 const plank = pathOf('planke'), kne = stepAt(plank, 'kne')!, t20 = stepAt(plank, '20')!, on = { at: 0, startedAt: 0 };
 
 it('har riktige trinn, og alle øvelsene finnes', () => {
-  expect(PATHS.map((p) => p.steps.length)).toEqual([5, 6, 6, 4, 6, 4, 5, 5, 6, 4]);
+  expect(PATHS.map((p) => p.steps.length)).toEqual([5, 8, 6, 4, 6, 4, 5, 5, 6, 4]);
   for (const p of PATHS) { expect(new Set(p.steps.map((s) => s.key)).size).toBe(p.steps.length); for (const s of p.steps) if (s.exerciseId) expect(EXERCISES.some((e) => e.id === s.exerciseId), s.exerciseId).toBe(true); }
   expect(pathOf('planke').steps.at(-1)!.goal).toBe(60); expect(pathOf('gange').steps.map((s) => s.goal)).toEqual([5, 10, 15, 20, 25, 30]);
   expect(stepAt(pathOf('pullup'), 'senkefase')).toMatchObject({ goal: 5, targets: { sets: 2 } });
@@ -100,9 +100,18 @@ describe('programmet', () => {
     expect(rowAt(slow, { id: 'pushup', step: 'pushup-lav-benk' }, uten).exerciseId).toBe('pushup-knestaende');
   });
   it('trinn uten utstyr på stedet vises ikke', () => {
-    expect(stepsHere(pathOf('pullup'), uten)).toEqual([]); expect(stepsHere(pathOf('pullup'), senter).map((s) => s.key)).toEqual(['nedtrekk', 'assistert-pullup', 'senkefase', 'pullup']);
+    expect(stepsHere(pathOf('pullup'), uten)).toEqual([]); expect(stepsHere(pathOf('pullup'), senter).map((s) => s.key)).toEqual(['nedtrekk', 'assistert-pullup', 'heng', 'skulderblad-heng', 'senkefase', 'pullup']);
     expect(stepsHere(pathOf('pullup'), hjemme).map((s) => s.key)).toEqual(['heng', 'skulderblad-heng', 'senkefase', 'pullup']);
   });
+  it('senteret har stang til jeg sier noe annet, og uten den fortsetter veien med mindre hjelp', () => {
+    const p = pathOf('pullup'), uten = { ...senter, noBar: true } as Location, s = { step: 'assistert-pullup', goal: 'pullup' };
+    expect(nextStep(p, s, senter)?.key).toBe('heng'); expect(nextStep(p, s, uten)?.key).toBe('assistert-10'); expect(nextStep(p, { ...s, step: 'assistert-10' }, uten)?.key).toBe('assistert-5'); expect(nextStep(p, { ...s, step: 'assistert-5' }, uten)).toBeUndefined();
+    expect(shownSteps(p, [senter, hjemme])).toHaveLength(6); expect(shownSteps(p, [uten, hjemme])).toHaveLength(8);
+    expect(settleBar(state('pullup', 'heng', { tryAt: 3, next: 'skulderblad-heng' }), [uten])).toMatchObject({ step: 'assistert-10', tryAt: null, goal: 'pullup' }); expect(settleBar(state('pullup', 'assistert-pullup', { tryAt: 3, next: 'heng' }), [uten])).toMatchObject({ step: 'assistert-pullup', tryAt: null });
+    expect(settleBar(state('pullup', 'assistert-5'), [senter]).step).toBe('assistert-pullup'); const home = state('pullup', 'heng'); expect(settleBar(home, [uten, hjemme])).toBe(home); expect(settleBar(home, [senter])).toBe(home);
+    const r = joinRow(rowsOf('senter').find((x) => x.exerciseId === 'assistert-pullup')!, { id: 'pullup', step: 'heng' }, senter); expect(r.exerciseId).toBe('heng'); expect(rowAt(r, { id: 'pullup', step: 'heng' }, uten)).toMatchObject({ exerciseId: 'assistert-pullup', min: 6, max: 10 });
+  });
+  it('hjemme kreves egen stang', () => { expect(stepsHere(pathOf('pullup'), loc('hjemme', { pullupstang: false })).filter((s) => s.bar)).toEqual([]); });
   it('neste trinn stopper på målet, og hopper over det jeg ikke vil ha', () => {
     expect(nextStep(plank, { step: 'hoy', goal: '60' }, uten, ['planke-lav'])?.key).toBe('kne'); expect(nextStep(plank, { step: 'kne', goal: 'kne' }, uten)).toBeUndefined();
     expect(stepBelow(plank, 'hoy', uten)).toBeUndefined(); expect(stepBelow(plank, 'kne', uten, ['planke-lav'])?.key).toBe('hoy');

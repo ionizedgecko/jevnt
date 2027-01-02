@@ -155,7 +155,7 @@ export function Okt() {
   } else if (ex && exercises[index]) {
     const next = nextAfter(index), canWait = takeLater(exs.map((e, i) => ({ id: e.id, done: isDone(i) })), ex.id) !== null;
     view = (
-      <ExerciseView hideArt={!!settings.hideArt} key={ex.id + ex.exerciseId} session={session} ex={ex} exercise={exercises[index]} loc={loc} sets={sets.filter((s) => s.sessionExerciseId === ex.id)}
+      <ExerciseView settings={settings} key={ex.id + ex.exerciseId} session={session} ex={ex} exercise={exercises[index]} loc={loc} sets={sets.filter((s) => s.sessionExerciseId === ex.id)}
         header={header(`Øvelse ${index + 1} av ${exs.length}`, index)} mini={mini} next={next} onLater={canWait ? () => { if (latest) setLeftRestOf(latest.id); void takeExerciseLater(session.id, ex.id); } : undefined}
         swipe={{
           onTouchStart: (e) => { const t = e.touches[0]!; touch.current = { x: t.clientX, y: t.clientY }; },

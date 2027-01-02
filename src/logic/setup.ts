@@ -52,7 +52,7 @@ export function targetsAs(id: string, t: Targets): Targets {
 /** Har jeg flere slags utstyr, brukes manualer og stang først, så kettlebell, og så strikk. */
 const kitRank = (id: string) => ({ kettlebell: 1, strikk: 2 } as Partial<Record<Exercise['equipment'], number>>)[ex(id).equipment] ?? 0;
 
-export interface Here { id: string; answers: Pick<Answers, 'joints' | 'avoid'>; loc: Pick<Location, 'id'> & Partial<Pick<Location, 'has' | 'dumbbells' | 'band'>> }
+export interface Here { id: string; answers: Pick<Answers, 'joints' | 'avoid'>; loc: Pick<Location, 'id'> & Partial<Pick<Location, 'noBar' | 'has' | 'dumbbells' | 'band'>> }
 /** Øvelser som kan stå i stedet, den beste først. */
 export function options(id: string, inWorkout: string[], h: Here, o: { all?: boolean; other?: string[] } = {}): string[] {
   const { joints = [], avoid = [] } = h.answers, others = inWorkout.filter((x) => x !== id), gear = equipmentAt(h.loc);

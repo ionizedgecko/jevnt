@@ -376,3 +376,15 @@ main.exercise h1.long { font-size: min(1.3rem, 5.8vw); }
 /* Med stor skrift går knappen på egen linje, så navnet får plass. */
 .path .read-row { flex-wrap: wrap; }
 .path .read-row > .item { flex: 1 1 9rem; }
+
+/* Klokken på øvelser med tid. Tallet skal kunne leses fra gulvet. */
+.hold { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; text-align: center; cursor: pointer; user-select: none; }
+.hold .time { font-size: min(15rem, 58vw, 42vh); font-variant-numeric: tabular-nums; }
+.hold .meter { width: 100%; }
+.timer { display: grid; justify-items: center; gap: .25rem; }
+.panel .timer .text-link { background: none; min-height: 40px; }
+/* Før start er tallet mindre, så tegningen synes. */
+.guide.before .time { font-size: min(3.5rem, 16vw); }
+.guide.before .art, .guide.before .own-images { order: 1; }
+.guide.before .meter { display: none; }
+.guide.before :is(.time, .controls) { order: 2; }

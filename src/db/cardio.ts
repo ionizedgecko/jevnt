@@ -4,6 +4,7 @@ import { bareAt } from '../logic/place';
 import { phaseOf } from '../logic/plan';
 import type { Cardio, CardioType, Session } from '../types';
 import { db, row } from './db';
+import { pathsNow, syncPaths } from './paths';
 import { currentLocationId } from './queries';
 import { activeSession, formToday, patchSession } from './sessions';
 
@@ -20,7 +21,7 @@ export async function cardioView() {
   const loc = (await db.locations.get(currentLocationId(settings)))!;
   const readiness = readinessOf(formToday(settings));
   return {
-    loc, readiness, active: sessions.some((s) => s.status === 'aktiv'),
+    loc, readiness, paths: (await pathsNow()).filter((p) => p.path.cardio), active: sessions.some((s) => s.status === 'aktiv'),
     advice: cardioAdvice({ past: pastCardio(sessions), phase: phaseOf(sessions, settings), readiness, strengthToday: strengthOn(sessions, Date.now()), home: loc.id !== 'senter', bare: bareAt(loc.id) || loc.has?.sykkel === false }),
   };
 }
@@ -31,10 +32,10 @@ const base = (locationId: string, name: string, startedAt: number): Session => (
 });
 
 /** Starter en kondisjonsøkt. Klokken står til jeg trykker Start. Finnes det en uferdig økt, brukes den. */
-export async function startCardio(locationId: string, type: CardioType, activity: string, minutes: number): Promise<void> {
+export async function startCardio(locationId: string, type: CardioType, activity: string, minutes: number, stairs?: string): Promise<void> {
   await db.transaction('rw', db.sessions, async () => {
     if (await activeSession()) return;
-    await db.sessions.add({ ...base(locationId, CARDIO_NAME[type], Date.now()), cardio: newCardio(type, activity, minutes) });
+    await db.sessions.add({ ...base(locationId, CARDIO_NAME[type], Date.now()), cardio: { ...newCardio(type, activity, minutes), ...(stairs ? { stairs: { step: stairs, ok: null } } : {}) } });
   });
 }
 
@@ -60,7 +61,8 @@ export const updateClock = (id: string, make: (c: Cardio) => Partial<Pick<Cardio
   change(id, (c, s) => (s.status === 'aktiv' ? { cardio: { ...c, ...make(c) }, restEndsAt: null } : null));
 
 /** Svarene etter økten. Rettes økten senere, merkes den som endret. */
-export const patchCardio = (id: string, patch: Partial<Cardio>, edited = false) => change(id, (c, s) => ({
+export const patchCardio = async (id: string, patch: Partial<Cardio>, edited = false) => { await fill(id, patch, edited); await syncPaths(id); };
+const fill = (id: string, patch: Partial<Cardio>, edited: boolean) => change(id, (c, s) => ({
   cardio: { ...c, ...patch, ...(patch.type && patch.type !== c.type ? { rounds: null } : {}) },
   ...(patch.type && s.kind === 'kondisjon' ? { name: CARDIO_NAME[patch.type] } : {}),
   ...(edited && s.status === 'fullført' ? { editedAt: Date.now() } : {}),

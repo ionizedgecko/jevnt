@@ -5,13 +5,13 @@ import { stepsFor } from '../../components/Keypad';
 import { BarChoice } from '../../components/Plates';
 import { RestartChoice } from '../../components/EasyRestart';
 import { BandSwitch } from '../../components/BandSwitch';
-import { LadderSheet } from '../../components/LadderSheet';
 import { PlaceButton, PlaceList } from '../../components/PlaceSheet';
 import { GuidePicture, GuideText, Say } from '../../components/ExerciseArt';
 import { ImageSheet } from '../../components/OwnImages';
 import { Sheet } from '../../components/Sheet';
 import { atPlace, goalText, lower, muscleText } from '../../components/text';
 import { db } from '../../db/db';
+import { pathsNow } from '../../db/paths';
 import { currentPeriod } from '../../db/periods';
 import { currentLocationId, workoutView } from '../../db/queries';
 import { RestTime } from '../../components/RestTime';
@@ -19,6 +19,7 @@ import { setRest, setStep } from '../../db/sessions';
 import { num } from '../../logic/format';
 import { careTips } from '../../logic/joints';
 import { canDo } from '../../logic/gear';
+import { stepNumber } from '../../logic/paths';
 import { bareAt, byPlace } from '../../logic/place';
 import { restartState } from '../../logic/plan';
 import { bandName, isBand, scaleFor } from '../../logic/weights';
@@ -28,7 +29,6 @@ export function Program() {
   const [tab, setTab] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
   const [places, setPlaces] = useState(false);
-  const [ladder, setLadder] = useState(false);
   const [images, setImages] = useState<{ id: string; name: string } | null>(null);
   const v = useLive(async () => {
     const settings = (await db.settings.get('app'))!;
@@ -37,7 +37,7 @@ export function Program() {
     const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
     const sessions = await db.sessions.toArray(), { focus } = await currentPeriod(sessions);
     return {
-      joints: settings.profile?.joints ?? [], locations, loc, easy: restartState(sessions, settings, Date.now()), active: sessions.some((s) => s.status === 'aktiv'), focus,
+      paths: await pathsNow(), joints: settings.profile?.joints ?? [], locations, loc, easy: restartState(sessions, settings, Date.now()), active: sessions.some((s) => s.status === 'aktiv'), focus,
       workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc, settings.switchSec, null, 'vanlig', { focus }))),
     };
   }, [place]);
@@ -59,18 +59,17 @@ export function Program() {
           {w.rows.map((r, i) => { const lacks = loc.id === 'hjemme' && !canDo(r.exercise.id, loc); return (
             <li key={r.template.id} class="read-row">
               <button class="item" onClick={() => setOpen(i)}>
-                <span>{r.exercise.name}<small>{muscleText(r.exercise)}{r.template.slow ? ', rolig tempo' : ''}</small>{lacks && <small class="warn">Mangler utstyr</small>}{careTips(r.exercise.id, v.joints).length > 0 && <small>Ta hensyn: {careTips(r.exercise.id, v.joints).map((t) => t.joint).join(', ')}</small>}</span>
+                <span>{r.exercise.name}<small>{muscleText(r.exercise)}{r.template.slow ? ', rolig tempo' : ''}</small>{r.template.on && <small>{r.template.on.trying ? 'Nytt trinn' : 'Fra «Trinn for trinn»'}</small>}{lacks && <small class="warn">Mangler utstyr</small>}{careTips(r.exercise.id, v.joints).length > 0 && <small>Ta hensyn: {careTips(r.exercise.id, v.joints).map((t) => t.joint).join(', ')}</small>}</span>
                 <span class="soft nowrap">{goalText(r.goal, r.exercise.type)}</span><Icon name="hoyre" small />
               </button>
               {lacks && <button class="pick" aria-label={`Bytt ${lower(r.exercise.name)}`} onClick={() => go(`utstyr/${r.exercise.id}`)}>Bytt</button>}
             </li>
           ); })}
         </ul>
-        <button class="item notice" onClick={() => setLadder(true)}><span>{bareAt(loc.id) ? 'Trinn mot push-ups' : 'Trinn mot push-ups og pull-ups'}<span class="sub">Se hvor du er, og bytt trinn</span></span><Icon name="hoyre" small /></button>
+        <button class="item notice" onClick={() => go('trinn')}><span>Trinn for trinn<span class="sub">{v.paths.length ? v.paths.map((p) => `${p.path.short}: ${lower(stepNumber(p.path, p.step.key, p.places[0] ?? loc))}`).join('. ') : 'Velg noe du har lyst til å klare'}</span></span><Icon name="hoyre" small /></button>
         <RestartChoice easy={v.easy} active={v.active} />
         {bareAt(loc.id) && <BandSwitch loc={loc} />}
       </main>
-      {ladder && <LadderSheet loc={loc} onClose={() => setLadder(false)} />}
       {places && (
         <Sheet title="Vis programmet for" onClose={() => setPlaces(false)}>
           <PlaceList places={v.locations} current={loc.id} onPick={(id) => { setPlace(id); setTab(0); setPlaces(false); }} />

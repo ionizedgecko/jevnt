@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
 import { EXERCISES } from './exercises';
-import { MOVES } from './moves';
+import { MOVES, TRAPPER } from './moves';
 import { SHORT } from './short';
 
 it('har «Kort sagt» for hver øvelse, oppvarming og tøyning, og ingen er til overs', () => {
-  expect(Object.keys(SHORT).sort()).toEqual([...EXERCISES, ...MOVES].map((x) => x.id).sort());
+  expect(Object.keys(SHORT).sort()).toEqual([...EXERCISES, ...MOVES, TRAPPER].map((x) => x.id).sort());
 });
 
 it('er én setning på høyst 20 ord, uten faguttrykk', () => {

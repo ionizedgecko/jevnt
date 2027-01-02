@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { imagesOf } from '../db/images';
 import { gearAnswer } from '../data/gear';
 import { db } from '../db/db';
+import type { Drawing, Frame } from '../logic/figure';
 import type { Exercise } from '../types';
 import { useLive } from './hooks';
 import { GearChoice } from './GearChoice';
@@ -23,14 +24,15 @@ function useArt(): Art | undefined {
   return art;
 }
 
-type Frame = 'a' | 'b';
+const framesOf = (d: Drawing): Frame[] => (d.single ? ['a'] : d.first ? ['first', 'a', 'b'] : ['a', 'b']);
+const labelOf = (d: Drawing, f: Frame, none: [string, string] = ['', '']) => (f === 'first' ? d.first!.label : (d.labels === null ? none : d.labels ?? ['Start', 'Slutt'])[f === 'a' ? 0 : 1]);
 /** Øvelser har muskler i databasen. Oppvarming og tøying har dem i forklaringen. */
 type Subject = Pick<Exercise, 'id' | 'name'> & Partial<Pick<Exercise, 'primary' | 'secondary' | 'en'>>;
 
 function Figure({ art, id, name, frame }: { art: Art; id: string; name: string; frame: Frame }) {
   const d = art.DRAWINGS[id]!;
   const html = useMemo(() => art.figureSvg(d, frame), [id, frame]);
-  const label = d.labels === null ? '' : (d.labels ?? ['Start', 'Slutt'])[frame === 'a' ? 0 : 1];
+  const label = labelOf(d, frame);
   const stretch = frame === 'b' && !!d.b.mark;
   return (
     <span class="figure">
@@ -52,7 +54,7 @@ export function ExerciseArt({ id, name, hidden, onOpen }: { id: string; name: st
   return (
     <button class={own ? 'own-images' : 'art'} aria-label={`Slik gjør du ${name}. Vis større`} onClick={onOpen}>
       {own ? images.map((i) => <img key={i.id} src={i.data} width={i.width} height={i.height} alt={`${name}, eget bilde ${i.slot + 1}`} />)
-        : <><Figure art={art} id={id} name={name} frame="a" />{!art.DRAWINGS[id]!.single && <Figure art={art} id={id} name={name} frame="b" />}</>}
+        : framesOf(art.DRAWINGS[id]!).map((f) => <Figure key={f} art={art} id={id} name={name} frame={f} />)}
     </button>
   );
 }
@@ -61,10 +63,10 @@ export function ExerciseArt({ id, name, hidden, onOpen }: { id: string; name: st
 export function GuidePicture({ exercise: x }: { exercise: Subject }) {
   const images = useLive(() => imagesOf(x.id), [x.id]);
   const art = useArt();
-  const [frame, setFrame] = useState<Frame>('a');
+  const [picked, setFrame] = useState<Frame | null>(null);
   if (!images || !art) return null;
   const d = art.DRAWINGS[x.id];
-  const labels = d?.labels ?? (d?.labels === null ? ['Bilde 1', 'Bilde 2'] : ['Start', 'Slutt']);
+  const frames = d ? framesOf(d) : [], frame = picked ?? frames[0] ?? 'a';
   if (!d && !images.length) return null;
   return (
     <div class="stack">
@@ -73,7 +75,7 @@ export function GuidePicture({ exercise: x }: { exercise: Subject }) {
         <>
           <div class="large"><Figure art={art} id={x.id} name={x.name} frame={frame} /></div>
           {!d.single && <div class="segments" role="group" aria-label="Velg tegning">
-            {(['a', 'b'] as const).map((f, i) => <button key={f} aria-pressed={f === frame} onClick={() => setFrame(f)}>{labels[i]}</button>)}
+            {frames.map((f) => <button key={f} aria-pressed={f === frame} onClick={() => setFrame(f)}>{labelOf(d, f, ['Bilde 1', 'Bilde 2'])}</button>)}
           </div>}
         </>
       )}

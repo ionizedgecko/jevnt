@@ -1,5 +1,6 @@
 import { EXERCISES } from '../data/exercises';
 import { GUIDES } from '../data/guides';
+import { PATH_ONLY } from '../data/paths';
 import { BODY_TIPS, JOINT_LOAD, JOINT_TIPS } from '../data/joints';
 import type { Exercise, Joint } from '../types';
 
@@ -13,7 +14,7 @@ export const partOf = (id: string): Part | null => PART[ex(id).primary] ?? null;
 /** Bare en del av bevegelsen, eller trinn som er for lette eller for tunge. Foreslås bare når alt annet er valgt bort. */
 export const LAST = new Set(['larcurl', 'beinspark', 'hofte-ut-maskin', 'beinloft-side', 'puteklem', 'heng', 'skulderblad-heng', 'senkefase', 'pullup', 'pushup', 'pushup-lav-benk', 'steg-opp', 'skulderbladtrekk', 'dra-fra-hverandre']);
 /** Foreslås aldri i stedet for en annen. */
-export const NEVER = new Set(['utrotasjon-kabel', 'utrotasjon-side', 'omvendt-flyes', 'ett-bein', 'handklem']);
+export const NEVER = new Set(['utrotasjon-kabel', 'utrotasjon-side', 'omvendt-flyes', 'ett-bein', 'handklem', ...PATH_ONLY]);
 /** Omtrent hvor krevende øvelsen er, fra 1 til 5. Brukes når to øvelser belaster leddene like mye. */
 const LEVEL: Record<string, number> = { 'pushup-vegg': 1, puteklem: 1, 'pushup-hoy-benk': 2, 'pushup-lav-benk': 4, pushup: 5, 'kneboy-stol': 2, 'glute-bridge-gulv': 1, 'glute-bridge-ett-bein': 2, 'hoftehinge-ett-bein': 2, 'kabel-pull-through': 2, 'beinloft-side': 1, 'hofte-ut-maskin': 2, larcurl: 2, beinspark: 2, skulderbladtrekk: 1, 'handkle-roing': 2, 'strikk-roing': 2, 'dead-bug': 2, pallof: 2, 'sideplanke-kne': 2, 'tahev-sittende': 1, tahev: 2, sidehev: 2, 'rdl-strikk': 2, 'brystpress-strikk': 2, 'skulderpress-strikk': 2, 'dra-fra-hverandre': 2, heng: 3, pullup: 5, senkefase: 4 };
 export const level = (id: string) => LEVEL[id] ?? 3;

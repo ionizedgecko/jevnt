@@ -47,7 +47,12 @@ export interface Pose {
 export interface Drawing { base?: Prop[]; a: Pose; b: Pose; /** Mangler den, står det «Start» og «Slutt». Null gir ingen bildetekst. */
   labels?: [string, string] | null;
   /** Øvelsen har bare én stilling. */
-  single?: boolean }
+  single?: boolean;
+  /** En stilling før de to andre, for bevegelser med tre deler. */
+  first?: { label: string; pose: Pose } }
+export type Frame = 'first' | 'a' | 'b';
+export const poseOf = (d: Drawing, f: Frame): Pose => (f === 'first' ? d.first?.pose ?? d.a : d[f]);
+const posesOf = (d: Drawing): Pose[] => [...(d.first ? [d.first.pose] : []), d.a, d.b];
 
 export const L = { torso: 28, upper: 15, fore: 14, thigh: 22, shin: 22, head: 11.5 };
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -124,7 +129,7 @@ export function topOf(d: Drawing): number {
   const ys: number[] = [];
   const props = (list: Prop[] = []) => { for (const x of list) ys.push(x.t === 'o' ? x.p[1] - x.p[2] : x.t === 'hånd' ? x.p[1] - 36 * x.p[2] : x.t === 'r' ? x.p[1] : Math.min(x.p[1], x.p[3])); };
   props(d.base);
-  for (const p of [d.a, d.b]) {
+  for (const p of posesOf(d)) {
     props(p.props); props(p.over);
     if (p.view === 'hånd') continue;
     const j = joints(p);
@@ -134,8 +139,8 @@ export function topOf(d: Drawing): number {
 }
 
 /** Hele tegningen som SVG. Innholdet kommer bare fra appens egne data. */
-export function figureSvg(d: Drawing, frame: 'a' | 'b'): string {
-  const p = d[frame], j = joints(p), out: string[] = [];
+export function figureSvg(d: Drawing, frame: Frame): string {
+  const p = poseOf(d, frame), j = joints(p), out: string[] = [];
   const top = p.view === 'ovenfra', front = p.view === 'foran', m = new Set(p.mark);
   if (p.view === 'hånd') return svg((p.props ?? []).map(prop).join(''), topOf(d));
   if (!top) out.push('<line class="f-gulv" x1="4" y1="101" x2="116" y2="101"/>');

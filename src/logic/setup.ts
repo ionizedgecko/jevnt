@@ -104,18 +104,18 @@ export function removeRow(w: PlanWorkout, row: PlanRow, base: BasePlace, avoid: 
 export interface Known { /** Push-up-trinnet jeg er på. */ push?: string; pull?: string; places: string[]; main: string; days: number; locations: Here['loc'][]; /** Appen er i bruk fra før. */ used?: boolean; switchSec?: number }
 
 /** Spørsmålene i rekkefølge. Utstyr spørres det bare om når svaret betyr noe. */
-export const STEPS = ['sted', 'tilgang', 'dager', 'start', 'ledd', 'mal', 'fokus', 'tid', 'erfaring', 'utstyr', 'toying', 'kondisjon'] as const;
+export const STEPS = ['sted', 'tilgang', 'dager', 'start', 'ledd', 'mal', 'fokus', 'tid', 'erfaring', 'utstyr', 'toying', 'kondisjon', 'onske'] as const;
 export type Step = (typeof STEPS)[number];
-const SHORT: Step[] = ['sted', 'dager', 'start', 'ledd'];
+const SHORT: Step[] = ['sted', 'dager', 'start', 'ledd', 'onske'];
 /** `access` er sann når appen ikke vet om jeg har tilgang til senteret nå eller senere. */
 export function stepsFor(a: Answers, access = false): Step[] {
   return STEPS.filter((s) => SHORT.includes(s) || (s === 'tilgang' ? access && !!a.places?.includes('senter') : false) || (s !== 'tilgang' && (a.mode === 'tilpasset' && s !== 'utstyr')) || (s === 'utstyr' && !!a.places?.includes('hjemme')));
 }
 /** Bare svarene som gjelder nå. Det jeg svarte før jeg ombestemte meg, tas ikke med. */
 export function cleanAnswers(a: Answers): Answers {
-  const { mode, places, main, days, start, joints, avoid, goal, focus, time, experience, gear, stretch, cardio } = a, asked = stepsFor(a);
+  const { mode, places, main, days, start, joints, avoid, goal, focus, time, experience, gear, stretch, cardio, wishes } = a, asked = stepsFor(a);
   const all: Answers = { mode, places: places?.length ? places : undefined, main: places && main && places.includes(main) ? main : places?.[0], days, start, joints: joints?.length ? joints : undefined, avoid: avoid?.length ? avoid : undefined,
-    ...(mode === 'tilpasset' ? { goal, focus, time, experience, stretch, cardio } : {}), gear: asked.includes('utstyr') ? gear : undefined };
+    ...(mode === 'tilpasset' ? { goal, focus, time, experience, stretch, cardio } : {}), gear: asked.includes('utstyr') ? gear : undefined, wishes: wishes?.length ? wishes : undefined };
   return Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined)) as unknown as Answers;
 }
 

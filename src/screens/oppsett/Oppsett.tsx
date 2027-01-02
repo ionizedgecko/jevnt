@@ -9,6 +9,8 @@ import { lower } from '../../components/text';
 import { ABOUT } from '../../data/about';
 import { EXERCISES } from '../../data/exercises';
 import { JOINTS } from '../../data/joints';
+import { MOST_PATHS, pathOf, PATHS } from '../../data/paths';
+import { cap } from '../../components/cardio';
 import { closeSetup, firstAnswers, setupView } from '../../db/setup';
 import { type AccessForm, emptyAccess, formError, knownGyms } from '../../db/access';
 import { accessList, accessStatus } from '../../logic/access';
@@ -155,6 +157,8 @@ export function Oppsett({ step }: { step?: string }) {
       </>, { gear: undefined });
     }
     case 'toying': return page('Hvor mye tøying?', null, one('stretch', 'Tøying', [{ id: 'kort', name: 'Kort' }, { id: 'vanlig', name: 'Vanlig' }, { id: 'lang', name: 'Lang', sub: 'Én runde ekstra' }]), { stretch: undefined });
+    case 'onske': return page('Er det noe du har lyst til å klare?', `Velg opptil ${MOST_PATHS}, én for hver del av kroppen. Du finner trinnet ditt etterpå. Det kan hoppes over.`, <Choice label="Veier" value={a.wishes ?? []} options={PATHS.map((p) => ({ id: p.id, name: cap(p.name.replace(/^Veien (til|ned|opp)( å)? ?/, (_, w: string) => (w === 'til' ? '' : `${w} `))), sub: p.id === 'pullup' ? 'Krever nedtrekk, assistert pull-up eller stang' : undefined }))}
+      onChange={(id) => set({ wishes: a.wishes?.includes(id) ? a.wishes.filter((x) => x !== id) : [...(a.wishes ?? []).filter((x) => pathOf(x).part !== pathOf(id).part), id].slice(-MOST_PATHS) })} />, { wishes: undefined });
     default: return page('Kondisjon i tillegg?', 'Rolige økter på 20 minutter. De teller ikke som styrkeøkter.', <Choice label="Kondisjon" value={[a.cardio ?? (a.goal === 'kondisjon' ? 'mer' : '')]} onChange={(id) => set({ cardio: a.cardio === id ? undefined : id as Answers['cardio'] })} options={[{ id: 'ingen', name: 'Ingen' }, { id: 'litt', name: 'Litt', sub: 'Én rolig økt i uka' }, { id: 'mer', name: 'Mer', sub: 'To rolige økter i uka' }]} />, { cardio: undefined });
   }
 }

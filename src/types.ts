@@ -23,6 +23,8 @@ export interface Routine { part: RoutinePart; title: string; minutes: number; it
   moves?: string[];
   /** Ny øvelse → øvelsen den erstattet i standardlisten. */
   swaps?: Record<string, string>;
+  /** Balansetrinnet i «Trinn for trinn», når det ligger i oppvarmingen. `next` er trinnet jeg prøver, i `tries` av rundene. */
+  balance?: { step: string; next?: string; tries?: number };
 }
 export type Side = 'venstre' | 'høyre';
 /** Hvor jeg er i oppvarmingen eller tøyingen. Lagres hele tiden, så klokken er riktig etter at appen har vært lukket. */
@@ -51,7 +53,37 @@ export interface Targets {
 }
 export interface TemplateExercise extends Row, Targets { workoutId: string; exerciseId: string; order: number;
   /** Ekstra fokus fra oppsettet. Er ikke med i rolig start. */
-  afterEasy?: boolean }
+  afterEasy?: boolean;
+  /** Veien i «Trinn for trinn» som styrer raden, og det som sto her før. */
+  path?: PathId; was?: { exerciseId: string } & Targets;
+  /** Bare mens økten settes sammen. Lagres aldri i programmet. */
+  on?: Stage }
+
+export type PathId = 'pushup' | 'pullup' | 'planke' | 'hofteloft' | 'stol' | 'gulv' | 'balanse' | 'poser' | 'gange' | 'trapper';
+/** Trinnet en øvelse i økten hører til. */
+export interface Stage { id: PathId; step: string;
+  /** Øvelsen er neste trinn, som jeg prøver. */
+  trying?: boolean;
+  /** Samme øvelse på begge trinn: så mange av settene, de første, gjelder neste trinn. */
+  next?: string; tries?: number }
+/** En vei jeg følger, eller har fulgt. */
+export interface PathState { id: PathId;
+  /** Trinnet jeg startet på, og når. */
+  start: string; startedAt: number;
+  /** Trinnet jeg er på, og trinnet som er målet mitt. */
+  step: string; goal: string;
+  /** Økter etter dette teller mot neste trinn. */
+  at: number;
+  /** Når jeg sa ja til å prøve neste trinn. */
+  tryAt?: number | null; next?: string | null;
+  /** «Ikke ennå» eller «Bli her». */
+  laterAt?: number | null;
+  /** Trinn jeg har klart, og når. De blir stående. */
+  reached: Record<string, number>;
+  /** Vekten målet gjelder, på det siste trinnet med handleposer. */
+  kg?: number | null;
+  /** Avsluttet. Det jeg har klart, huskes. */
+  ended?: boolean }
 
 export type Phase = 'rolig' | 'styrke';
 export type Readiness = 'god' | 'middels' | 'dårlig';
@@ -76,6 +108,8 @@ export interface Cardio {
   effort: number | null;
   /** Ledd som ble verre. Tom liste betyr ingen, null betyr ikke besvart. */
   worse: Joint[] | null;
+  /** Trapper: trinnet på veien, og om jeg gikk uten pause. */
+  stairs?: { step: string; ok: boolean | null };
 }
 export interface Session extends Row {
   locationId: string; workoutId: string | null; name: string;
@@ -104,6 +138,8 @@ export interface Session extends Row {
   form?: Form | null;
   /** Når en avsluttet økt sist ble rettet. */
   editedAt?: number;
+  /** Det som skjedde på veiene i «Trinn for trinn» i denne økten. */
+  pathNotes?: string[];
   /** Lagt inn i etterkant. */
   late?: boolean;
 }
@@ -138,6 +174,8 @@ export interface SessionExercise extends Row {
   chose?: 'fortsett' | 'ned' | null;
   /** Gjort med rolig tempo på den tyngste vekten. */
   tempo?: boolean;
+  /** Trinnet i «Trinn for trinn» da økten startet. */
+  path?: Stage;
   /** Kopi av målene som gjaldt da. */
   targets: Targets;
   plannedSets: number;
@@ -184,6 +222,8 @@ export interface Answers {
   places?: string[]; main?: string; days?: 1 | 2 | 3 | 4; start?: 'rolig' | 'vanlig' | 'fortsett'; joints?: Joint[]; avoid?: string[];
   goal?: 'styrke' | 'armer' | 'kondisjon' | 'bevegelighet'; focus?: FocusArea; time?: number; experience?: 'ny' | 'litt' | 'vant';
   gear?: HomeGear[]; stretch?: 'kort' | 'vanlig' | 'lang'; cardio?: 'ingen' | 'litt' | 'mer';
+  /** Veier jeg har lyst til å gå. Trinnet velger jeg selv etterpå. */
+  wishes?: PathId[];
 }
 export interface Profile extends Answers { at: number }
 /** Alt oppsettet endret, slik det var før. */
@@ -290,6 +330,8 @@ export interface Settings extends Row {
   profile?: Profile;
   /** Det gamle programmet, så det kan hentes tilbake. */
   previous?: Previous;
+  /** Veiene i «Trinn for trinn». */
+  paths?: PathState[];
   /** Rolige kondisjonsøkter i uka som jeg har valgt i oppsettet. */
   cardioGoal?: number;
   /** Målene mine med egne ord. Brukes bare i «Spør Claude». */

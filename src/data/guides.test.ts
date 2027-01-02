@@ -3,9 +3,9 @@ import { figureSvg, joints, topOf, type Pose } from '../logic/figure';
 import { DRAWINGS, TEXT_ONLY } from './drawings';
 import { EXERCISES } from './exercises';
 import { GUIDES } from './guides';
-import { MOVES } from './moves';
+import { MOVES, TRAPPER } from './moves';
 
-const ids = [...EXERCISES, ...MOVES].map((x) => x.id).sort();
+const ids = [...EXERCISES, ...MOVES, TRAPPER].map((x) => x.id).sort();
 describe('tegninger og forklaringer', () => {
   it('finnes for hver øvelse, og ingen er til overs', () => {
     expect([...Object.keys(DRAWINGS), ...TEXT_ONLY].sort()).toEqual(ids);
@@ -20,7 +20,7 @@ describe('tegninger og forklaringer', () => {
     for (const m of MOVES) expect(GUIDES[m.id]!.muscles, m.id).toBeTruthy();
   });
   it('holder kroppen over gulvet og innenfor bildet', () => {
-    for (const [id, d] of Object.entries(DRAWINGS)) for (const p of [d.a, d.b] as Pose[]) {
+    for (const [id, d] of Object.entries(DRAWINGS)) for (const p of [d.first?.pose ?? d.a, d.a, d.b] as Pose[]) {
       if (p.view === 'ovenfra' || p.view === 'hånd') continue;
       for (const [part, [x, y]] of Object.entries(joints(p))) {
         expect(y, `${id} ${part}`).toBeLessThanOrEqual(99.5); expect(y, `${id} ${part}`).toBeGreaterThanOrEqual(-6);
@@ -32,7 +32,7 @@ describe('tegninger og forklaringer', () => {
     for (const m of MOVES.filter((x) => x.kind === 'tøy' && x.sec && DRAWINGS[x.id])) expect(DRAWINGS[m.id]!.b.mark, m.id).toBeTruthy();
   });
   it('beskjærer ikke hodet', () => {
-    for (const [id, d] of Object.entries(DRAWINGS)) for (const p of [d.a, d.b]) if (p.view !== 'hånd') expect(joints(p).head[1] - 6.8, id).toBeGreaterThanOrEqual(topOf(d));
+    for (const [id, d] of Object.entries(DRAWINGS)) for (const p of [d.first?.pose ?? d.a, d.a, d.b]) if (p.view !== 'hånd') expect(joints(p).head[1] - 6.8, id).toBeGreaterThanOrEqual(topOf(d));
   });
   it('gir gyldige tall i hver tegning', () => {
     for (const d of Object.values(DRAWINGS)) expect(figureSvg(d, 'a') + figureSvg(d, 'b')).not.toMatch(/NaN|undefined/);

@@ -18,6 +18,7 @@ import { Oppsett } from './screens/oppsett/Oppsett';
 import { Oppsummering } from './screens/oppsummering/Oppsummering';
 import { Rediger } from './screens/rediger/Rediger';
 import { Program } from './screens/program/Program';
+import { Trinn } from './screens/trinn/Trinn';
 import { Tilgang } from './screens/tilgang/Tilgang';
 import { Utstyr } from './screens/utstyr/Utstyr';
 
@@ -39,6 +40,7 @@ function Screen({ name, id }: { name: string; id?: string }) {
     case 'klargjor': return <Klargjor key={id} id={id ?? ''} />;
     case 'kondisjon': return <Kondisjon />;
     case 'program': return <Program />;
+    case 'trinn': return <Trinn key={id} id={id} />;
     case 'fremgang': return <Fremgang />;
     case 'ovelse': return <Ovelse key={id} id={id ?? ''} />;
     case 'mer': return <Mer />;
@@ -62,7 +64,7 @@ export function App() {
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', settings.theme === 'lys' ? '#f4f8f5' : '#0e1512');
   }, [settings?.theme]);
   const inSession = name === 'okt';
-  const tab = name === 'historikk' || name === 'ovelse' || name === 'rediger' || name === 'gjennomgang' ? 'fremgang' : name === 'eksport' || name === 'utstyr' || name === 'tilgang' ? 'mer' : name === 'oppsummering' || name === 'kondisjon' || name === 'claude' || name === 'klargjor' ? 'idag' : name;
+  const tab = name === 'historikk' || name === 'ovelse' || name === 'rediger' || name === 'gjennomgang' ? 'fremgang' : name === 'eksport' || name === 'utstyr' || name === 'tilgang' ? 'mer' : name === 'oppsummering' || name === 'kondisjon' || name === 'claude' || name === 'klargjor' ? 'idag' : name === 'trinn' ? 'program' : name;
   return (
     <>
       <UpdateBanner hidden={inSession} />

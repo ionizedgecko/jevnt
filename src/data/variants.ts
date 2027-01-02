@@ -1,9 +1,9 @@
 /** Tyngre varianter når den tyngste vekten er blitt for lett. `id` finnes bare når varianten er en egen øvelse i appen. */
 export const VARIANTS: Record<string, { text: string; id?: string }> = {
   'floor-press': { text: 'Push-ups er neste steg. Start på knærne, og gå videre til push-ups på gulvet.', id: 'pushup-knestaende' },
-  'pushup-vegg': { text: 'Neste trinn er push-ups mot høy benk. Bytt trinn under Program.' },
-  'pushup-hoy-benk': { text: 'Neste trinn er knestående push-ups. Bytt trinn under Program.' },
-  'pushup-lav-benk': { text: 'Neste trinn er push-ups på gulvet. Bytt trinn under Program.' },
+  'pushup-vegg': { text: 'Neste trinn er push-ups mot høy benk. Se «Trinn for trinn» under Program.' },
+  'pushup-hoy-benk': { text: 'Neste trinn er knestående push-ups. Se «Trinn for trinn» under Program.' },
+  'pushup-lav-benk': { text: 'Neste trinn er push-ups på gulvet. Se «Trinn for trinn» under Program.' },
   pushup: { text: 'Prøv med føttene på en stødig, lav benk.' },
   'kneboy-stol': { text: 'Utfall på stedet med støtte er neste steg, hvis knærne tåler det.', id: 'utfall-stotte' },
   'glute-bridge-gulv': { text: 'Glute bridge på ett bein er neste steg.', id: 'glute-bridge-ett-bein' },

@@ -363,3 +363,16 @@ main.exercise h1.long { font-size: min(1.3rem, 5.8vw); }
 .end-notice h2 { font-size: 1rem; padding-inline: .25rem; }
 .end-notice h2, .end-notice h2 + button:nth-last-child(3) { grid-column: 1 / -1; }
 .end-notice button { min-height: 48px; padding: .25rem; font-size: .9375rem; }
+
+/* Stien i «Trinn for trinn»: et punkt per trinn, med strek mellom. */
+.path { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); font-size: 1.0625rem; }
+.path > li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .75rem; align-items: start; position: relative; padding: .35rem 0 .8rem; }
+.path > li:not(:last-child)::before { content: ''; position: absolute; left: calc(1rem - 1px); top: 2.7rem; bottom: -.35rem; width: 2px; background: var(--low); }
+.path .dot { width: 2rem; height: 2rem; margin-top: .25rem; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: .9375rem; font-weight: 600; color: var(--soft); background: var(--card); border: 2px solid var(--low); }
+.path > .done .dot { background: var(--low); color: var(--text); }
+.path > .now .dot { border-color: var(--accent); color: var(--accent); }
+.path > .now.done .dot { color: var(--text); }
+.path .tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .25rem; }
+/* Med stor skrift går knappen på egen linje, så navnet får plass. */
+.path .read-row { flex-wrap: wrap; }
+.path .read-row > .item { flex: 1 1 9rem; }

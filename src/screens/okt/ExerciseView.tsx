@@ -27,6 +27,8 @@ import { equipmentAt, hasGear } from '../../logic/place';
 import { goalFor } from '../../logic/plan';
 import { feelOf } from '../../logic/feel';
 import { painNote, propose } from '../../logic/progression';
+import { forStep, stepAt, stepNumber } from '../../logic/paths';
+import { pathOf } from '../../data/paths';
 import { lightMode, lightSets, suggestSet } from '../../logic/suggest';
 import { bandName, ceiling, hasLoad, isBand, isFree, isSplit, scaleFor, setupFor, stepWeight } from '../../logic/weights';
 import type { Exercise, Joint, Location, Prior, Session, SessionExercise, SetRow, SetType } from '../../types';
@@ -48,10 +50,10 @@ const inJoint = (j: Joint | null | undefined) => (j ? ` (${j})` : '');
 
 /** Forslaget for øvelsen i dag. Brukes både her og i hvilen. */
 export function proposalToday(session: Session, ex: SessionExercise, exercise: Exercise, loc: Location, history: Partial<Prior>, marked: boolean) {
-  return propose({
+  return forStep(propose({
     type: exercise.type, scale: scaleFor(loc, exercise), phase: session.phase, goal: goalFor(ex.targets, session.phase), now: session.startedAt, history: history.past ?? [], slow: ex.targets.slow, steady: STEADY.has(exercise.id), strength: history.strength ?? [], readiness: readinessOf(session.form),
     pain: marked, cleared: !!ex.clearedAt, chose: ex.chose, reference: history.foreign ? undefined : loc.references[exercise.id], other: history.other, easyWeek: session.easyWeek, arrivedAt: history.arrivedAt,
-  });
+  }), ex.path, history.last?.at(-1)?.kg ?? null);
 }
 
 interface Props { hideArt: boolean; session: Session; ex: SessionExercise; exercise: Exercise; loc: Location; sets: SetRow[];
@@ -116,7 +118,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
   const variantReady = variant?.id !== undefined && gentle.find((c) => c.id === variant.id);
   const oneDown = proposal.kg === null ? null : stepWeight(scale, proposal.kg, exercise.type === 'assistert' ? 1 : -1);
 
-  const answer = gearAnswer(exercise.id, loc.gear);
+  const answer = gearAnswer(exercise.id, loc.gear), step = ex.path && stepAt(pathOf(ex.path.id), ex.path.step);
 
   let workIndex = 0;
   let carried: number | null | undefined;
@@ -202,6 +204,7 @@ export function ExerciseView({ hideArt, session, ex, exercise, loc, sets, header
         <p class="cue"><span>{answer?.cue ?? exercise.cue}</span> <button class="text-link" onClick={() => setPanel('mer')}>{GEAR[exercise.id] && !answer ? GEAR[exercise.id]!.question : 'Les mer'}</button></p>
         {bandSafety(exercise) && <p class="small soft">{bandSafety(exercise)}</p>}
         <div class="facts small muted">
+          {step && <p class="soft">{ex.path!.trying ? 'Nytt trinn' : stepNumber(pathOf(ex.path!.id), ex.path!.step, loc)} på «{pathOf(ex.path!.id).short}». Målet er {step.once ? 'én rep med god kontroll' : step.goalText}.</p>}
           {care.map((t) => <p key={t.joint} class="soft"><b class="warn">Ta hensyn.</b> {t.joint[0]!.toUpperCase() + t.joint.slice(1)} belastes {t.grade}: {lower(t.tip)}</p>)}
           {!skipped && work.length > 0 && ex.pain && <p class="warn">Markert i dag: gjør vondt{inJoint(ex.pain.joint)}. {band ? 'Resten av settene har lettere strikk eller færre reps.' : hasKg ? 'Resten av settene er lettere.' : 'Ta det roligere, eller stopp.'}</p>}
           {history.last.length > 0 && <p class="soft">Sist, {dayText(history.lastAt!)}: {setsText(history.last, exercise)}{history.past?.find((p) => p.sets.length)?.tempo ? ', rolig tempo' : ''}</p>}

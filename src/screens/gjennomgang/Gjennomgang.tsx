@@ -2,9 +2,8 @@ import { useState } from 'preact/hooks';
 import { READ_HINT, ReadRow } from '../../components/ExerciseArt';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
-import { LadderSheet } from '../../components/LadderSheet';
 import { Sheet } from '../../components/Sheet';
-import { toPlace, lower } from '../../components/text';
+import { lower } from '../../components/text';
 import { chooseEasyWeek, chooseFocus, chooseSwaps, keepGoing, periodReview, type Review, swapOptions, undoChoice } from '../../db/periods';
 import { num } from '../../logic/format';
 import { type Focus, FOCUS } from '../../logic/periods';
@@ -28,7 +27,7 @@ function changeText(r: Row): string {
 /** Gjennomgangen av en ferdig periode. Velger jeg ingenting, fortsetter programmet som før. */
 export function Gjennomgang({ number }: { number: number }) {
   const v = useLive(() => periodReview(number), [number]);
-  const [panel, setPanel] = useState<'bytt' | 'fokus' | 'trinn' | 'lett' | null>(null);
+  const [panel, setPanel] = useState<'bytt' | 'fokus' | 'lett' | null>(null);
   const [all, setAll] = useState(false);
   if (v === undefined) return <main />;
   if (v === null) return <main><h1>Fant ikke perioden</h1><p class="soft">Den er ikke ferdig, eller øktene er endret.</p><button onClick={() => go('fremgang')}>Til Fremgang</button></main>;
@@ -68,7 +67,7 @@ export function Gjennomgang({ number }: { number: number }) {
             <ul class="list end">
               <li><button class="item" onClick={() => setPanel('bytt')}><span>Bytt øvelser<small>Høyst to. Behold det som virker.</small></span><Icon name="hoyre" small /></button></li>
               <li><button class="item" onClick={() => setPanel('fokus')}><span>Endre fokus<small>Nå: {v.focus}</small></span><Icon name="hoyre" small /></button></li>
-              <li><button class="item" onClick={() => setPanel('trinn')}><span>Mer push-ups og pull-ups<small>Velg trinn for {toPlace(v.place)}</small></span><Icon name="hoyre" small /></button></li>
+              <li><button class="item" onClick={() => go('trinn')}><span>Trinn for trinn<small>Velg noe du har lyst til å klare, for eksempel en push-up</small></span><Icon name="hoyre" small /></button></li>
               <li><button class="item" onClick={() => setPanel('lett')}><span>Lettere uke<small>Halvparten av settene og 10 % lavere vekt</small></span><Icon name="hoyre" small /></button></li>
               <li><button class="item" onClick={() => go('claude/_program')}><span>Spør Claude<small>Lag en tekst med «Vurder programmet mitt»</small></span><Icon name="hoyre" small /></button></li>
             </ul>
@@ -77,7 +76,6 @@ export function Gjennomgang({ number }: { number: number }) {
       </main>
       {v.open && <div class="foot"><button class="primary" onClick={async () => { if (!v.choices.length) await keepGoing(); go('idag', true); }}>{v.choices.length ? 'Ferdig' : 'Fortsett som nå'}</button></div>}
       {panel === 'bytt' && <SwapSheet review={v} onClose={close} />}
-      {panel === 'trinn' && <LadderSheet loc={v.place} asChoice onClose={close} />}
       {panel === 'fokus' && <FocusSheet now={v.focus} home={v.place.id !== 'senter'} onClose={close} />}
       {panel === 'lett' && (
         <Sheet title="Lettere uke" onClose={close}>

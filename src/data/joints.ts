@@ -38,6 +38,24 @@ export const JOINT_LOAD: Record<string, JointLoad> = {
   'skra-manualpress': l('skulder albue håndledd', 'fingre'),
   // Mage og grep
   'farmers-carry': l('fingre håndledd fot', 'albue ankel rygg nakke skulder'), 'statisk-hold': l('fingre håndledd', 'albue nakke'), pallof: l('', 'fingre håndledd'), 'dead-bug': l('', 'rygg'), 'sideplanke-kne': l('skulder kne', 'albue'), handklem: l('fingre', 'håndledd'),
+  // Trinn for trinn
+  'planke-hoy': l('', 'skulder rygg albue'),
+  'planke-lav': l('', 'skulder rygg albue fot'),
+  'planke-kne': l('kne', 'skulder rygg albue'),
+  planke: l('skulder', 'rygg albue fot'),
+  'hofteloft-pause': l('', 'hofte rygg'),
+  'hofteloft-mest-ett': l('', 'hofte rygg'),
+  'stol-hoy': l('', 'kne hofte'),
+  'stol-mest-ett': l('kne', 'hofte ankel'),
+  'stol-ett-stotte': l('kne', 'hofte ankel fot'),
+  'stol-ett-hoy': l('kne', 'hofte ankel fot'),
+  'stol-ett': l('kne', 'hofte ankel fot'),
+  'gulv-stol': l('kne', 'hofte ankel håndledd skulder'),
+  'gulv-hender': l('kne', 'hofte ankel'),
+  'gulv-hand': l('kne', 'hofte ankel'),
+  'gulv-uten': l('kne', 'hofte ankel'),
+  'ett-bein-stotte': l('', 'ankel fot hofte'),
+  'ett-bein-finger': l('ankel fot', 'kne hofte'),
 };
 
 /** Alle leddene øvelsen belaster, enten litt eller mye. */

@@ -13,7 +13,12 @@ export interface Move {
   speed?: boolean;
   /** Trenger et apparat, og foreslås ikke på steder uten utstyr. */
   gear?: boolean;
+  /** Trinnet fra «Trinn for trinn». Byttes og fjernes der, ikke i oppvarmingen. */
+  path?: boolean;
 }
+
+/** Aktiviteter under «Kondisjon» med egen forklaring. De er ikke med i oppvarmingen eller styrken. */
+export const TRAPPER = { id: 'trapper', name: 'Gå trapper' };
 
 export const MOVES: Move[] = [
   { id: 'bli-varm', gear: true, name: 'Sykkel, ellipsemaskin eller romaskin', en: 'Bike, Cross Trainer, Rower', kind: 'varme', sec: 300, cue: 'Rolig tempo der du kan snakke. Velg den leddene liker best.' },

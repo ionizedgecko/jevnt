@@ -10,6 +10,8 @@ import { nextTime } from '../../db/next';
 import { pastCardio } from '../../logic/cardio';
 import { byGym } from '../../logic/access';
 import { patchSession, sessionExercises } from '../../db/sessions';
+import { pathOf } from '../../data/paths';
+import { stepAt } from '../../logic/paths';
 import { isStrength } from '../../logic/plan';
 import { feelOf } from '../../logic/feel';
 
@@ -95,8 +97,14 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
             </>
           ) : <div><b>{moves.length}</b><span class="muted small">øvelser</span></div>}
         </section>
+        {!!s.pathNotes?.length && <section class="notice stack" aria-label="Trinn for trinn">{s.pathNotes.map((t) => <p key={t}>{t}</p>)}</section>}
         {cardio && (
           <>
+            {cardio.stairs && (
+              <section class="stack"><h2>Gikk du uten pause?</h2><p class="soft body">{cap(stepAt(pathOf('trapper'), cardio.stairs.step)?.name ?? '')}</p>
+                <div class="segments" role="group" aria-label="Uten pause">{[true, false].map((ok) => <button key={String(ok)} aria-pressed={cardio.stairs!.ok === ok} onClick={() => patchCardio(id, { stairs: { ...cardio.stairs!, ok } }, fromHistory)}>{ok ? 'Ja' : 'Nei'}</button>)}</div>
+              </section>
+            )}
             {!only && <div><h2>Kondisjon</h2><p class="soft body">{cardioFacts(cardio)}, {cardio.minutes} min</p></div>}
             <CardioFields cardio={cardio} minutes={!only} onChange={(p) => patchCardio(id, p, fromHistory)} />
             {v.easy && !fromHistory && <p class="notice" role="status">{v.easy}</p>}

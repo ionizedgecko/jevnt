@@ -1,5 +1,7 @@
 import { DEFAULT_MOVES, DEFAULT_ROUNDS, type Move, MOVES } from '../data/moves';
 import { LONG_ROUNDS, SHORT, SHORT_STRETCH_SEC, SHORT_WARM_SEC } from '../data/programs';
+import { EXERCISES } from '../data/exercises';
+import { balanceRounds, WARM_MIN_SEC } from '../logic/paths';
 import { phaseOf } from '../logic/plan';
 import { type Change, changesIn, editMoves, editSwaps, fitStretch, type ListChanges, type Plan, planFor, secondsOf, speedIn, type Step, stepsOf, SWITCH_SEC, waiting } from '../logic/routine';
 import type { Location, Routine, RoutinePart, RoutineRun, Session, WorkoutTemplate } from '../types';
@@ -20,10 +22,21 @@ export interface RoutineView { part: RoutinePart; title: string; steps: Step[]; 
   /** Km/t for stegene på tredemølle. */
   speeds: Record<string, number> }
 
+/** Balansen fra «Trinn for trinn» kommer rett etter sykkel eller tredemølle, som kortes like mye, men aldri under tre minutter. */
+function withBalance(steps: Step[], r: Routine): Step[] {
+  const rounds = r.balance ? balanceRounds(r.balance) : [];
+  if (!rounds.length) return steps;
+  const mine = rounds.flatMap((p, i): Step[] => { const e = EXERCISES.find((x) => x.id === p.exerciseId)!; return (['venstre', 'høyre'] as const).map((side) => ({
+    key: `${e.id}:${i + 1}:${side}`, side, round: i + 1, rounds: rounds.length, sec: p.goal, move: { id: e.id, name: e.name, kind: 'bevegelse', cue: e.cue, sec: p.goal, sides: true, path: true } })); });
+  const at = steps.findIndex((s) => s.move.kind === 'varme'), used = mine.reduce((n, s) => n + s.sec! + SWITCH_SEC, 0);
+  const shorter = steps.map((s, i) => (i === at && s.sec ? { ...s, sec: Math.min(s.sec, Math.max(WARM_MIN_SEC, s.sec - used)) } : s));
+  return [...shorter.slice(0, at + 1), ...mine, ...shorter.slice(at + 1)];
+}
+
 /** Stegene i hver del av økten, med mine egne endringer. */
 export function routinesOf(w: Workout | undefined, loc: Location, switchSec = SWITCH_SEC): RoutineView[] {
   return (w?.routines ?? []).flatMap((r) => {
-    const steps = stepsOf(planFor(known(listFor(w!, r)), roundsFor(loc), loc.stretch?.sec));
+    const steps = withBalance(stepsOf(planFor(known(listFor(w!, r)), roundsFor(loc), loc.stretch?.sec)), r);
     if (!steps.length) return [];
     const speeds = Object.fromEntries(steps.filter((s) => s.move.speed).map((s) => [s.move.id, loc.speeds?.[s.move.id] ?? speedIn(r.items.join(' '))]));
     // Egen tekst fra startfilen gjelder bare det opprinnelige steget. På tredemøllen vises farten jeg har valgt i stedet.

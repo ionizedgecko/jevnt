@@ -1,8 +1,11 @@
 import { useState } from 'preact/hooks';
-import { CARDIO_CHOICE, jointList } from '../../components/cardio';
+import { cap, CARDIO_CHOICE, jointList } from '../../components/cardio';
 import { ActivityChips } from '../../components/CardioFields';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
+import { PathAsk } from '../../components/PathAsk';
+import { lower } from '../../components/text';
+import { stepNumber } from '../../logic/paths';
 import { cardioView, startCardio } from '../../db/cardio';
 import { CARDIO_TYPES } from '../../logic/cardio';
 import type { CardioType } from '../../types';
@@ -29,6 +32,12 @@ export function Kondisjon() {
         <button class="plain back" onClick={() => go('idag')}><Icon name="venstre" />I dag</button>
         <div><h1>Kondisjon</h1><p class="soft body">{v.loc.name}. Valgfritt, og teller ikke som styrkeøkt.</p></div>
         {v.readiness === 'dårlig' && <p class="notice">Hvile er et godt valg i dag. Vil du bevege deg, holder 10 minutter helt rolig.</p>}
+        {!v.active && v.readiness !== 'dårlig' && v.paths.map((p) => p.ask ? <PathAsk key={p.path.id} now={p} /> : (
+          <section key={p.path.id} class="panel" aria-label={p.path.name}>
+            <div><h2>{cap(p.step.name)}</h2><p class="soft small">{p.path.name}, {lower(stepNumber(p.path, p.step.key, v.loc))}.{p.path.cardio === 'trapper' ? ' Hold i rekkverket når du trenger det.' : ''}</p></div>
+            <button onClick={async () => { await (p.path.cardio === 'gange' ? startCardio(v.loc.id, 'rolig', 'gange', p.step.goal) : startCardio(v.loc.id, 'fri', 'trapper', 0, p.step.key)); go('okt', true); }}>Start {p.path.cardio === 'gange' ? 'turen' : 'trappene'}</button>
+          </section>
+        ))}
         <ul class="list end choices">
           {CARDIO_TYPES.map((t) => (
             <li key={t}>{advice.locked[t]

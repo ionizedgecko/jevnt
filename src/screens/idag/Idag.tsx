@@ -14,7 +14,9 @@ import { atPlace, goalText, lower, startedText } from '../../components/text';
 import { todayView } from '../../db/queries';
 import { canDo } from '../../logic/gear';
 import { readinessOf } from '../../logic/form';
-import { declinePull, setStepTo } from '../../db/periods';
+import { PathAsk } from '../../components/PathAsk';
+import { stepNumber } from '../../logic/paths';
+import { pathOf } from '../../data/paths';
 import { LongSheet } from './LongSheet';
 import { startStretch } from '../../db/routine';
 import { startSession, type Size } from '../../db/sessions';
@@ -58,12 +60,7 @@ export function Idag() {
         {!active && <RestartNotice easy={v.easy} />}
         {v.review !== null && <button class="item notice" onClick={() => go(`gjennomgang/${v.review}`)}><span>Periode {v.review} er ferdig<span class="sub">Se gjennomgangen. Programmet fortsetter uansett.</span></span><Icon name="hoyre" small /></button>}
         {v.easyLeft > 0 && <p class="soft small">Lettere uke: {v.easyLeft} {v.easyLeft === 1 ? 'økt' : 'økter'} igjen, med halvparten av settene og lavere vekt.</p>}
-        {v.pull && (
-          <section class="panel" aria-label="Pull-up-trinn">
-            <div><h2>Pull-up-trinn i økt B?</h2><p class="soft small">Her finnes ikke nedtrekk. Første trinn er å henge i stangen med føttene lett i gulvet, 2 × 10–20 sekunder. Stangen må sitte fast og tåle kroppsvekten din.</p></div>
-            <div class="row"><button class="grow" onClick={() => setStepTo(loc, 'pull', 'heng', false)}>Legg til</button><button class="grow" onClick={() => declinePull(loc.id)}>Nei takk</button></div>
-          </section>
-        )}
+        {v.paths.filter((p) => p.ask).slice(0, 1).map((p) => <PathAsk key={p.path.id} now={p} />)}
         {!active && v.cardio && <p class="soft small">Kondisjon: {Math.min(v.cardio.done, v.cardio.goal)} av {v.cardio.goal} {v.cardio.goal === 1 ? 'rolig økt' : 'rolige økter'} denne uka.</p>}
         {v.inRow > 0 && <p class="soft small">Du har trent styrke {v.inRow} dager på rad. En hviledag eller rolig kondisjon kan passe godt i dag. Du velger selv.</p>}
         {active?.kind === 'tøying' && <p class="soft">Tøyingen teller ikke som styrkeøkt. Neste styrkeøkt er {next.workout.name}.</p>}
@@ -79,7 +76,7 @@ export function Idag() {
             <p class="small muted">Trykk på en øvelse for å lese om den.</p>
             <ul class="list">
               {next.rows.map((r) => { const lacks = loc.id === 'hjemme' && !canDo(r.exercise.id, loc); return (
-                <li key={r.template.id}><ReadRow exercise={r.exercise} place={loc.id} sub={<>{r.template.slow && <span class="sub">Rolig tempo</span>}{lacks && <span class="sub warn">Mangler utstyr</span>}</>} right={goalText(r.goal, r.exercise.type)}>
+                <li key={r.template.id}><ReadRow exercise={r.exercise} place={loc.id} sub={<>{r.template.slow && <span class="sub">Rolig tempo</span>}{r.template.on && <span class="sub">{r.template.on.trying || r.template.on.next ? 'Nytt trinn' : stepNumber(pathOf(r.template.on.id), r.template.on.step, loc)}{r.template.on.next ? ` i ${r.template.on.tries === 1 ? 'det første settet' : `${r.template.on.tries} sett`}` : ''}</span>}{lacks && <span class="sub warn">Mangler utstyr</span>}</>} right={goalText(r.goal, r.exercise.type)}>
                   {lacks && <button class="pick" aria-label={`Bytt ${lower(r.exercise.name)}`} onClick={() => go(`utstyr/${r.exercise.id}`)}>Bytt</button>}
                 </ReadRow></li>
               ); })}

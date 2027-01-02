@@ -2,9 +2,9 @@ import { expect, it } from 'vitest';
 import { EXERCISES } from './exercises';
 import { GEAR, gearAnswer } from './gear';
 import { MORE } from './more';
-import { MOVES } from './moves';
+import { MOVES, TRAPPER } from './moves';
 
-const all = [...EXERCISES, ...MOVES], ids = all.map((x) => x.id);
+const all = [...EXERCISES, ...MOVES, TRAPPER], ids = all.map((x) => x.id);
 
 it('har lang forklaring for hver øvelse, med alle delene', () => {
   expect(Object.keys(MORE).sort()).toEqual([...ids].sort());
@@ -13,7 +13,7 @@ it('har lang forklaring for hver øvelse, med alle delene', () => {
 });
 
 it('ber aldri om å holde pusten', () => {
-  for (const [id, x] of Object.entries(MORE)) if (/hold(e)? pusten/i.test(x.breath)) expect(x.breath, id).toMatch(/ikke hold pusten|lett å holde pusten/i);
+  for (const [id, x] of Object.entries(MORE)) if (/hold(e)? pusten/i.test(x.breath)) expect(x.breath, id).toMatch(/ikke hold pusten|lett å holde pusten|må du holde pusten, er/i);
 });
 
 it('lar forklaringen følge svaret om utstyr, og deler svaret mellom øvelser', () => {

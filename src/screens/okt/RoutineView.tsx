@@ -7,6 +7,7 @@ import { lower } from '../../components/text';
 import { signal, unlockAudio } from '../../components/signal';
 import { GearChoice } from '../../components/GearChoice';
 import { GEAR, gearAnswer } from '../../data/gear';
+import { EXERCISES } from '../../data/exercises';
 import { MOVES } from '../../data/moves';
 import { bareAt } from '../../logic/place';
 import { changeMove, type NamedChanges, resetMoves, restartPart, type RoutineView as View, saveRun, setSpeed, setStretch, type Undo, undoChange } from '../../db/routine';
@@ -118,6 +119,7 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
           {move.en && move.en !== move.name && <p class="en">{move.en}</p>}
           {ready ? <p class="side now" role="status">{switchText(steps, i)}</p> : detail(step) && <p class="side">{cap(detail(step))}</p>}
           <p class="cue">{text} <button class="text-link" onClick={() => setPanel('mer')}>Les mer</button></p>
+          {move.path && <p class="small soft">Ha alltid noe stødig å gripe i innen rekkevidde. Å ta tak teller ikke mot deg.</p>}
           {asking ? <GearChoice id={move.id} loc={loc} /> : <p class="soft body">{ready ? `${step.rounds > 1 ? `Runde ${step.round} av ${step.rounds}. ` : ''}${running ? 'Starter om' : 'Pause'}` : !timed ? 'I ditt eget tempo' : running ? 'I gang' : untouched ? 'Klar når du er' : 'Pause'}</p>}
           {timed ? (
             <>
@@ -166,8 +168,9 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
         <Sheet title={move.name} onClose={() => setPanel(null)}>
           <ul class="list">
             <li><button class="item" onClick={() => setPanel('guide')}><span>Slik gjør du<small>Tegning, forklaring og egne bilder</small></span></button></li>
-            {!fixed && others.length > 0 && <li><button class="item" onClick={() => setPanel('bytt')}><span>Bytt for godt<small>Velg en annen øvelse i stedet</small></span></button></li>}
-            {!fixed && <li><button class="item" disabled={single} onClick={() => change(move.id, null, `${move.name} er fjernet`)}>
+            {!fixed && !move.path && others.length > 0 && <li><button class="item" onClick={() => setPanel('bytt')}><span>Bytt for godt<small>Velg en annen øvelse i stedet</small></span></button></li>}
+            {move.path && <li class="small soft">Balansen kommer fra «Trinn for trinn». Den endres under Program.</li>}
+            {!fixed && !move.path && <li><button class="item" disabled={single} onClick={() => change(move.id, null, `${move.name} er fjernet`)}>
               <span>Fjern for godt<small>{single ? 'Den eneste øvelsen her. Du kan hoppe over i stedet.' : 'Den kommer ikke tilbake i senere økter'}</small></span></button></li>}
             {!running && <li><button class="item" onClick={async () => { setPanel(null); await leave('hoppet over'); }}><span>Hopp over bare nå</span></button></li>}
           </ul>
@@ -216,7 +219,7 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
 
 /** Raden for en oppvarming eller tøyning jeg bare har navnet på. Et navn som ikke finnes lenger, vises uten ark. */
 function MoveRow({ name, place, sub, children }: { name: string; place: string; sub?: ComponentChildren; children?: ComponentChildren }) {
-  const m = MOVES.find((x) => x.name === name);
+  const m = MOVES.find((x) => x.name === name) ?? EXERCISES.find((x) => x.name === name);
   return m ? <ReadRow exercise={m} place={place} sub={sub}>{children}</ReadRow> : <div class="row between"><span>{name}{sub}</span>{children}</div>;
 }
 

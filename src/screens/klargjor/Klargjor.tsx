@@ -6,10 +6,8 @@ import { Icon } from '../../components/Icon';
 import { Switch } from '../../components/Switch';
 import { atPlace, goalText } from '../../components/text';
 import { BandSwitch } from '../../components/BandSwitch';
-import { bareAt } from '../../logic/place';
-import { PULL_AFTER } from '../../data/ladders';
+import { bareAt, hasGear } from '../../logic/place';
 import { db } from '../../db/db';
-import { removePull, setStepTo } from '../../db/periods';
 import { prepareView } from '../../db/queries';
 import { num } from '../../logic/format';
 import { kitText } from '../../logic/kit';
@@ -31,7 +29,6 @@ export function Klargjor({ id }: { id: string }) {
   const { loc, from } = v, w = v.workouts[tab] ?? v.workouts[0]!;
   const access = from?.id === 'senter' ? accessList(from.access).find((a) => accessStatus(a, Date.now()) !== 'kommer') : undefined, last = from?.id === 'senter' ? access?.to : from?.endDate;
   const top = (q: 'stang' | 'to manualer' | 'en manual') => num(loadsFor(loc, q)?.at(-1)?.kg ?? 0);
-  const pull = v.ladder.ladders.find((l) => l.id === 'pull'), offer = pull && v.workouts.some((x) => PULL_AFTER[x.workout.id]);
   return (
     <>
       <main>
@@ -43,7 +40,7 @@ export function Klargjor({ id }: { id: string }) {
           <p class="muted small">{w.workout.short}, ca. {w.minutes.total} min</p>
           <p class="small muted">{READ_HINT}</p>
           <ul class="list end">{w.rows.map((r) => <li key={r.template.id}><ReadRow exercise={r.exercise} place={loc.id} right={goalText(r.goal, r.exercise.type)} /></li>)}</ul>
-          {offer && <Switch checked={pull.at >= 0} onChange={(on) => void (on ? setStepTo(loc, 'pull', pull.steps[0]!.id, false) : removePull(loc))}>Pull-up-trinn i økt B<span class="sub">Første trinn: {pull.steps[0]!.name.toLowerCase()}, 2 × 10–20 sek. Stangen må sitte fast og tåle kroppsvekten din.</span></Switch>}
+          {loc.id === 'hjemme' && hasGear('heng', loc) && <button class="item notice" onClick={() => go('trinn/pullup')}><span>Veien til første pull-up<span class="sub">Her finnes ikke nedtrekk. Du kan ta pull-up-trinnet inn i økt B.</span></span><Icon name="hoyre" small /></button>}
         </section>
         <section class="group">
           <h2>Kontroller utstyret</h2>

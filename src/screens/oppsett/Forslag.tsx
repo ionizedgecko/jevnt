@@ -28,7 +28,7 @@ export function Forslag({ view, answers, plan, depth, access, onCancel }: { acce
   const empty = mine.places.some((x) => x.workouts.some((y) => y.rows.length === 0));
   const care = (id: string) => careTips(id, joints);
   const list = swap ? options(swap.exerciseId, w.rows.map((r) => r.exerciseId), here, { all: true }) : [];
-  const use = async () => { setBusy(true); await useProgram(answers, mine, access); leave(depth, 'idag'); };
+  const use = async () => { setBusy(true); await useProgram(answers, mine, access); leave(depth, answers.wishes?.length ? 'trinn' : 'idag'); };
   const keep = async () => { await closeSetup(); leave(depth, view.old ? 'mer' : 'idag'); };
   return (
     <>

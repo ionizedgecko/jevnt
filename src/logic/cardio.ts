@@ -3,7 +3,7 @@ import { isStrength } from './plan';
 import { dateKey, weekStart } from './week';
 
 export const CARDIO_TYPES: CardioType[] = ['rolig', 'kort', 'intervaller', '4x4', 'fri'];
-export const ACTIVITIES = ['sykkel', 'ellipsemaskin', 'romaskin', 'gange', 'løping', 'svømming'];
+export const ACTIVITIES = ['sykkel', 'ellipsemaskin', 'romaskin', 'gange', 'trapper', 'løping', 'svømming'];
 /** Det som vanligvis finnes hjemme. Alt kan velges likevel. */
 const AT_HOME = ['sykkel', 'gange'];
 const BARE = ['gange', 'løping'];
@@ -85,9 +85,9 @@ export function roundsDone(c: Pick<Cardio, 'type' | 'steps' | 'clock'>, now: num
   return n;
 }
 
-/** Kortere enn dette er et feiltrykk, ikke en økt. */
+/** Kortere enn dette er et feiltrykk, ikke en økt. En etasje med trapper tar mindre, så der holder det at klokken er startet. */
 const REAL_MS = 30_000;
-export const hasCardio = (c: Pick<Cardio, 'steps' | 'clock'>, now: number): boolean => cardioState(c, now).elapsed >= REAL_MS;
+export const hasCardio = (c: Pick<Cardio, 'steps' | 'clock' | 'stairs'>, now: number): boolean => cardioState(c, now).elapsed >= (c.stairs ? 1 : REAL_MS);
 
 /** Stopper klokken for godt og skriver ned tiden og rundene. */
 export function closeCardio(c: Cardio, now: number): Cardio {
@@ -136,7 +136,8 @@ export function cardioAdvice({ past, phase, readiness, strengthToday, home, bare
   const good = goodIntervals(past);
   const both = phase === 'rolig' ? 'Åpnes når rolig start er ferdig' : readiness === 'dårlig' || readiness === 'middels' ? 'Bare rolig når dagsformen ikke er god' : strengthToday ? 'Ikke samme dag som styrke' : null;
   const four = both ?? (good < NEEDED ? `Åpnes etter ${NEEDED} lette intervalløkter uten verre ledd. Du har ${good}.` : null);
-  const last = past.at(-1);
+  // Trapper gås bare fra «Trinn for trinn», og foreslås ikke som en vanlig økt.
+  const last = past.filter((p) => p.activity !== 'trapper').at(-1);
   const avoid = last?.worse?.length ? { activity: last.activity, joints: last.worse } : null;
   const choices = bare ? BARE : home ? AT_HOME : ACTIVITIES;
   return {

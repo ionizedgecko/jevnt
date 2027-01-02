@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, it } from 'vitest';
 import type { Cardio, CardioType } from '../types';
 import { adjustStep, cardioAdvice, cardioState, cardioSteps, type CardioInput, type CardioPast, closeCardio, easyLevel, goodIntervals, hasCardio, pastCardio, pauseClock, plannedMinutes, roundsDone, skipStep, startClock, strengthOn, weekMinutes } from './cardio';
 import { countsInPeriod, sessionsThisWeek, chainIndex, isStrength } from './plan';
@@ -116,4 +116,10 @@ test('minutter per uke, også over nyttår', () => {
 test('historikken tar med kondisjon etter styrken, men ikke utkast', () => {
   const c = closeCardio(make('kort', 10, 10 * MIN), 0);
   expect(pastCardio([{ startedAt: 2, status: 'fullført', cardio: c }, { startedAt: 1, status: 'fullført' }, { startedAt: 0, status: 'utkast', cardio: c }])).toHaveLength(1);
+});
+
+it('en kort tur i trappen er en økt, men et feiltrykk er ikke det', () => {
+  const c = { steps: [], clock: { elapsed: 12_000, since: null } };
+  expect(hasCardio(c, 0)).toBe(false); expect(hasCardio({ ...c, stairs: { step: '1', ok: null } }, 0)).toBe(true);
+  expect(hasCardio({ ...c, clock: { elapsed: 0, since: null }, stairs: { step: '1', ok: null } }, 0)).toBe(false);
 });

@@ -13,7 +13,7 @@ export const LADDERS: Record<LadderId, { name: string; steps: Step[] }> = {
   pull: { name: 'Pull-ups', steps: [
     { id: 'nedtrekk', targets: t(3, 6, 10, 120) }, { id: 'assistert-pullup', targets: t(3, 6, 10, 120) },
     { id: 'heng', targets: t(2, 10, 20, 75), bar: true }, { id: 'skulderblad-heng', targets: t(2, 5, 8, 75), bar: true },
-    { id: 'senkefase', targets: t(2, 2, 4, 90) }, { id: 'pullup', targets: t(2, 1, 5, 120) },
+    { id: 'senkefase', targets: t(2, 2, 5, 90) }, { id: 'pullup', targets: t(2, 1, 5, 120) },
   ] },
 };
 /** Økter der pull-up-trinnene kan legges til, og øvelsen de kommer etter. */

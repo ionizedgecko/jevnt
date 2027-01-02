@@ -8,6 +8,7 @@ import type { Kit, KitForm } from '../logic/kit';
 import type { Answers, Location, Previous, Routine, Settings, TemplateExercise } from '../types';
 import { type AccessForm, endedAnswered, saveAccess } from './access';
 import { db, row } from './db';
+import { syncPaths } from './paths';
 import { currentPeriod, programRows, restoreRows } from './periods';
 import { currentLocationId } from './queries';
 import { known as movesOf, listFor } from './routine';
@@ -72,6 +73,10 @@ const tables = () => [db.settings, db.locations, db.workoutTemplates, db.templat
  * Økter, sett, vekter, rekorder og perioden røres ikke. En økt som pågår, har sin egen kopi av øvelsene.
  */
 export async function useProgram(answers: Answers, plan: Proposal, access?: AccessForm): Promise<void> {
+  await applyProgram(answers, plan, access);
+  await syncPaths();
+}
+async function applyProgram(answers: Answers, plan: Proposal, access?: AccessForm): Promise<void> {
   await db.transaction('rw', tables(), async () => {
     // Tilgangen er ikke en del av programmet, så «Forrige program» rører den ikke.
     if (access && answers.places?.includes('senter')) await saveAccess(access);
@@ -124,6 +129,10 @@ async function patchPlace(previous: Previous, loc: Location, after: Partial<Loca
 
 /** «Forrige program»: alt oppsettet endret, settes tilbake. Økter gjort i mellomtiden, og ting jeg har endret selv på stedet etterpå, blir stående. */
 export async function usePrevious(): Promise<void> {
+  await bringBack();
+  await syncPaths();
+}
+async function bringBack(): Promise<void> {
   await db.transaction('rw', tables(), async () => {
     const now = Date.now(), old = (await db.settings.get('app'))?.previous;
     if (!old) return;

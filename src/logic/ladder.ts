@@ -1,21 +1,5 @@
 import type { Step } from '../data/ladders';
-import type { Equipment, Exercise, Targets, TemplateExercise } from '../types';
-import { exerciseFeel } from './feel';
-import type { Past } from './progression';
-
-/** Trinnene som kan gjøres på stedet. */
-export function stepsAt(steps: Step[], exercises: Map<string, Pick<Exercise, 'equipment'>>, available: Equipment[]): Step[] {
-  return steps.filter((s) => { const e = exercises.get(s.id); return !!e && available.includes(e.equipment) && !(s.bar && available.includes('assistert')); });
-}
-
-/** Klar for neste trinn: alle settene med minst 10 reps, eller øverste mål når det er lavere, to økter på rad uten at det var tungt eller vondt. */
-export function ladderReady(past: Past[], step: Pick<Step, 'targets'>, timed: boolean): boolean {
-  const last = past.filter((p) => !p.reduced).slice(0, 2), top = timed ? step.targets.max : Math.min(10, step.targets.max);
-  return last.length === 2 && last.every((p) => {
-    const feel = exerciseFeel(p.sets);
-    return !p.pain && !p.marked && p.sets.length >= p.goal.sets && p.sets.every((s) => ((timed ? s.seconds : s.reps) ?? 0) >= top) && (timed || feel === 'passe' || feel === 'lett');
-  });
-}
+import type { Targets, TemplateExercise } from '../types';
 
 const targetsOf = ({ sets, min, max, restSec, easySets, easyMin, easyMax, slow }: Targets): Targets => ({ sets, min, max, restSec, easySets, easyMin, easyMax, ...(slow ? { slow } : {}) });
 

@@ -1,11 +1,10 @@
 import { STEADY } from '../data/extras';
-import { LADDERS, type LadderId, PULL_AFTER } from '../data/ladders';
+import { pathOf } from '../data/paths';
 import { BAND, TOWEL } from '../data/programs';
 import { gentler } from '../logic/joints';
 import { alternativesFor } from '../logic/form';
-import { ladderPlan, type LadderPlan, ladderReady, stepsAt } from '../logic/ladder';
 import { type Focus, FOCUS, focusOf, focusTargets, periodNumber, periodsOf } from '../logic/periods';
-import { byPlace, equipmentAt, hasGear, sameEverywhere } from '../logic/place';
+import { equipmentAt, hasGear, sameEverywhere } from '../logic/place';
 import { restartState } from '../logic/plan';
 import { FIELD, standsStill } from '../logic/progression';
 import { changeOf, metricsFor, pointsFor, valueOf } from '../logic/progress';
@@ -13,6 +12,7 @@ import type { Exercise, Joint, Location, PeriodChoice, Session, TemplateExercise
 import { db, row } from './db';
 import { gymAt, gyms, isMachine } from '../logic/access';
 import { exerciseHistory } from './history';
+import { syncPaths } from './paths';
 
 const DEFAULT_LENGTH = 16;
 
@@ -28,6 +28,8 @@ export async function currentPeriod(sessions: Session[]) {
 export async function withFocus(items: TemplateExercise[], locationId: string, focus: Focus): Promise<TemplateExercise[]> {
   if (focus === 'grunnstyrke') return items;
   return Promise.all(items.map(async (t) => {
+    // Trinnene har sine egne mål.
+    if (t.path && !pathOf(t.path).keep) return t;
     const exercise = focus === 'tyngre styrke' ? await db.exercises.get(t.exerciseId) : undefined;
     return focusTargets(t, t.exerciseId, focus, !!exercise && !!(await exerciseHistory({ id: '', locationId }, exercise)).pain);
   }));
@@ -133,7 +135,8 @@ export async function restoreRows(programId: string, list: TemplateExercise[]): 
 /** Når øvelser sist ble byttet etter en endring i utstyret. Eldre valg kan ikke angres etterpå. */
 const gearAt = async () => { const p = (await db.settings.get('app'))?.previous; return p?.kind === 'utstyr' ? p.at : 0; };
 /** Angrer det siste valget. Økter som er gjort i mellomtiden, blir stående. */
-export const undoChoice = () => inOne(async () => {
+export const undoChoice = async () => { await undoLast(); await syncPaths(); };
+const undoLast = () => inOne(async () => {
   const { block, choices } = await currentPeriod(await db.sessions.toArray());
   const last = choices.at(-1);
   if (!block || !last || ((await db.settings.get('app'))?.profile?.at ?? 0) > last.at || (await gearAt()) > last.at) return;
@@ -162,70 +165,9 @@ export const undoEnd = () => db.transaction('rw', db.settings, db.sessions, asyn
 });
 export const declineRestart = (last: number) => db.settings.update('app', { easyDeclined: last, updatedAt: Date.now() });
 
-/** Trinnene for ett sted: hvor jeg er, og om jeg er klar for neste. */
-export async function ladderView(loc: Location) {
-  const [rows, exercises, workouts, places] = await Promise.all([programRows(loc.programId), db.exercises.toArray(), db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order'), db.locations.toArray()]);
-  const others = await Promise.all(places.filter((p) => p.id !== loc.id).sort(byPlace).map(async (p) => ({ loc: p, rows: await programRows(p.programId) })));
-  const known = new Map(exercises.map((e) => [e.id, e])), available = equipmentAt(loc);
-  const list = await Promise.all((Object.keys(LADDERS) as LadderId[]).map(async (id) => {
-    const steps = stepsAt(LADDERS[id].steps, known, available).filter((s) => hasGear(s.id, loc));
-    // Er flere trinn med, gjelder det øverste.
-    const at = steps.findLastIndex((s) => rows.some((r) => r.exerciseId === s.id && !r.slow)), step = steps[at], exercise = step && known.get(step.id);
-    const past = exercise ? (await exerciseHistory({ id: '', locationId: loc.id }, exercise)).past.filter((p) => !p.slow) : [];
-    return { id, name: LADDERS[id].name, steps: steps.map((s) => { const { name, en, primary, secondary } = known.get(s.id)!; return { ...s, name, en, primary, secondary }; }), at, ready: !!step && at < steps.length - 1 && ladderReady(past, step, exercise?.type === 'tid') };
-  }));
-  return { rows, workouts, others, names: new Map(exercises.map((e) => [e.id, e.name])), ladders: list.filter((l) => l.steps.length) };
-}
-export type LadderView = Awaited<ReturnType<typeof ladderView>>;
-
-const PRESS = 'brystpress';
-export const planStep = (v: LadderView, ladder: LadderId, to: string): LadderPlan =>
-  ladderPlan(v.rows, v.ladders.find((l) => l.id === ladder)!.steps, to, ladder === 'pull' ? { after: PULL_AFTER } : { after: {}, instead: PRESS });
-
-/** Push-up-trinnet er felles: programmene på de andre stedene følger etter når de har et trinn. */
-const planOthers = (v: LadderView, ladder: LadderId, to: string) => (ladder === 'pull' ? [] : v.others.flatMap((o) => {
-  const plan = ladderPlan(o.rows, LADDERS.push.steps, to, { after: {} });
-  return plan.swaps.length ? [{ loc: o.loc, rows: o.rows, plan }] : [];
-}));
-export const otherPlaces = (v: LadderView, ladder: LadderId, to: string): Location[] => planOthers(v, ladder, to).map((o) => o.loc);
-
-/** Hva trinnet endrer, med vanlige ord. */
-export function planLines(v: LadderView, p: LadderPlan): string[] {
-  const workout = (id: string) => (v.workouts.find((w) => w.id === id)?.name ?? '').replace(/^Ø/, 'ø'), name = (id: string) => v.names.get(id) ?? '';
-  return [...p.swaps.map((s) => `${name(s.row.exerciseId)} byttes med ${name(s.to)}${s.row.slow ? ' i rolig tempo' : ''} i ${workout(s.row.workoutId)}`), ...(p.add ? [`${name(p.add.to)} legges til i ${workout(p.add.workoutId)}`] : [])];
-}
-
-async function applyPlan(p: LadderPlan): Promise<void> {
-  for (const s of p.swaps) await db.templateExercises.update(s.row.id, { exerciseId: s.to, ...s.targets, updatedAt: Date.now() });
-  const { add } = p;
-  if (add) {
-    await db.templateExercises.where('workoutId').equals(add.workoutId).modify((t) => { if (t.order >= add.order) t.order++; });
-    await db.templateExercises.add({ ...row(), workoutId: add.workoutId, order: add.order, exerciseId: add.to, ...add.targets });
-  }
-}
-/** Bytter trinn. Fra gjennomgangen lagres det som et valg som kan angres. */
-export const setStepTo = (loc: Location, ladder: LadderId, to: string, asChoice: boolean) => inOne(async () => {
-  const v = await ladderView(loc), plan = planStep(v, ladder, to), others = planOthers(v, ladder, to);
-  if (!plan.swaps.length && !plan.add && !others.length) return;
-  const apply = async () => { for (const p of [plan, ...others.map((o) => o.plan)]) await applyPlan(p); };
-  if (asChoice) await choose(planLines(v, plan).join('. '), async () => { await apply(); return { before: { rows: { programId: loc.programId, list: v.rows }, more: others.map((o) => ({ programId: o.loc.programId, list: o.rows })) } }; });
-  else await apply();
-  if (ladder === 'pull') await db.locations.update(loc.id, { pullAsked: true, updatedAt: Date.now() });
-});
-
-/** Tar pull-up-trinnene ut av økten de ble lagt til i. Historikken blir stående. */
-export const removePull = (loc: Location) => inOne(async () => {
-  const mine = new Set(LADDERS.pull.steps.map((s) => s.id));
-  for (const r of await programRows(loc.programId)) if (PULL_AFTER[r.workoutId] && mine.has(r.exerciseId)) {
-    await db.templateExercises.delete(r.id);
-    await db.templateExercises.where('workoutId').equals(r.workoutId).modify((t) => { if (t.order > r.order) t.order--; });
-  }
-  await db.locations.update(loc.id, { pullAsked: true, updatedAt: Date.now() });
-});
 /** Med strikk byttes håndkleroingen med roing med strikk, og tilbake når valget slås av. Gjelder fra neste økt. */
 export const setBand = (loc: Location, on: boolean) => inOne(async () => {
   const [from, to] = on ? [TOWEL, BAND] : [BAND, TOWEL];
   for (const r of await programRows(loc.programId)) if (r.exerciseId === from.exerciseId) await db.templateExercises.update(r.id, { ...to, updatedAt: Date.now() });
   await db.locations.update(loc.id, { band: on, updatedAt: Date.now() });
 });
-export const declinePull = (id: string) => db.locations.update(id, { pullAsked: true, updatedAt: Date.now() });

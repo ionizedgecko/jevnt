@@ -1,3 +1,5 @@
+import { SHORT_WARM_SEC } from '../data/programs';
+import { isSmall, pickSize, type SizeChoice, SMALL_REST } from './size';
 import { EXERCISES } from '../data/exercises';
 import { extraOf } from '../data/extras';
 import { LADDERS, PULL_AFTER } from '../data/ladders';
@@ -18,7 +20,7 @@ export interface PlanRow { key: string; exerciseId: string; targets: Targets; /*
 export interface PlanWorkout { id: string; name: string; rows: PlanRow[]; /** Det som er tatt ut eller kortet ned. */ out: string[]; /** Deler av kroppen som ikke er med. */ missing: string[]; spin: boolean; /** Oppvarming med marsj, fordi tredemølle mangler. */ march?: boolean; stretch: Stretch }
 export type Stretch = { sec?: number; rounds?: number } | null;
 export interface PlacePlan { id: string; workouts: PlanWorkout[] }
-export interface Proposal { places: PlacePlan[]; main: string; days: number; start: 'rolig' | 'vanlig' | 'fortsett'; cardio: number; notes: string[] }
+export interface Proposal { places: PlacePlan[]; main: string; days: number; start: 'rolig' | 'vanlig' | 'fortsett'; cardio: number; size: SizeChoice; notes: string[] }
 
 const KNOWN = new Map(EXERCISES.map((e) => [e.id, e]));
 const ex = (id: string) => KNOWN.get(id)!;
@@ -73,10 +75,11 @@ export function stretchFor(size: Answers['stretch'], rounds: number): Stretch {
   return size === 'vanlig' ? {} : size === 'lang' ? { rounds: rounds + 1 } : rounds > 1 ? { rounds: 1 } : { sec: 20 };
 }
 /** Anslått tid for økten, med oppvarming og tøying. */
-export function minutesOf(w: PlanWorkout, base: BasePlace, phase: Phase, switchSec?: number): number {
-  const b = base.workouts.find((x) => x.id === w.id)!, rows = w.rows.filter((r) => phase === 'styrke' || !r.afterEasy);
+export function minutesOf(w: PlanWorkout, base: BasePlace, phase: Phase, switchSec?: number, size: SizeChoice = 'full'): number {
+  const b = base.workouts.find((x) => x.id === w.id)!, small = isSmall(size);
+  const rows = pickSize(w.rows, size).filter((r) => phase === 'styrke' || !r.afterEasy).map((r) => (small ? { ...r, targets: { ...r.targets, sets: size === 'liten' ? Math.min(3, r.targets.sets) : r.targets.sets, restSec: Math.min(SMALL_REST, r.targets.restSec) } } : r));
   return estimateMinutes(rows.map((r, n) => ({ targets: r.targets, perSide: ex(r.exerciseId).perSide, lightSets: LIGHT[lightMode(n, ex(r.exerciseId).equipment, base.id !== 'senter')], ...(ex(r.exerciseId).type === 'tid' && extraOf(r.exerciseId) ? { setSec: goalFor(r.targets, phase).max * 2 + 15 } : {}) })),
-    b.routines.filter((r) => r.part !== 'kondisjon' || w.spin).map((r) => ({ part: r.part, minutes: routineMinutes(w.march && r.part === 'oppvarming' ? MARCH.map((id) => MOVES.find((m) => m.id === id)!) : r.moves, r.part === 'toying' ? w.stretch ?? base.stretch : undefined, base.rounds, switchSec) })), phase).total;
+    b.routines.filter((r) => (size === 'liten' ? r.part === 'oppvarming' : r.part !== 'kondisjon' || (w.spin && size === 'full'))).map((r) => ({ part: r.part, minutes: size === 'liten' ? Math.round(SHORT_WARM_SEC / 60) : routineMinutes(w.march && r.part === 'oppvarming' ? MARCH.map((id) => MOVES.find((m) => m.id === id)!) : r.moves, r.part === 'toying' ? size === 'middels' ? { ...(w.stretch ?? base.stretch), rounds: 1 } : w.stretch ?? base.stretch : undefined, base.rounds, switchSec) })), phase).total;
 }
 
 /** Delene av kroppen økten skulle hatt med, men som mangler. */
@@ -101,21 +104,21 @@ export function removeRow(w: PlanWorkout, row: PlanRow, base: BasePlace, avoid: 
   return { ...out, missing: missingNow(out, base, avoid, partOf(row.exerciseId)) };
 }
 
-export interface Known { /** Push-up-trinnet jeg er på. */ push?: string; pull?: string; places: string[]; main: string; days: number; locations: Here['loc'][]; /** Appen er i bruk fra før. */ used?: boolean; switchSec?: number }
+export interface Known { /** Push-up-trinnet jeg er på. */ push?: string; pull?: string; places: string[]; main: string; days: number; locations: Here['loc'][]; /** Appen er i bruk fra før. */ used?: boolean; switchSec?: number; /** Størrelsen som gjelder nå. */ size?: SizeChoice }
 
 /** Spørsmålene i rekkefølge. Utstyr spørres det bare om når svaret betyr noe. */
-export const STEPS = ['sted', 'tilgang', 'dager', 'start', 'ledd', 'mal', 'fokus', 'tid', 'erfaring', 'utstyr', 'toying', 'kondisjon', 'onske'] as const;
+export const STEPS = ['sted', 'tilgang', 'dager', 'start', 'storrelse', 'ledd', 'mal', 'fokus', 'erfaring', 'utstyr', 'toying', 'kondisjon', 'onske'] as const;
 export type Step = (typeof STEPS)[number];
-const SHORT: Step[] = ['sted', 'dager', 'start', 'ledd', 'onske'];
+const SHORT: Step[] = ['sted', 'dager', 'start', 'storrelse', 'ledd', 'onske'];
 /** `access` er sann når appen ikke vet om jeg har tilgang til senteret nå eller senere. */
 export function stepsFor(a: Answers, access = false): Step[] {
   return STEPS.filter((s) => SHORT.includes(s) || (s === 'tilgang' ? access && !!a.places?.includes('senter') : false) || (s !== 'tilgang' && (a.mode === 'tilpasset' && s !== 'utstyr')) || (s === 'utstyr' && !!a.places?.includes('hjemme')));
 }
 /** Bare svarene som gjelder nå. Det jeg svarte før jeg ombestemte meg, tas ikke med. */
 export function cleanAnswers(a: Answers): Answers {
-  const { mode, places, main, days, start, joints, avoid, goal, focus, time, experience, gear, stretch, cardio, wishes } = a, asked = stepsFor(a);
-  const all: Answers = { mode, places: places?.length ? places : undefined, main: places && main && places.includes(main) ? main : places?.[0], days, start, joints: joints?.length ? joints : undefined, avoid: avoid?.length ? avoid : undefined,
-    ...(mode === 'tilpasset' ? { goal, focus, time, experience, stretch, cardio } : {}), gear: asked.includes('utstyr') ? gear : undefined, wishes: wishes?.length ? wishes : undefined };
+  const { mode, places, main, days, start, joints, avoid, goal, focus, size, experience, gear, stretch, cardio, wishes } = a, asked = stepsFor(a);
+  const all: Answers = { mode, places: places?.length ? places : undefined, main: places && main && places.includes(main) ? main : places?.[0], days, start, size, joints: joints?.length ? joints : undefined, avoid: avoid?.length ? avoid : undefined,
+    ...(mode === 'tilpasset' ? { goal, focus, experience, stretch, cardio } : {}), gear: asked.includes('utstyr') ? gear : undefined, wishes: wishes?.length ? wishes : undefined };
   return Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined)) as unknown as Answers;
 }
 
@@ -152,7 +155,7 @@ export function propose(a: Answers, bases: BasePlace[], known: Known): Proposal 
   if (days === 4) notes.push('Fire dager: 2 sett per øvelse, så uka ikke blir for tung. Tren gjerne høyst to dager på rad.');
   if (cardio) notes.push(`Kondisjon: ${cardio === 1 ? 'én egen, rolig økt' : 'to egne, rolige økter'} på 20 minutter i uka. ${cardio === 1 ? 'Den teller ikke som styrkeøkt' : 'De teller ikke som styrkeøkter'}.`);
   const places = ids.flatMap((id) => { const base = bases.find((b) => b.id === id); return base ? [placePlan(a, base, placeWith(a, known.locations.find((l) => l.id === id) ?? { id }), { ...known, push, days, cardio })] : []; });
-  return { places, main, days, start, cardio, notes };
+  return { places, main, days, start, cardio, size: a.size ?? known.size ?? 'full', notes };
 }
 
 function placePlan(a: Answers, base: BasePlace, loc: Here['loc'], k: Known & { cardio: number }): PlacePlan {
@@ -218,28 +221,9 @@ function placePlan(a: Answers, base: BasePlace, loc: Here['loc'], k: Known & { c
     }
     if (k.days === 4) for (const r of w.rows) r.targets = { ...r.targets, sets: Math.min(2, r.targets.sets) };
 
-    const limit = a.time;
-    if (limit) {
-      const over = () => minutesOf(w, base, 'styrke', k.switchSec) > limit + 3, why = `økten skal vare omtrent ${limit} minutter`;
-      if (over() && w.spin) { w.spin = false; out.push(`Spinning: ${why}.`); }
-      const keep = (r: PlanRow) => a.goal === 'armer' && (isPull(r.exerciseId) || (base.id === 'hjemme' && isPush(r.exerciseId)));
-      while (over()) {
-        const small = w.rows.filter((r) => !r.focus && !isMain(r)), r = small.filter((x) => !keep(x)).at(-1) ?? small.at(-1);
-        if (!r) break;
-        drop(r); out.push(`${ex(r.from).name}: ${why}.`);
-      }
-      const short = stretchFor('kort', base.rounds)!;
-      if (over() && JSON.stringify(w.stretch) !== JSON.stringify(short)) { w.stretch = short; out.push('Tøyingen er kortet ned.'); }
-      if (over()) { const r = w.rows.find((x) => x.afterEasy); if (r) { drop(r); out.push(`${ex(r.exerciseId).name}: fokusøvelsen fikk ikke plass.`); } }
-      if (over() && w.rows.some((r) => r.targets.sets > 2)) { for (const r of w.rows) r.targets = { ...r.targets, sets: Math.min(2, r.targets.sets) }; out.push('2 sett i stedet for 3, for å holde tiden.'); }
-      if (over()) out.push('Kortere blir ikke økten uten å ta ut en hovedøvelse. Bruk «Bare 20 min» på travle dager.');
-    }
     w.missing = missingParts(w, b).map((p) => missingText(p, avoid));
     used.push(...ids());
     return w;
   });
-  // Tøyingen gjelder hele stedet, så den korteste brukes i begge øktene.
-  const cut = workouts.find((w) => w.out.includes('Tøyingen er kortet ned.'))?.stretch;
-  if (cut) for (const w of workouts) if (!w.out.includes('Tøyingen er kortet ned.')) { w.stretch = cut; w.out.push('Tøyingen er kortet ned.'); }
   return { id: base.id, workouts };
 }

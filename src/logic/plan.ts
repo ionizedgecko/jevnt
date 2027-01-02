@@ -1,7 +1,7 @@
 import type { Phase, Session, SessionExercise, SetRow, Settings, Targets } from '../types';
 import { daysBetween, weekStart } from './week';
 
-export type Done = Pick<Session, 'startedAt' | 'status' | 'bonus' | 'short' | 'kind' | 'uncounted' | 'easyWeek'>;
+export type Done = Pick<Session, 'startedAt' | 'status' | 'bonus' | 'short' | 'kind' | 'uncounted' | 'easyWeek' | 'few'>;
 
 /** Økter med bare tøying eller kondisjon teller aldri i ukemål, periode eller rekke. */
 export const isStrength = (s: Pick<Session, 'kind'>): boolean => s.kind === undefined || s.kind === 'styrke';
@@ -21,9 +21,9 @@ export function isBonus(sessions: Done[], now: number, weeklyGoal: number): bool
   return sessionsThisWeek(sessions, now) >= weeklyGoal;
 }
 
-/** Rolige økter igjen. Rolig start varer de første tellende øktene, uansett sted, og like mange fra `restart` når jeg har valgt den på nytt. */
+/** Rolige økter igjen. Rolig start varer de første tellende øktene med minst tre øvelser, uansett sted, og like mange fra `restart` når jeg har valgt den på nytt. */
 export function easyLeft(sessions: Done[], easySessions: number, restart?: number | null, skipped = false): number {
-  const done = sessions.filter(countsInPeriod);
+  const done = sessions.filter((s) => countsInPeriod(s) && !s.few);
   const left = (list: Done[]) => Math.max(0, easySessions - list.length);
   const first = skipped ? 0 : left(done);
   return restart == null ? first : Math.max(first, left(done.filter((s) => s.startedAt >= restart)));
@@ -41,7 +41,13 @@ export function easyLeftOf(sessions: Done[], s: Easy, at?: number): number {
 }
 export const phaseOf = (sessions: Done[], s: Easy, at?: number): Phase => (easyLeftOf(sessions, s, at) > 0 ? 'rolig' : 'styrke');
 /** Søylene som er lave i den første perioden: de rolige øktene, eller de jeg rakk før jeg gikk over til vanlig trening. */
-export const easyBars = (sessions: Done[], s: Easy): number => (s.easySkipped ? 0 : s.easyEnd ? Math.min(s.easySessions, sessions.filter((x) => countsInPeriod(x) && x.startedAt < s.easyEnd!.at).length) : s.easySessions);
+export const easyBars = (sessions: Done[], s: Easy): number => {
+  if (s.easySkipped) return 0;
+  const list = sessions.filter((x) => countsInPeriod(x) && (!s.easyEnd || x.startedAt < s.easyEnd.at)).sort((a, b) => a.startedAt - b.startedAt);
+  let left = s.easySessions, bars = 0;
+  for (const x of list) { if (!left) break; bars++; if (!x.few) left--; }
+  return bars + (s.easyEnd ? 0 : left);
+};
 
 /** Så lenge uten styrkeøkt før appen foreslår rolig start på nytt. */
 export const LONG_BREAK = 28;
@@ -87,16 +93,15 @@ export function workDone(exs: Pick<SessionExercise, 'id' | 'plannedSets' | 'extr
 }
 
 /**
- * Hva «Avslutt og lagre» gjør. «ingenting»: tilby å forkaste. «teller»: minst halvparten er gjort.
- * «velg»: jeg bestemmer selv om økten teller. «uten»: ingen arbeidssett, så økten kan bare lagres uten å telle.
+ * Hva «Avslutt og lagre» gjør. «ingenting»: tilby å forkaste. «teller»: minst ett arbeidssett er gjort.
+ * «uten»: ingen arbeidssett, så økten kan bare lagres uten å telle.
  * «tøying»: tøying eller kondisjon, som aldri teller som styrkeøkt.
  */
-export type EndChoice = 'ingenting' | 'teller' | 'velg' | 'uten' | 'tøying';
-export function endChoice(s: { strength: boolean; done: number; total: number; anything: boolean }): EndChoice {
+export type EndChoice = 'ingenting' | 'teller' | 'uten' | 'tøying';
+export function endChoice(s: { strength: boolean; done: number; anything: boolean }): EndChoice {
   if (!s.anything) return 'ingenting';
   if (!s.strength) return 'tøying';
-  if (s.done === 0) return 'uten';
-  return s.done * 2 >= s.total ? 'teller' : 'velg';
+  return s.done === 0 ? 'uten' : 'teller';
 }
 
 export const UNDO_MS = 10_000;

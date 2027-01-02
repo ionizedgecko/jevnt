@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { useLive } from '../../components/hooks';
 import { RestTime } from '../../components/RestTime';
 import { SHORT_REST_SEC } from '../../data/programs';
+import { SMALL_REST } from '../../logic/size';
 import { Plates } from '../../components/Plates';
 import { Sheet } from '../../components/Sheet';
 import { patchSession, patchSet, programRest, setRestNow } from '../../db/sessions';
@@ -63,8 +64,8 @@ export function RestView({ session, loc, set, work, ex, exercise, exerciseDone, 
       </main>
       {panel && standard !== undefined && (
         <Sheet title={`Hviletid for ${exercise.name}`} onClose={() => setPanel(false)}>
-          <RestTime value={ex.targets.restSec} standard={session.short ? SHORT_REST_SEC : standard ?? 120} onChange={(sec, isStandard) => setRestNow(session, ex, sec, isStandard)} />
-          <p class="small muted">Gjelder også pausen du er i nå{session.short ? ', men bare i denne korte økten.' : ', og huskes til neste gang.'}</p>
+          <RestTime value={ex.targets.restSec} standard={session.short ? SHORT_REST_SEC : session.size ? Math.min(SMALL_REST, standard ?? 120) : standard ?? 120} onChange={(sec, isStandard) => setRestNow(session, ex, sec, isStandard)} />
+          <p class="small muted">Gjelder også pausen du er i nå{session.short ? ', men bare i denne korte økten.' : session.size ? ', og huskes i små og middels økter. Hvil gjerne lenger når du vil.' : ', og huskes til neste gang.'}</p>
         </Sheet>
       )}
       <div class="foot last">

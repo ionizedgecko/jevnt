@@ -142,6 +142,14 @@ export interface Session extends Row {
   run?: RoutineRun | null;
   hold?: HoldRun | null;
   stretch?: StretchPlan;
+  /** Mindre økt enn hele programmet. Teller som en vanlig økt. Mangler i full økt og i økter fra før størrelsene kom. */
+  size?: 'liten' | 'middels';
+  /** «Bare noen øvelser»: jeg valgte dem selv. */
+  picked?: boolean;
+  /** Vanlig oppvarming i en liten økt. */
+  fullWarm?: boolean;
+  /** Færre enn tre øvelser gjort. Da går ikke rolig start videre. Mangler i økter fra før regelen kom. */
+  few?: boolean;
   /** «Lang økt». Teller som en vanlig økt. */
   long?: boolean;
   /** Del av en lettere uke mellom periodene. Teller i ukemålet, men ikke i perioden. */
@@ -234,7 +242,7 @@ export type FocusArea = 'bein' | 'sete' | 'rygg' | 'bryst' | 'skuldre' | 'mage';
 export interface Answers {
   mode: 'standard' | 'tilpasset';
   places?: string[]; main?: string; days?: 1 | 2 | 3 | 4; start?: 'rolig' | 'vanlig' | 'fortsett'; joints?: Joint[]; avoid?: string[];
-  goal?: 'styrke' | 'armer' | 'kondisjon' | 'bevegelighet'; focus?: FocusArea; time?: number; experience?: 'ny' | 'litt' | 'vant';
+  goal?: 'styrke' | 'armer' | 'kondisjon' | 'bevegelighet'; focus?: FocusArea; /** Størrelsen på øktene. */ size?: 'liten' | 'middels' | 'full'; /** Svar fra før størrelsene kom. Brukes ikke lenger. */ time?: number; experience?: 'ny' | 'litt' | 'vant';
   gear?: HomeGear[]; stretch?: 'kort' | 'vanlig' | 'lang'; cardio?: 'ingen' | 'litt' | 'mer';
   /** Veier jeg har lyst til å gå. Trinnet velger jeg selv etterpå. */
   wishes?: PathId[];
@@ -285,6 +293,8 @@ export interface Location extends Row {
   references: Record<string, Reference>;
   /** Egen hviletid i sekunder for enkelte øvelser. Ellers brukes tiden i programmet. */
   rest?: Record<string, number>;
+  /** Egen hviletid i Liten og Middels. */
+  restSmall?: Record<string, number>;
   /** Hva stangen veier for enkelte øvelser, når stedet ikke har en egen stang registrert. Ellers 20 kg. */
   bars?: Record<string, number>;
   /** Farten jeg sist brukte på tredemøllen, i km/t, per steg i oppvarmingen eller kondisjonen. */
@@ -333,6 +343,12 @@ export interface Settings extends Row {
   /** Sted som bare gjelder én dag, som «ÅÅÅÅ-MM-DD». */
   today: { locationId: string; date: string } | null;
   weeklyGoal: number; easySessions: number;
+  /** Størrelsen på øktene fra nå av. Mangler den, er den Full. */
+  size?: 'liten' | 'middels' | 'full';
+  /** Størrelsen bare for én dag. */
+  sizeToday?: { size: 'liten' | 'middels' | 'full'; date: string } | null;
+  /** Øvelser jeg har svart på spørsmålet om etter tre hopp på rad, og når. */
+  skipAsked?: Record<string, number>;
   /** Rolig start på nytt fra dette tidspunktet. `before` er valget som gjaldt før, så det kan angres. */
   easyRestart?: { at: number; before: { at: number } | null } | null;
   /** Gikk over til vanlig trening før rolig start var ferdig. Gjelder til rolig start velges på nytt. `before` er tidspunktet som gjaldt før. */

@@ -7,6 +7,7 @@ import { dayText, proposalText, recordText, recordValue, setText } from '../../c
 import { patchCardio } from '../../db/cardio';
 import { db } from '../../db/db';
 import { nextTime } from '../../db/next';
+import { backupDue } from '../../db/queries';
 import { pastCardio } from '../../logic/cardio';
 import { byGym } from '../../logic/access';
 import { patchSession, sessionExercises } from '../../db/sessions';
@@ -51,7 +52,7 @@ async function load(id: string, fromHistory: boolean) {
   // Bare rett etter økten. Senere kan nyere økter ha endret forslaget.
   const did = exs.map((e, i) => ({ e, x: exercises[i]! })).filter(({ e }, i) => (e.pain || sets.some((t) => t.sessionExerciseId === e.id && t.type === 'arbeid')) && !exs.slice(i + 1).some((o) => o.exerciseId === e.exerciseId && sets.some((t) => t.sessionExerciseId === o.id)));
   const proposals = !fromHistory && loc && isStrength(s) && s.status === 'fullført' ? await nextTime(s, did.map((d) => d.e), did.map((d) => d.x), loc, all) : null;
-  return { proposals, ended, easy, results, s, exs, exercises, sets, steps, loc, next: workouts[loc?.nextIndex ?? 0] };
+  return { backup: !fromHistory && await backupDue(), proposals, ended, easy, results, s, exs, exercises, sets, steps, loc, next: workouts[loc?.nextIndex ?? 0] };
 }
 
 /** Vises rett etter økten, og når en økt åpnes fra historikken. */
@@ -67,11 +68,9 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
   const strength = isStrength(s), { cardio } = s, only = s.kind === 'kondisjon';
   const moves = [...new Map(steps.filter((x) => x.key && x.status === 'fullført').map((x) => [x.name, x])).values()];
   const count = (name: string) => steps.filter((x) => x.key && x.name === name && x.status === 'fullført').length;
-  // Deler jeg begynte på uten å fullføre, vises også.
+  // Bare det jeg har gjort, vises.
   const parts = (['oppvarming', 'kondisjon', 'toying'] as const).flatMap((p) => {
-    const mine = steps.filter((x) => x.part === p);
-    const whole = mine.find((x) => !x.key);
-    return mine.length ? [`${PART[p]}: ${whole?.status === 'fullført' ? 'fullført' : mine.some((x) => x.key && x.status === 'fullført') ? 'delvis gjort' : whole?.status ?? 'hoppet over'}`] : [];
+    return steps.some((x) => x.part === p && x.status === 'fullført') ? [PART[p].toLowerCase()] : [];
   });
   const work = sets.filter((x) => x.type === 'arbeid').length;
   return (
@@ -82,6 +81,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
           <h1>{fromHistory ? s.name : strength || only ? 'Økten er lagret' : 'Tøyingen er lagret'}{s.editedAt && <> <span class="tag">Endret</span></>}</h1>
           <p class="soft body">{fromHistory || (!strength && !only) ? '' : `${s.name}, `}{dayText(s.startedAt)}, {v.loc?.name}{s.uncounted ? ', teller ikke' : s.bonus ? ', bonusøkt' : ''}{strength && s.phase === 'rolig' ? ', rolig start' : ''}{s.easyWeek ? ', lettere uke' : ''}{s.late ? ', lagt inn i etterkant' : ''}</p>
         </div>
+        {strength && !fromHistory && s.few && s.phase === 'rolig' && !s.uncounted && <p class="notice" role="status">Den teller i uka. Rolig start fortsetter neste gang.</p>}
         {v.ended !== undefined && <button class="item notice" onClick={() => go(`gjennomgang/${v.ended}`)}><span>Periode {v.ended} er ferdig<span class="sub">Se gjennomgangen</span></span><Icon name="hoyre" small /></button>}
         <section class="stats">
           <div><b>{only ? cardio?.minutes ?? '–' : s.endedAt ? minutesBetween(s.startedAt, s.endedAt) : '–'}</b><span class="muted small">minutter</span></div>
@@ -133,10 +133,11 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
           {!strength && moves.map((m) => <li key={m.id} class="row between"><span>{m.name}</span><span class="muted nowrap">{m.sec ? `${count(m.name)} × ${m.sec} sek` : `${m.reps} reps`}</span></li>)}
           {exs.map((e, i) => {
             const mine = sets.filter((x) => x.sessionExerciseId === e.id), next = v.proposals?.get(e.id);
+            if (!mine.length && !e.pain && !e.note) return null;
             return (
               <li key={e.id}>
                 <span>{exercises[i]!.name}</span>
-                <div class="muted small">{mine.length ? mine.map((x) => `${x.type === 'oppvarming' ? 'oppv. ' : x.type === 'dropp' ? 'dropp ' : ''}${setText(x, exercises[i]!)}${feelOf(x) ? ` (${feelOf(x)})` : ''}`).join(', ') : 'Ikke gjort'}</div>
+                {mine.length > 0 && <div class="muted small">{mine.map((x) => `${x.type === 'oppvarming' ? 'oppv. ' : x.type === 'dropp' ? 'dropp ' : ''}${setText(x, exercises[i]!)}${feelOf(x) ? ` (${feelOf(x)})` : ''}`).join(', ')}</div>}
                 {e.pain && <div class="warn small">Gjorde vondt{e.pain.joint ? `: ${e.pain.joint}` : ''}</div>}
                 {e.note && <div class="soft small">Notat: {e.note}</div>}
                 {next && <div class="next-time"><div><span class="good">Neste gang:</span> {next.proposal.rest ? 'la øvelsen hvile' : proposalText(exercises[i]!, next.proposal, next.sets)}</div><div class="muted small">{next.proposal.reason.replaceAll(' %', '\u00a0%')}{next.proposal.stuck ? ' Øvelsen står stille, så du får velge hva du vil gjøre.' : ''}</div></div>}
@@ -145,7 +146,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
           })}
         </ul>}
         {v.proposals && v.proposals.size > 0 && <p class="small muted">Forslagene justeres hvis dagsformen er dårlig eller det går lang tid. Du kan alltid endre dem.</p>}
-        {strength && parts.length > 0 && <p class="small muted">{parts.join(', ')}</p>}
+        {strength && parts.length > 0 && <p class="small muted">Også gjort: {parts.length > 1 ? `${parts.slice(0, -1).join(', ')} og ${parts.at(-1)}` : parts[0]}</p>}
         <section class="stack">
           {!only && <h2>Hvordan var {strength ? 'økten' : 'tøyingen'}?</h2>}
           {!only && <div class="row" role="group" aria-label="Vurdering fra 1, dårlig, til 5, veldig bra">
@@ -154,6 +155,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
           {!only && <p class="small muted">1 er dårlig, 5 er veldig bra. Valgfritt.</p>}
           <label class="note">Notat<textarea rows={2} defaultValue={s.note} onInput={(e) => patchSession(id, { note: e.currentTarget.value })} /></label>
         </section>
+        {v.backup && <button class="item notice" onClick={() => go('mer')}><span>Ta en sikkerhetskopi<span class="sub">Det er gått ti økter eller mer siden sist.</span></span><Icon name="hoyre" small /></button>}
         {fromHistory && (
           <div class="stack">
             <button class="wide" onClick={() => go(`rediger/${id}`)}>Rett økten</button>

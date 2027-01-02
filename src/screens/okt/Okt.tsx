@@ -8,16 +8,17 @@ import { progressText } from '../../components/cardio';
 import { goalText } from '../../components/text';
 import { db } from '../../db/db';
 import {
-  activeSession, addExercise, doExerciseNow, moveExercise, patchSession, removeExercise, sessionExercises, sessionProgress, takeExerciseLater,
+  activeSession, addExercise, addFromProgram, restOfWorkout, doExerciseNow, moveExercise, patchSession, removeExercise, sessionExercises, sessionProgress, takeExerciseLater,
 } from '../../db/sessions';
 import { leaveCardio } from '../../db/cardio';
-import { changesAt, endPart, longRoutines, routinesOf, shortRoutines, stretchView } from '../../db/routine';
+import { changesAt, endPart, routinesIn, stretchView } from '../../db/routine';
 import { clock } from '../../logic/format';
 import { exerciseDone, takeLater } from '../../logic/order';
 import { goalFor, isStrength } from '../../logic/plan';
 import type { Exercise, RoutinePart } from '../../types';
 import { AddCardio } from './AddCardio';
 import { CardioView } from './CardioView';
+import { DoneSheet } from './DoneSheet';
 import { ExerciseView, markOf } from './ExerciseView';
 import { Header } from './Header';
 import { RestView } from './RestView';
@@ -39,9 +40,11 @@ async function load() {
   ]);
   const exercises = (await db.exercises.bulkGet(exs.map((e) => e.exerciseId))) as Exercise[];
   const atPlace = await db.workoutTemplates.where('programId').equals(loc!.programId).toArray();
+  const more = session.size ? await restOfWorkout(session) : [], moreEx = (await db.exercises.bulkGet(more.map((t) => t.exerciseId))) as Exercise[];
   return {
+    more: more.map((template, i) => ({ template, exercise: moreEx[i]! })),
     session, exs, exercises, sets, steps, progress: await sessionProgress(session), loc: loc!, settings: settings!, atPlace,
-    routines: session.kind === 'kondisjon' ? [] : !isStrength(session) ? stretchView(session, settings!.switchSec) : session.long ? longRoutines(workout, atPlace.sort((a, b) => a.order - b.order), loc!, settings!.switchSec) : (session.short ? shortRoutines : routinesOf)(workout, loc!, settings!.switchSec),
+    routines: session.kind === 'kondisjon' ? [] : !isStrength(session) ? stretchView(session, settings!.switchSec) : routinesIn(session, workout, atPlace.sort((a, b) => a.order - b.order), loc!, settings!.switchSec),
   };
 }
 
@@ -64,7 +67,7 @@ function useWakeLock() {
 
 export function Okt() {
   const v = useLive(load, []);
-  const [panel, setPanel] = useState<'liste' | 'legg-til' | 'kondisjon' | null>(null);
+  const [panel, setPanel] = useState<'liste' | 'legg-til' | 'kondisjon' | 'ferdig' | null>(null);
   /** Settet jeg har gått tilbake til øvelsen fra. Hvilen går videre i en smal linje. */
   const [leftRestOf, setLeftRestOf] = useState<string | null>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -97,7 +100,10 @@ export function Okt() {
   const askFinish = end.finish;
   const routine = routines.find((r) => r.part === part);
   const following = nextPart(part);
-  const afterStrength = nextPart('styrke');
+  /** I Middels er spinningen frivillig, så tøyingen kommer rett etter styrken. I Liten er også tøyingen frivillig. */
+  const liten = session.size === 'liten', optional = session.size === 'middels' && spinning;
+  const afterStrength = liten ? undefined : optional ? 'toying' as const : nextPart('styrke');
+  const named = exs.flatMap((e, i) => (sets.some((s) => s.sessionExerciseId === e.id && s.type === 'arbeid') ? [exercises[i]!.name] : []));
 
   const endRoutine = async (s: 'fullført' | 'hoppet over') => {
     await endPart(session, routine!, s);
@@ -111,9 +117,10 @@ export function Okt() {
       const e = exercises[i + 1]!;
       return { label: e.name, detail: goalText({ ...goalFor(n.targets, session.phase), sets: n.plannedSets || 1 }, e.type), action: 'Neste øvelse', onClick: () => move(i + 1) };
     }
-    const extra = canAdd ? { action: 'Legg til kondisjon', onClick: () => setPanel('kondisjon') } : undefined;
+    if (liten) return { label: 'Ferdig', detail: '', action: 'Ferdig', onClick: () => (named.length ? setPanel('ferdig') : askFinish()) };
+    const extra = optional && !status('kondisjon') ? { action: 'Legg til spinning', onClick: () => show('kondisjon') } : canAdd ? { action: 'Legg til kondisjon', onClick: () => setPanel('kondisjon') } : undefined;
     if (afterStrength) return { label: PART[afterStrength], detail: '', action: `Start ${PART[afterStrength].toLowerCase()}`, onClick: () => show(afterStrength), extra,
-      skip: { action: `Avslutt uten ${after.map((r) => r.title.toLowerCase()).join(' og ')}`, onClick: askFinish } };
+      skip: { action: 'Avslutt økten nå', onClick: askFinish } };
     return { label: 'Ferdig', detail: '', action: 'Avslutt økten', onClick: askFinish, extra };
   };
 
@@ -138,7 +145,7 @@ export function Okt() {
     );
   } else if (routine) {
     view = (
-      <RoutineView key={part} loc={loc!} fixed={session.short} session={session} view={routine} done={steps.filter((s) => s.part === part && s.key)} ended={status(part) === 'fullført'} settings={settings} mini={mini} changes={session.short ? null : changesAt(atPlace, routine.part)}
+      <RoutineView key={part} loc={loc!} fixed={session.short || (liten && !(part === 'oppvarming' && session.fullWarm))} session={session} view={routine} done={steps.filter((s) => s.part === part && s.key)} ended={status(part) === 'fullført'} settings={settings} mini={mini} changes={session.short || (liten && !(part === 'oppvarming' && session.fullWarm)) ? null : changesAt(atPlace, routine.part)}
         header={(title, count, i, done) => <Header title={title} count={count} index={i} done={done} onList={() => setPanel('liste')} />}
         next={following ? { action: `${following === 'styrke' ? 'Til' : 'Start'} ${PART[following].toLowerCase()}`, onClick: () => show(following) } : { action: 'Avslutt og lagre', onClick: askFinish }}
         onSkipAll={() => endRoutine('hoppet over')} />
@@ -215,6 +222,8 @@ export function Okt() {
         <ExercisePicker title="Legg til øvelse" place={loc.id} onClose={() => setPanel(null)}
           onPick={async (id) => { setPanel(null); show('styrke'); if (latest) setLeftRestOf(latest.id); await patchSession(session.id, { currentIndex: await addExercise(session, id) }); }} />
       )}
+      {panel === 'ferdig' && <DoneSheet names={named} more={v.more} phase={session.phase} stretch={status('toying') ? null : after.find((r) => r.part === 'toying')?.minutes ?? null} onFinish={end.finish} onClose={() => setPanel(null)}
+        onAdd={async (t) => { setPanel(null); if (latest) setLeftRestOf(latest.id); await addFromProgram(session, t); }} onStretch={() => { setPanel(null); void show('toying'); }} />}
       {panel === 'kondisjon' && <AddCardio session={session} onClose={() => setPanel(null)} />}
       {end.sheet}
     </>

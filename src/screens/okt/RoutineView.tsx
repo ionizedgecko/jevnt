@@ -18,7 +18,7 @@ import type { Location, RoutineRun, RoutineStep, Session, Settings } from '../..
 
 interface Props {
   loc: Location; session: Session; view: View; done: RoutineStep[]; ended: boolean; settings: Pick<Settings, 'sound' | 'vibration' | 'switchSec' | 'hideArt'>; changes: NamedChanges | null;
-  /** Fast liste, som i «Bare 20 min». Da kan ingenting byttes for godt. */
+  /** Fast liste, som oppvarmingen i en liten økt. Da kan ingenting byttes for godt. */
   fixed?: boolean;
   header: (title: string, count: number, index: number, done: boolean[]) => ComponentChildren; mini: ComponentChildren;
   /** Det som kommer etter hele delen. */
@@ -107,6 +107,8 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
   /** Spørsmålet om småutstyr vises til jeg svarer eller starter. Svaret kan endres under «Les mer». */
   const asking = !!GEAR[move.id] && !answer && untouched;
   const text = view.note ?? answer?.cue ?? move.cue;
+  /** Kort oppvarming i en liten økt. Er kroppen stiv, gir ett trykk den vanlige. */
+  const brief = view.part === 'oppvarming' && session.size === 'liten' && !session.fullWarm;
   const others = MOVES.filter((m) => m.kind === move.kind && !moves.includes(m.id) && !(m.gear && bareAt(session.locationId)));
   const nextText = !after ? next.action === 'Avslutt og lagre' ? 'Ferdig' : next.action.replace(/^(Start|Til) /, '') : after.move.id !== move.id ? after.move.name : detail(after);
 
@@ -150,13 +152,14 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
         <div class="stack bottom">
           {undoLine}
           {mini}
+          {view.part === 'oppvarming' && session.size === 'liten' && session.fullWarm && <button class="wide" onClick={() => patchSession(session.id, { fullWarm: false, run: null })}>Kort oppvarming i stedet</button>}
           <p class="body"><span class="muted">Neste: </span>{cap(nextText)}</p>
         </div>
       </main>
       <div class="foot last">
         <div class="actions tight">
-          <button class="plain" onClick={customize}>Tilpass</button>
-          <button class="plain" onClick={onSkipAll}>Hopp over {moves.indexOf(move.id) === 0 ? part : 'resten'}</button>
+          {brief ? <button class="plain" onClick={() => patchSession(session.id, { fullWarm: true, run: null })}>Vanlig oppvarming</button> : <button class="plain" onClick={customize}>Tilpass</button>}
+          <button class="plain" aria-label={brief ? 'Hopp over oppvarming' : undefined} onClick={onSkipAll}>Hopp over{brief ? '' : ` ${moves.indexOf(move.id) === 0 ? part : 'resten'}`}</button>
         </div>
         {!timed ? (
           <button class="primary" onClick={() => leave('fullført')}>Ferdig</button>
@@ -180,14 +183,14 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
               <div class="chips" role="group" aria-label="Tid per tøyning">
                 {[20, 30, 45, 60].map((s) => <button key={s} aria-pressed={s === view.sec} onClick={() => setStretch(session, { sec: s })}>{s} sek</button>)}
               </div>
-              {!session.long && <><h3>Runder</h3>
+              {!session.long && !session.size && <><h3>Runder</h3>
               <div class="chips" role="group" aria-label="Runder">
                 {[1, 2].map((r) => <button key={r} aria-pressed={r === view.rounds} onClick={() => setStretch(session, { rounds: r })}>{r === 1 ? '1 runde' : `${r} runder`}</button>)}
               </div></>}
             </>
           )}
           {!fixed && <h3>Endringer i {part}en</h3>}
-          {fixed ? <p class="soft small">Dette er den korte listen for «Bare 20 min».</p> : changes ? (
+          {fixed ? <p class="soft small">Dette er den korte listen for små økter. Den er alltid lik.</p> : changes ? (
             <>
               <ChangeList changes={changes} place={loc.id} />
               <div class="stick"><button class="wide" onClick={() => setPanel('standard')}>Tilbake til standardlisten</button></div>

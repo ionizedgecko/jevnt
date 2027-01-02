@@ -58,7 +58,7 @@ export async function ensureSeed(): Promise<void> {
     if (current) await db.settings.update('app', { seedVersion: SEED_VERSION, updatedAt: Date.now() });
     else {
       await db.settings.add({
-        ...row('app'), locationId: 'senter', today: null, weeklyGoal: 2, easySessions: 4, sound: true, vibration: true, theme: 'mørk', setup: 'ny',
+        ...row('app'), locationId: 'senter', today: null, weeklyGoal: 2, size: 'liten', easySessions: 4, sound: true, vibration: true, theme: 'mørk', setup: 'ny',
         sessionsAtBackup: 0, lastBackupAt: null, seedVersion: SEED_VERSION,
       });
     }

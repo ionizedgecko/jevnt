@@ -53,17 +53,28 @@ export function longRoutines(w: Workout | undefined, all: Workout[], loc: Locati
   return routinesOf(w, loc, switchSec).map((r) => (r.part === 'toying' ? { ...r, steps, rounds, note: null, minutes: Math.round(secondsOf(steps, switchSec) / 60) } : r));
 }
 
-/** Delene i «Bare 20 min». Listen er fast, så endringer her påvirker aldri de vanlige øktene. */
+/** Kort oppvarming og to tøyninger. Listen er fast, så endringer her påvirker aldri de andre øktene. */
 export function shortRoutines(w: Workout | undefined, loc: Location, switchSec = SWITCH_SEC): RoutineView[] {
   const text = w?.routines.find((r) => r.part === 'oppvarming')?.items.join(' ');
   const s = SHORT[w?.id ?? `${loc.id}-a`] ?? SHORT['senter-a']!;
   const view = (part: RoutinePart, title: string, moves: Move[], sec: number): RoutineView => {
-    const steps = stepsOf(moves.map((move) => ({ move, rounds: 1, sec })));
+    const own = w?.routines.find((r) => r.part === part), plain = stepsOf(moves.map((move) => ({ move, rounds: 1, sec }))), steps = own ? withBalance(plain, own) : plain;
     return { part, title, steps, note: null, sec, rounds: 1, minutes: Math.round(secondsOf(steps, switchSec) / 60),
       speeds: Object.fromEntries(moves.filter((m) => m.speed).map((m) => [m.id, loc.speeds?.[m.id] ?? speedIn(text)])) };
   };
   return [view('oppvarming', 'Oppvarming', known([s.warm === 'tredemolle' && loc.has?.['tredemølle'] === false ? 'marsj' : s.warm]), SHORT_WARM_SEC), view('toying', 'Tøying', known(s.stretch), SHORT_STRETCH_SEC)];
 }
+
+/** Delene i Liten og Middels. Liten har kort oppvarming til jeg velger den vanlige, og ingen spinning. Middels har én runde tøying. */
+export function sizedRoutines(size: 'liten' | 'middels', w: Workout | undefined, loc: Location, switchSec = SWITCH_SEC, fullWarm = false): RoutineView[] {
+  const usual = routinesOf(w, size === 'middels' ? { ...loc, stretch: { ...loc.stretch, rounds: 1 } } : loc, switchSec);
+  if (size === 'middels') return usual;
+  const [warm, stretch] = shortRoutines(w, loc, switchSec), own = usual.find((r) => r.part === 'oppvarming');
+  return [fullWarm && own ? own : warm!, stretch!];
+}
+/** Delene i økten jeg holder på med. */
+export const routinesIn = (s: Pick<Session, 'size' | 'short' | 'long' | 'fullWarm'>, w: Workout | undefined, all: Workout[], loc: Location, switchSec?: number): RoutineView[] =>
+  (s.long ? longRoutines(w, all, loc, switchSec) : s.short ? shortRoutines(w, loc, switchSec) : s.size ? sizedRoutines(s.size, w, loc, switchSec, s.fullWarm) : routinesOf(w, loc, switchSec));
 
 export function stretchView(s: Session, switchSec = SWITCH_SEC): RoutineView[] {
   const steps = stepsOf((s.stretch?.moves ?? []).flatMap((m) => { const move = BY_ID.get(m.id); return move ? [{ move, rounds: m.rounds, sec: m.sec }] : []; }));
@@ -186,7 +197,7 @@ export async function changeMove(session: Session, view: RoutineView, id: string
       after = stretchView({ ...session, stretch })[0];
     } else {
       const w = session.workoutId ? await db.workoutTemplates.get(session.workoutId) : undefined;
-      after = (session.long ? longRoutines(w, await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order'), loc) : routinesOf(w, loc)).find((r) => r.part === view.part);
+      after = routinesIn(session, w, await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order'), loc).find((r) => r.part === view.part);
     }
     // Fortsett på den nye øvelsen, eller på den som kommer etter den som ble fjernet.
     const order = [...new Set(view.steps.map((s) => s.move.id))];

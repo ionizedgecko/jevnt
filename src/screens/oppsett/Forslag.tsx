@@ -8,6 +8,7 @@ import { closeSetup, type SetupView, useProgram } from '../../db/setup';
 import type { AccessForm } from '../../db/access';
 import { careTips, jointsHit, loadOn } from '../../logic/joints';
 import { type Here, minutesOf, options, placeWith, type PlanRow, type PlanWorkout, type Proposal, removeRow, swapRow } from '../../logic/setup';
+import { pickSize, sizeName } from '../../logic/size';
 import type { Answers } from '../../types';
 import { leave } from './Oppsett';
 
@@ -24,7 +25,7 @@ export function Forslag({ view, answers, plan, depth, access, onCancel }: { acce
   const p = mine.places[place] ?? mine.places[0]!, w = p.workouts[tab] ?? p.workouts[0]!, base = view.bases.find((b) => b.id === p.id)!, joints = answers.joints ?? [], avoid = answers.avoid ?? [];
   const here: Here = { id: p.id, answers: { joints, avoid }, loc: placeWith(answers, view.known.locations.find((l) => l.id === p.id) ?? { id: p.id }) };
   const change = (next: PlanWorkout) => setMine({ ...mine, places: mine.places.map((x) => (x === p ? { ...p, workouts: p.workouts.map((y) => (y === w ? next : y)) } : x)) });
-  const min = minutesOf(w, base, 'styrke', view.known.switchSec), easy = minutesOf(w, base, 'rolig', view.known.switchSec);
+  const min = minutesOf(w, base, 'styrke', view.known.switchSec, mine.size), easy = minutesOf(w, base, 'rolig', view.known.switchSec, mine.size), inSize = new Set(pickSize(w.rows, mine.size));
   const empty = mine.places.some((x) => x.workouts.some((y) => y.rows.length === 0));
   const care = (id: string) => careTips(id, joints);
   const list = swap ? options(swap.exerciseId, w.rows.map((r) => r.exerciseId), here, { all: true }) : [];
@@ -40,6 +41,7 @@ export function Forslag({ view, answers, plan, depth, access, onCancel }: { acce
         {mine.places.length > 1 && <div class="segments wrap" role="group" aria-label="Sted">{mine.places.map((x, n) => <button key={x.id} aria-pressed={x === p} onClick={() => { setPlace(n); setTab(0); }}>{NAME[x.id] ?? x.id}</button>)}</div>}
         <div class="tabline" role="tablist" aria-label="Økter">{p.workouts.map((x, n) => <button key={x.id} role="tab" aria-selected={x === w} onClick={() => setTab(n)}>{x.name}</button>)}</div>
         <p class="muted small">{mine.places.length === 1 ? `${NAME[p.id] ?? p.id}. ` : ''}Anslått tid: {min} min.{(mine.start === 'rolig' || (mine.start === 'fortsett' && view.easy)) && easy < min ? ` I rolig start: ${easy} min.` : ''}</p>
+        {mine.size !== 'full' && <p class="small soft">{sizeName(mine.size)} økt har {inSize.size} av øvelsene. Resten ligger klar i programmet, og er med når du velger en større økt.{mine.size === 'liten' && answers.focus ? ' Ekstra fokus er bare med i Middels og Full.' : ''}</p>}
         {w.missing.map((t) => <p key={t} class="notice warn" role="status">{t}</p>)}
         <p class="small muted">{READ_HINT}</p>
         <ul class="list end flush">
@@ -47,7 +49,7 @@ export function Forslag({ view, answers, plan, depth, access, onCancel }: { acce
             const e = EX.get(r.exerciseId)!, tips = care(e.id);
             return (
               <li key={r.key} class="plan-row">
-                <ReadRow exercise={e} place={p.id} sub={<span class="sub">{goalText(r.targets, e.type, e.perSide)}{r.targets.slow ? ', rolig tempo' : ''}</span>}>{!tips.length && <button class="pick" aria-label={`Bytt ${lower(e.name)}`} onClick={() => setSwap(r)}>Bytt</button>}</ReadRow>
+                <ReadRow exercise={e} place={p.id} sub={<span class="sub">{goalText(r.targets, e.type, e.perSide)}{r.targets.slow ? ', rolig tempo' : ''}{inSize.has(r) ? '' : mine.size === 'liten' && pickSize(w.rows, 'middels').includes(r) ? '. Fra Middels' : '. Bare i Full'}</span>}>{!tips.length && <button class="pick" aria-label={`Bytt ${lower(e.name)}`} onClick={() => setSwap(r)}>Bytt</button>}</ReadRow>
                 {r.why && <p class="small soft">{r.why}</p>}
                 {tips.length > 0 && <div class="care"><p class="small"><strong class="warn">Ta hensyn</strong></p>{tips.map((t) => <p key={t.joint} class="small soft">{t.joint[0]!.toUpperCase() + t.joint.slice(1)} belastes {t.grade}: {lower(t.tip)}</p>)}
                   <div class="row"><button class="small grow" aria-label={`Bytt ${lower(e.name)}`} onClick={() => setSwap(r)}>Bytt</button><button class="small grow" aria-label={`Ta ut ${lower(e.name)}`} onClick={() => change(removeRow(w, r, base, avoid))}>Ta ut</button></div></div>}

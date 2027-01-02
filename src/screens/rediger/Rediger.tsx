@@ -106,7 +106,7 @@ export function Rediger({ id }: { id: string }) {
 
       {panel?.kind === 'tid' && <TimeSheet session={session} onClose={close} />}
       {panel?.kind === 'slett' && <DeleteSheet session={session} onClose={close} />}
-      {panel?.kind === 'lagre' && <SaveSheet session={session} choice={endChoice(progress)} done={progress.done} total={progress.total} onClose={close} />}
+      {panel?.kind === 'lagre' && <SaveSheet session={session} choice={endChoice(progress)} done={progress.done} onClose={close} />}
       {panel?.kind === 'øvelse' && <ExercisePicker title="Legg til øvelse" onClose={close} onPick={async (x) => { close(); await addExerciseTo(id, x); }} />}
       {panel?.kind === 'sett' && setRow && set && (
         <SetSheet stop="gammel" title={`${setRow.exercise.name}, ${label(setRow.sets, set).toLowerCase()}`} set={set} phase={session.phase} type={setRow.exercise.type} max={goalFor(setRow.ex.targets, session.phase).max}
@@ -160,17 +160,17 @@ function TimeSheet({ session: s, onClose }: { session: Session; onClose: () => v
   );
 }
 
-function SaveSheet({ session: s, choice, done, total, onClose }: { session: Session; choice: ReturnType<typeof endChoice>; done: number; total: number; onClose: () => void }) {
+function SaveSheet({ session: s, choice, done, onClose }: { session: Session; choice: ReturnType<typeof endChoice>; done: number; onClose: () => void }) {
   const [move, setMove] = useState(false);
   const chain = useLive<Chain | null>(() => chainFor(s.id, { status: 'fullført' }), [s.id]);
   if (chain === undefined) return null;
   const save = async (counts: boolean) => { await saveDraft(s.id, counts, move ? chain : null); go(`historikk/${s.id}`, true); };
   return (
     <Sheet title="Lagre økten?" onClose={onClose}>
-      <p class="soft">{s.name}, {dayText(s.startedAt)}. {done} av {total} arbeidssett er lagt inn.</p>
+      <p class="soft">{s.name}, {dayText(s.startedAt)}. {done} arbeidssett er lagt inn.</p>
       {chain && choice !== 'uten' && <ChainChoice chain={chain} move={move} onChange={setMove} />}
       {choice !== 'uten' && <button class="primary" onClick={() => save(true)}>Lagre, og tell økten</button>}
-      {choice !== 'teller' && <button class="main-button" onClick={() => save(false)}>Lagre uten å telle</button>}
+      {choice === 'uten' && <button class="main-button" onClick={() => save(false)}>Lagre uten å telle</button>}
       <button class="plain wide" onClick={onClose}>Fortsett å fylle inn</button>
     </Sheet>
   );

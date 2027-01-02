@@ -8,39 +8,46 @@ import { endState, moveTo } from '../logic/move';
 import { easySets, easyWeekLeft, type Focus } from '../logic/periods';
 import { byPlace } from '../logic/place';
 import { dateKey } from '../logic/week';
-import type { Access, Exercise, Location, Phase, Readiness, Settings, WorkoutTemplate } from '../types';
+import type { Access, Exercise, Location, Phase, Readiness, RoutinePart, Settings, TemplateExercise, WorkoutTemplate } from '../types';
 import { endedAnswered, patchAccess } from './access';
 import { db } from './db';
 import { pathsNow } from './paths';
 import { currentPeriod, withFocus } from './periods';
-import { longRoutines, routinesOf, shortRoutines, stretchPlan } from './routine';
-import { activeSession, formToday, itemsOf, longExtras, sessionProgress, shortItems, type Size, withSteps } from './sessions';
+import { routinesIn, stretchPlan } from './routine';
+import { isSmall, type Size, sizeNow } from '../logic/size';
+import { skipsNow } from './skips';
+import { activeSession, formToday, longExtras, restIn, sessionProgress, sizedItems, withSteps } from './sessions';
 
 
 export function currentLocationId(s: Settings): string {
   return s.today?.date === dateKey(Date.now()) ? s.today.locationId : s.locationId;
 }
 
-export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Location, switchSec?: number, readiness: Readiness | null = null, size: Size = 'vanlig', plan: { focus: Focus; easyWeek?: boolean } = { focus: 'grunnstyrke' }) {
-  const home = loc.id !== 'senter';
-  const short = size === 'kort';
-  const usual = await withSteps(await withFocus(short ? await shortItems(w, phase) : await itemsOf(w.id, phase), loc.id, plan.focus), (await db.settings.get('app'))!, short || phase === 'rolig' || !!plan.easyWeek || readiness === 'dårlig');
-  const extras = size === 'lang' ? longExtras(w, usual, phase === 'rolig' || !!plan.easyWeek, loc, await db.exercises.toArray(), (await db.settings.get('app'))?.profile) : null;
+export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Location, switchSec?: number, readiness: Readiness | null = null, size: Size = 'full', plan: { focus: Focus; easyWeek?: boolean } = { focus: 'grunnstyrke' }, all = false) {
+  const small = isSmall(size), settings = (await db.settings.get('app'))!;
+  const usual = await withSteps(await withFocus(await sizedItems(w.id, phase, all ? 'full' : size, settings), loc.id, plan.focus), settings, all || phase === 'rolig' || !!plan.easyWeek || readiness === 'dårlig');
+  const extras = size === 'lang' ? longExtras(w, usual, phase === 'rolig' || !!plan.easyWeek, loc, await db.exercises.toArray(), settings.profile) : null;
   const items = [...usual, ...(extras?.rows ?? [])];
-  const setsNow = (n: number) => setsToday(plan.easyWeek && !short ? easySets(n) : n, readiness);
+  const setsNow = (n: number) => setsToday(plan.easyWeek ? easySets(n) : n, readiness);
   const exercises = await db.exercises.bulkGet(items.map((i) => i.exerciseId));
   const rows = items.map((t, n) => {
     const exercise = exercises[n] as Exercise;
     // Egen hviletid går foran den i programmet.
-    const template = { ...t, sets: setsNow(t.sets), easySets: setsNow(t.easySets), restSec: (short ? undefined : loc.rest?.[t.exerciseId]) ?? t.restSec };
+    const template = { ...t, sets: setsNow(t.sets), easySets: setsNow(t.easySets), restSec: restIn(loc, t.exerciseId, t.restSec, small) };
     return { exercise, template, standardRest: t.restSec, goal: goalFor(template, phase) };
   });
-  const minutes = estimateMinutes(rows.map((r, n) => ({
-    targets: r.template, perSide: r.exercise.perSide, lightSets: LIGHT[lightMode(n, r.exercise.equipment, home, short)],
-    ...(STEADY.has(r.exercise.id) ? { setSec: r.goal.max * (r.exercise.perSide ? 2 : 1) + 15 } : {}),
-  })), short ? shortRoutines(w, loc, switchSec) : size === 'lang' ? longRoutines(w, await db.workoutTemplates.where('programId').equals(w.programId).sortBy('order'), loc, switchSec) : routinesOf(w, loc, switchSec), phase);
-  return { workout: w, rows, minutes, extras: extras && { ...extras, pool: (await db.exercises.bulkGet(extras.pool)) as Exercise[] } };
+  const parts = routinesIn({ short: false, long: size === 'lang', size: small ? size : undefined }, w, size === 'lang' ? await db.workoutTemplates.where('programId').equals(w.programId).sortBy('order') : [], loc, switchSec);
+  // Tøyingen i Liten og spinningen i Middels er frivillig, så tiden er uten dem.
+  const before = parts.filter((r) => (size === 'liten' ? r.part === 'oppvarming' : size === 'middels' ? r.part !== 'kondisjon' : true));
+  return { workout: w, size, rows, before, minutes: minutesOfRows(rows, before, loc.id, phase), extras: extras && { ...extras, pool: (await db.exercises.bulkGet(extras.pool)) as Exercise[] } };
 }
+
+export type ViewRow = { exercise: Exercise; template: TemplateExercise; standardRest: number; goal: ReturnType<typeof goalFor> };
+/** Anslått tid for øvelsene, med delene som regnes med. Brukes også mens jeg velger øvelser. */
+export const minutesOfRows = (rows: ViewRow[], parts: { part: RoutinePart; minutes: number }[], place: string, phase: Phase) => estimateMinutes(rows.map((r, n) => ({
+  targets: r.template, perSide: r.exercise.perSide, lightSets: LIGHT[lightMode(n, r.exercise.equipment, place !== 'senter')],
+  ...(STEADY.has(r.exercise.id) ? { setSec: r.goal.max * (r.exercise.perSide ? 2 : 1) + 15 } : {}),
+})), parts, phase);
 
 export async function todayView() {
   const settings = (await db.settings.get('app'))!;
@@ -57,14 +64,17 @@ export async function todayView() {
   const usual = locations.find((l) => l.id === settings.locationId), end = usual && (usual.id === 'senter' ? accessEnd(usual.access, now) : endState(usual, settings.locationId, now));
   const gym = locations.find((l) => l.id === 'senter'), start = !active && gym && usual && usual.id !== 'senter' ? accessStart(gym.access, usual.arrivedAt, now) : null;
   const form = formToday(settings);
-  const finished = sessions.filter((s) => s.status === 'fullført' && isStrength(s)).length;
+  const size = sizeNow(settings, dateKey(now)), view = (w: WorkoutTemplate, s: Size, all = false) => workoutView(w, phase, loc, settings.switchSec, readinessOf(form), s, plan, all);
+  const sizes = await Promise.all((['liten', 'middels', 'full'] as const).map((s) => view(next, s))), chosen = sizes.find((s) => s.size === size)!;
   return {
     progress: active && await sessionProgress(active),
     settings, locations: locations.sort(byPlace), loc, active, workouts, phase,
     form, easy,
-    next: await workoutView(next, phase, loc, settings.switchSec, readinessOf(form), 'vanlig', plan),
-    short: await Promise.all(workouts.map((w) => workoutView(w, phase, loc, settings.switchSec, readinessOf(form), 'kort', plan))),
-    long: await Promise.all(workouts.map((w) => workoutView(w, phase, loc, settings.switchSec, readinessOf(form), 'lang', plan))),
+    next: chosen, size, sizes,
+    /** Hele økten med korte pauser, til «Bare noen øvelser». */
+    pick: await view(next, 'liten', true),
+    long: await Promise.all(workouts.map((w) => view(w, 'lang'))),
+    skips: active ? [] : await skipsNow(chosen, loc, settings, sessions),
     end: end && { ...end, access: (end as { access?: Access }).access, from: usual, to: moveTo(locations, usual.id) }, paths: active ? [] : await pathsNow(),
     /** En tilgang som har startet mens jeg trener et annet sted. */
     start,
@@ -76,8 +86,13 @@ export async function todayView() {
     week: sessionsThisWeek(sessions, now), bonus: isBonus(sessions, now, settings.weeklyGoal),
     period: { position: period, length, easy: number === 1 ? easyBars(sessions, settings) : 0 },
     stretch: [10, 20].map((minutes) => ({ minutes, about: stretchPlan(loc, workouts, minutes, settings.switchSec).minutes })),
-    backupDue: finished - settings.sessionsAtBackup >= 10,
   };
+}
+
+/** Påminnelsen om sikkerhetskopi, som vises etter økten. */
+export async function backupDue(): Promise<boolean> {
+  const [sessions, settings] = await Promise.all([db.sessions.toArray(), db.settings.get('app')]);
+  return sessions.filter((s) => s.status === 'fullført' && isStrength(s)).length - (settings?.sessionsAtBackup ?? 0) >= 10;
 }
 
 /** Hva som endres i neste økt når rolig start avsluttes. Leser bare. */
@@ -85,7 +100,7 @@ export async function easyPreview() {
   const settings = (await db.settings.get('app'))!, [sessions, active] = await Promise.all([db.sessions.toArray(), activeSession()]);
   const loc = (await db.locations.get(currentLocationId(settings)))!, workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
   const at = workouts.findIndex((w) => w.id === active?.workoutId), w = workouts[(at < 0 ? loc.nextIndex : at + 1) % workouts.length]!, { focus } = await currentPeriod(sessions);
-  const [now, then] = await Promise.all((['rolig', 'styrke'] as const).map((phase) => workoutView(w, phase, loc, settings.switchSec, null, 'vanlig', { focus })));
+  const [now, then] = await Promise.all((['rolig', 'styrke'] as const).map((phase) => workoutView(w, phase, loc, settings.switchSec, null, sizeNow(settings, dateKey(Date.now())), { focus })));
   return { name: w.name, minutes: [now!.minutes.total, then!.minutes.total], rows: then!.rows.map((r) => ({ id: r.exercise.id, name: r.exercise.name, from: now!.rows.find((x) => x.exercise.id === r.exercise.id)?.goal.sets ?? null, to: r.goal.sets })) };
 }
 
@@ -131,5 +146,5 @@ export async function prepareView(id: string) {
   if (!settings || !loc) return null;
   const { focus } = await currentPeriod(await db.sessions.toArray());
   const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
-  return { loc, from: locations.find((l) => l.id === settings.locationId && l.id !== id), workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc, settings.switchSec, null, 'vanlig', { focus }))) };
+  return { loc, from: locations.find((l) => l.id === settings.locationId && l.id !== id), workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc, settings.switchSec, null, 'full', { focus }))) };
 }

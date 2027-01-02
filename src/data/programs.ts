@@ -46,19 +46,16 @@ const bareRoutines: Routine[] = [
 export const TOWEL: Item = t('handkle-roing', 3, 20, 30, 45, [2, 20, 30]);
 export const BAND: Item = t('strikk-roing', 3, 10, 15, 45, [2, 10, 15]);
 
-/** «Bare 20 min»: øvelsene, 3 minutter på å bli varm og to tøyninger på 30 sekunder. */
-export const SHORT: Record<string, { exercises: string[]; warm: string; stretch: string[] }> = {
-  'senter-a': { exercises: ['beinpress', 'brystpress', 'kabelroing'], warm: 'bli-varm', stretch: ['bakside-lar', 'bryst-dorkarm'] },
-  'senter-b': { exercises: ['goblet-squat', 'assistert-pullup', 'manualpress'], warm: 'bli-varm', stretch: ['firetall', 'bryst-dorkarm'] },
-  'hjemme-a': { exercises: ['rdl-stang', 'floor-press', 'enarms-roing'], warm: 'tredemolle', stretch: ['bakside-lar', 'bryst-en-side'] },
-  'hjemme-b': { exercises: ['goblet-squat', 'enarms-roing', 'floor-press'], warm: 'tredemolle', stretch: ['firetall', 'bryst-en-side'] },
-  'uten-a': { exercises: ['kneboy-stol', 'pushup-knestaende', 'skulderbladtrekk'], warm: 'marsj', stretch: ['hofteboyer', 'bryst-en-side'] },
-  'uten-b': { exercises: ['utfall-stotte', 'pushup-knestaende', 'handkle-roing'], warm: 'marsj', stretch: ['forside-lar', 'bryst-en-side'] },
+/** Liten økt: 3 minutter på å bli varm, og to frivillige tøyninger på 30 sekunder. */
+export const SHORT: Record<string, { warm: string; stretch: string[] }> = {
+  'senter-a': { warm: 'bli-varm', stretch: ['bakside-lar', 'bryst-dorkarm'] },
+  'senter-b': { warm: 'bli-varm', stretch: ['firetall', 'bryst-dorkarm'] },
+  'hjemme-a': { warm: 'tredemolle', stretch: ['bakside-lar', 'bryst-en-side'] },
+  'hjemme-b': { warm: 'tredemolle', stretch: ['firetall', 'bryst-en-side'] },
+  'uten-a': { warm: 'marsj', stretch: ['hofteboyer', 'bryst-en-side'] },
+  'uten-b': { warm: 'marsj', stretch: ['forside-lar', 'bryst-en-side'] },
 };
-/** Øvelser som kan stå for hverandre i «Bare 20 min». */
-export const SHORT_SAME: string[][] = [['pushup-vegg', 'pushup-hoy-benk', 'pushup-knestaende', 'pushup-lav-benk', 'pushup'],
-  ['enarms-roing', 'enarms-roing-kettlebell', 'handkle-roing', 'strikk-roing'], ['rdl-stang', 'rdl-manualer', 'rdl-kettlebell', 'rdl-strikk'],
-  ['floor-press', 'floor-press-kettlebell', 'brystpress-strikk', 'manualpress', 'skra-manualpress'], ['goblet-squat', 'goblet-squat-kettlebell', 'kneboy-strikk']];
+/** De tre siste gjelder bare korte økter fra før størrelsene kom. */
 export const SHORT_WARM_SEC = 180, SHORT_STRETCH_SEC = 30, SHORT_REST_SEC = 60, SHORT_REST_MAX = 90, SHORT_SETS = 2;
 
 /** Så mange runder tøyes det minst i en lang økt. */

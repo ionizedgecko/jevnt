@@ -33,14 +33,14 @@ export function RestartNotice({ easy }: { easy: State }) {
 }
 
 /** Teksten om rolig start på «I dag». Et trykk viser hva som endres ved å gå over til vanlig trening. */
-export function EasyEnd({ label, active }: { label: string; active: boolean }) {
+export function EasyEnd({ label }: { label: string }) {
   const [open, setOpen] = useState(false);
   return <>
     <button class="text-link small" aria-haspopup="dialog" onClick={() => setOpen(true)}>{label}</button>
-    {open && <EndSheet active={active} onClose={() => setOpen(false)} />}
+    {open && <EndSheet onClose={() => setOpen(false)} />}
   </>;
 }
-function EndSheet({ active, onClose }: { active: boolean; onClose: () => void }) {
+function EndSheet({ onClose }: { onClose: () => void }) {
   const v = useLive(easyPreview, []);
   if (!v) return null;
   const sets = (n: number) => `${n} sett`;
@@ -49,7 +49,7 @@ function EndSheet({ active, onClose }: { active: boolean; onClose: () => void })
       <p>Går du over til vanlig trening, blir {v.name.replace(/^Ø/, 'ø')} slik:</p>
       <ul class="list">{v.rows.map((r) => <li key={r.id} class="item"><span>{r.name}</span><span class="soft right">{r.from === null ? `${sets(r.to)}, ny` : r.from === r.to ? `${sets(r.to)}, som nå` : `${r.from} → ${sets(r.to)}`}</span></li>)}</ul>
       <p class="soft small">Økten tar ca. {v.minutes[1]} min, mot {v.minutes[0]} nå. Første gang beholdes vekten i en øvelse, med mindre den var tung sist. Etter det kan den øke som vanlig.</p>
-      <p class="soft small">{active ? 'Økten som pågår, endres ikke. ' : ''}Vekter, historikk og plassen i perioden beholdes. Du kan angre til du starter neste økt.</p>
+      <p class="soft small">Vekter, historikk og plassen i perioden beholdes. Du kan angre til du starter neste økt.</p>
       <button class="primary wide" onClick={async () => { await endEasy(); onClose(); }}>Gå over til vanlig trening</button>
       <button class="plain wide" onClick={onClose}>Fortsett rolig</button>
     </Sheet>

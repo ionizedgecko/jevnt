@@ -18,6 +18,8 @@ import { byPlace } from '../../logic/place';
 import { cleanAnswers, withGear, propose, type Step, stepsFor } from '../../logic/setup';
 import type { Answers, HomeGear } from '../../types';
 import { GEAR_GROUPS, HOME_GEAR } from '../../logic/kit';
+import { minutesOf } from '../../logic/setup';
+import { pickSize, SIZES } from '../../logic/size';
 import { Forslag } from './Forslag';
 
 /** Går tilbake til starten av oppsettet i nettleserens historikk, så tilbakeknappen ikke åpner gamle steg igjen. */
@@ -78,8 +80,8 @@ export function Oppsett({ step }: { step?: string }) {
           <div><h1>{v.old ? 'Oppsett' : 'Velkommen til Jevnt'}</h1><p class="soft body">Svar på noen spørsmål, så lager appen et forslag til program. Alt kan hoppes over.</p></div>
           <p class="notice small">{ABOUT}</p>
           <ul class="list end">
-            <li><button class="item" onClick={() => begin('standard')}><span>Standard<small>Få spørsmål: sted, dager, start, hensyn og utstyr hjemme</small></span><Icon name="hoyre" small /></button></li>
-            <li><button class="item" onClick={() => begin('tilpasset')}><span>Tilpasset<small>Også mål, fokus, tid, erfaring, tøying og kondisjon</small></span><Icon name="hoyre" small /></button></li>
+            <li><button class="item" onClick={() => begin('standard')}><span>Standard<small>Få spørsmål: sted, dager, start, størrelse, hensyn og utstyr hjemme</small></span><Icon name="hoyre" small /></button></li>
+            <li><button class="item" onClick={() => begin('tilpasset')}><span>Tilpasset<small>Også mål, fokus, erfaring, tøying og kondisjon</small></span><Icon name="hoyre" small /></button></li>
           </ul>
           <p class="small muted">{v.old ? 'Ingenting endres før du trykker «Bruk programmet». Økter, vekter og rekorder beholdes uansett.' : 'Du kan kjøre oppsettet senere, under Mer.'}</p>
           {!v.old && <button class="item notice" onClick={() => go('mer')}><span>Jeg har en sikkerhetskopi<span class="sub">Hent den inn under Mer</span></span><Icon name="hoyre" small /></button>}
@@ -132,6 +134,17 @@ export function Oppsett({ step }: { step?: string }) {
       <Choice label="Start" options={[...(v.used ? [{ id: 'fortsett', name: 'Fortsett der jeg er', sub: v.easy ? 'Resten av de rolige øktene, og samme plass i perioden' : 'Ingen ny rolig start, og samme plass i perioden' }] : []), { id: 'rolig', name: 'Rolig start', sub: '4 økter med 2 lette sett per øvelse' }, { id: 'vanlig', name: 'Vanlig start', sub: 'Alle settene fra første økt' }]} value={[a.start ?? (v.used ? 'fortsett' : 'rolig')]} onChange={(id) => set({ start: id as Answers['start'] })} />
       <p class="small muted">{v.used ? 'Velg rolig start hvis du vil ha fire rolige økter på nytt. Har du trent jevnt den siste måneden, kan du velge vanlig start. Perioden og historikken beholdes uansett.' : 'Rolig start er valgt for alle, også når du har trent før. Den gir kroppen tid til å bli vant til øvelsene. Har du trent jevnt den siste måneden, kan du velge vanlig start.'}</p>
     </>, { start: undefined });
+    case 'storrelse': {
+      // Tallene gjelder økt A på stedet jeg trener mest.
+      const p = plan?.places[0], w = p?.workouts[0], base = p && v.bases.find((b) => b.id === p.id);
+      const about = (size: (typeof SIZES)[number]['id']) => {
+        if (!w || !base) return undefined;
+        const n = pickSize(w.rows, size).filter((r) => !r.afterEasy).length, [easy, then] = (['rolig', 'styrke'] as const).map((phase) => minutesOf(w, base, phase, v.known.switchSec, size));
+        const calm = plan.start === 'rolig' || (plan.start === 'fortsett' && v.easy);
+        return `${n} øvelser${size === 'liten' ? ': bein, press og trekk' : ''}. Ca. ${calm ? `${easy} min de første øktene, senere ca. ${then}` : `${then} min`}.`;
+      };
+      return page('Hvor store økter vil du ha?', 'Alle størrelsene er hele økter. Du kan endre det når som helst.', <Choice label="Størrelse" options={SIZES.map((s) => ({ ...s, sub: about(s.id) }))} value={[a.size ?? v.known.size ?? 'full']} onChange={(size) => set({ size })} />, { size: undefined });
+    }
     case 'ledd': return page('Noe å ta hensyn til?', 'Appen velger like gode øvelser som belaster mindre der det går.', <>
       <h2>Ledd</h2>
       <div class="chips" role="group" aria-label="Ledd">{JOINTS.map((j) => <button key={j} aria-pressed={!!a.joints?.includes(j)} onClick={() => set({ joints: toggle(a.joints, j) })}>{j[0]!.toUpperCase() + j.slice(1)}</button>)}</div>
@@ -144,9 +157,9 @@ export function Oppsett({ step }: { step?: string }) {
       { id: 'styrke', name: 'Bli sterkere' }, { id: 'armer', name: 'Klare push-ups og pull-ups', sub: 'Egne trinn i øktene' }, { id: 'kondisjon', name: 'Bedre kondisjon', sub: 'To rolige økter på 20 minutter i uka, i tillegg' }, { id: 'bevegelighet', name: 'Mer bevegelighet', sub: 'Lengre tøying' },
     ]), { goal: undefined });
     case 'fokus': return page('Hele kroppen, eller litt ekstra?', 'Hele kroppen er alltid med. Fokus gir én ekstra øvelse i hver økt.', <>
+      {(a.size ?? v.known.size) === 'liten' && <p class="notice small">Du har valgt Liten. Ekstra fokus er bare med i Middels og Full.</p>}
       <Choice label="Fokus" options={[{ id: 'hele', name: 'Hele kroppen likt' }, ...(['bein', 'sete', 'rygg', 'bryst', 'skuldre', 'mage'] as const).map((id) => ({ id, name: `Ekstra ${id}` }))]} value={[a.focus ?? 'hele']} onChange={(id) => set({ focus: id === 'hele' ? undefined : id as Answers['focus'] })} />
     </>, { focus: undefined });
-    case 'tid': return page('Hvor lang skal økten være?', 'Med oppvarming og tøying. Hovedøvelsene er alltid med.', one('time', 'Tid', [30, 45, 60, 75, 90].map((n) => ({ id: n, name: `Omtrent ${n} minutter` }))), { time: undefined });
     case 'erfaring': return page('Hvor mye har du trent?', null, one('experience', 'Erfaring', [{ id: 'ny', name: 'Ny', sub: 'Starter med en lettere push-up' }, { id: 'litt', name: 'Litt erfaring' }, { id: 'vant', name: 'Vant til å trene' }]), { experience: undefined });
     case 'utstyr': {
       const has = v.known.locations.find((l) => l.id === 'hjemme')?.has;

@@ -93,9 +93,9 @@ describe('vil ikke ha', () => {
   });
 });
 test('hele kroppen er med, uten samme øvelse to ganger, uansett svar', () => {
-  for (const places of [['senter'], ['hjemme'], ['uten']]) for (const joints of [[], ...JOINTS.map((j) => [j]), ['kne', 'skulder', 'fingre']] as Answers['joints'][]) for (const time of [undefined, 30, 60, 90]) for (const focus of [undefined, 'bein', 'sete', 'rygg', 'bryst', 'skuldre', 'mage'] as const) for (const days of [2, 4] as const) {
-    for (const w of plan({ places, joints, time, focus, days, goal: 'armer' }).places[0]!.workouts) {
-      const list = w.rows.map((r) => r.exerciseId), why = JSON.stringify({ places, joints, time, focus });
+  for (const places of [['senter'], ['hjemme'], ['uten']]) for (const joints of [[], ...JOINTS.map((j) => [j]), ['kne', 'skulder', 'fingre']] as Answers['joints'][]) for (const focus of [undefined, 'bein', 'sete', 'rygg', 'bryst', 'skuldre', 'mage'] as const) for (const days of [2, 4] as const) {
+    for (const w of plan({ places, joints, focus, days, goal: 'armer' }).places[0]!.workouts) {
+      const list = w.rows.map((r) => r.exerciseId), why = JSON.stringify({ places, joints, focus });
       expect(new Set(list).size, why).toBe(list.length);
       expect(w.missing, why).toEqual([]);
       expect(new Set(w.out).size, why).toBe(w.out.length);
@@ -109,12 +109,11 @@ describe('mål', () => {
     expect(plan({ goal: 'kondisjon', cardio: 'litt' }).cardio).toBe(1);
     expect([plan({ goal: 'kondisjon' }).cardio, plan({ cardio: 'litt' }).cardio, plan({ cardio: 'mer' }).cardio, plan({ goal: 'kondisjon', cardio: 'ingen' }).cardio]).toEqual([2, 1, 2, 0]);
   });
-  it('nedtrekk er den siste tilleggsøvelsen som ryker på tid når målet er pull-ups', () => {
-    const base = bases.find((b) => b.id === 'senter')!, seen: boolean[] = [];
-    for (const time of [75, 70, 65, 60, 55, 50]) { const w = plan({ places: ['senter'], goal: 'armer', time }).places[0]!.workouts[0]!, l = w.rows.map((r) => r.exerciseId); seen.push(l.includes('nedtrekk')); if (l.includes('farmers-carry')) expect(l).toContain('nedtrekk'); expect(minutesOf(w, base, 'styrke')).toBeGreaterThan(30); }
-    expect(seen[0]).toBe(true); expect(seen.at(-1)).toBe(false);
-    const other = plan({ places: ['senter'], time: 70 }).places[0]!.workouts[0]!.rows.map((r) => r.exerciseId);
-    expect(other.includes('nedtrekk') && !other.includes('farmers-carry')).toBe(false);
+  it('svaret på tid fra før endrer ikke lenger forslaget, og størrelsen følger med', () => {
+    expect(ids(plan({ places: ['senter'], time: 30 }), 0)).toEqual(ids(plan({ places: ['senter'] }), 0));
+    expect([plan({ size: 'liten' }).size, plan({}).size]).toEqual(['liten', 'full']);
+    const base = bases.find((b) => b.id === 'senter')!, w = plan({ places: ['senter'] }).places[0]!.workouts[0]!, [l, m, f] = (['liten', 'middels', 'full'] as const).map((s) => minutesOf(w, base, 'styrke', undefined, s));
+    expect(l).toBeLessThan(m!); expect(m).toBeLessThan(f!);
   });
   it('pull-up-trinnene hjemme krever stang', () => {
     expect(ids(plan({ places: ['hjemme'], goal: 'armer', gear: ['stang', 'manualer', 'pullupstang'] }), 1)).toContain('heng');

@@ -129,7 +129,7 @@ export function buildPrompt(i: PromptInput): Prompt {
   const formLine = (f: Form) => `energi ${f.energy}, ledd ${f.body}${has('vondt') ? `${joints(f.joints)}${f.swollen ? ', hovent eller tydelig verre' : ''}` : ''}`;
   const strength = recent.filter((s) => s.kind === undefined || s.kind === 'styrke');
   const about = (s: Session) => [
-    `${date(s.startedAt)}: ${s.name}`, placeName.get(s.locationId), s.endedAt && `${minutesBetween(s.startedAt, s.endedAt)} min`, s.phase === 'rolig' && 'rolig start', s.bonus && 'bonus', s.easyWeek && 'lettere uke', s.uncounted && 'teller ikke',
+    `${date(s.startedAt)}: ${s.name}`, placeName.get(s.locationId), s.endedAt && `${minutesBetween(s.startedAt, s.endedAt)} min`, s.phase === 'rolig' && 'rolig start', s.picked ? 'bare noen øvelser, etter eget valg' : s.size && `${s.size} økt`, s.bonus && 'bonus', s.easyWeek && 'lettere uke', s.uncounted && 'teller ikke',
     has('dagsform') && s.form && `dagsform: ${formLine(s.form)}`, has('dagsform') && s.light && 'lett økt',
   ].filter(Boolean).join(', ');
   const fullSession = (s: Session) => [

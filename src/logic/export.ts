@@ -51,7 +51,7 @@ export function collect(d: ExportData, range: { from: number; to: number }): Col
     return {
       session, place: placeName.get(session.locationId) ?? '', minutes: session.endedAt === null ? null : minutesBetween(session.startedAt, session.endedAt), lines,
       work: lines.reduce((n, l) => n + l.work.length, 0), kg: lines.reduce((n, l) => n + l.sets.reduce((k, s) => k + liftedKg(s, l.exercise), 0), 0),
-      remarks: [session.kind === 'tøying' && 'bare tøying', isStrength(session) && session.phase === 'rolig' && 'rolig start', session.short && 'kort', session.long && 'lang', session.bonus && 'bonus', session.easyWeek && 'lettere uke', session.uncounted && 'teller ikke'].filter((x) => x !== false && x !== undefined) as string[],
+      remarks: [session.kind === 'tøying' && 'bare tøying', isStrength(session) && session.phase === 'rolig' && 'rolig start', session.short && 'kort', session.picked ? 'valgte øvelser' : session.size && `${session.size} økt`, session.long && 'lang', session.bonus && 'bonus', session.easyWeek && 'lettere uke', session.uncounted && 'teller ikke'].filter((x) => x !== false && x !== undefined) as string[],
     };
   });
   const chosen = new Set(entries.map((e) => e.session.id)), access = d.places.find((p) => p.id === 'senter')?.access;

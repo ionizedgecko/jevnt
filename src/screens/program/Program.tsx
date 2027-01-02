@@ -21,6 +21,7 @@ import { careTips } from '../../logic/joints';
 import { canDo } from '../../logic/gear';
 import { stepNumber } from '../../logic/paths';
 import { bareAt, byPlace } from '../../logic/place';
+import { sizeName } from '../../logic/size';
 import { restartState } from '../../logic/plan';
 import { bandName, isBand, scaleFor } from '../../logic/weights';
 
@@ -37,8 +38,9 @@ export function Program() {
     const workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
     const sessions = await db.sessions.toArray(), { focus } = await currentPeriod(sessions);
     return {
+      size: settings.size ?? 'full',
       paths: await pathsNow(), joints: settings.profile?.joints ?? [], locations, loc, easy: restartState(sessions, settings, Date.now()), active: sessions.some((s) => s.status === 'aktiv'), focus,
-      workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc, settings.switchSec, null, 'vanlig', { focus }))),
+      workouts: await Promise.all(workouts.map((w) => workoutView(w, 'styrke', loc, settings.switchSec, null, 'full', { focus }))),
     };
   }, [place]);
   if (!v) return <main />;
@@ -55,6 +57,7 @@ export function Program() {
           {v.workouts.map((x, i) => <button key={x.workout.id} role="tab" aria-selected={x === w} onClick={() => setTab(i)}>{x.workout.name}</button>)}
         </div>
         <p class="muted small">{v.easy.left > 0 ? 'Slik blir øktene etter rolig start' : w.workout.short}, ca. {w.minutes.total} min{v.focus === 'grunnstyrke' ? '' : `. Fokus: ${v.focus}`}</p>
+        {v.size !== 'full' && <p class="small muted">Dette er hele programmet. Størrelsen din er {sizeName(v.size)}, og endres på «I dag».</p>}
         <ul class="list end flush">
           {w.rows.map((r, i) => { const lacks = loc.id === 'hjemme' && !canDo(r.exercise.id, loc); return (
             <li key={r.template.id} class="read-row">

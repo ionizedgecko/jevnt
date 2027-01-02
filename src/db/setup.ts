@@ -2,7 +2,7 @@ import { LADDERS } from '../data/ladders';
 import { DEFAULT_MOVES, DEFAULT_ROUNDS, MARCH } from '../data/moves';
 import { PROGRAMS } from '../data/programs';
 import { isStrength, easyLeftOf } from '../logic/plan';
-import { type BasePlace, type Known, placesFor, placeWith, type Proposal } from '../logic/setup';
+import { type BasePlace, type Known, placesFor, placeWith, type Proposal, targetsAs } from '../logic/setup';
 import { type GearChange, withPicks } from '../logic/gear';
 import type { Kit, KitForm } from '../logic/kit';
 import type { Answers, Location, Previous, Routine, Settings, TemplateExercise } from '../types';
@@ -27,7 +27,7 @@ export async function setupView() {
   });
   const push = await pushStep(s.locationId), pull = LADDERS.pull.steps.slice(2).findLast((x) => rows.some((r) => r.exerciseId === x.id))?.id;
   // Knestående er standarden, og sier ikke noe om hva jeg har valgt.
-  const k: Known = { ...(push && (used || push !== 'pushup-knestaende') ? { push } : {}), ...(pull ? { pull } : {}), places: [s.locationId], main: used || s.profile ? currentLocationId({ ...s, today: null }) : 'uten', days: used || s.profile ? s.weeklyGoal : 2, locations, used, switchSec: s.switchSec };
+  const k: Known = { ...(push && (used || push !== 'pushup-knestaende') ? { push } : {}), ...(pull ? { pull } : {}), places: [s.locationId], main: used || s.profile ? currentLocationId({ ...s, today: null }) : 'uten', days: used || s.profile ? s.weeklyGoal : 2, locations, used, switchSec: s.switchSec, size: s.size ?? 'full' };
   return { settings: s, access: locations.find((l) => l.id === 'senter')?.access, known: k, bases, used, /** Appen har alt et program som er valgt. */ old: used || s.setup !== 'ny', easy: easyLeftOf(sessions, s) > 0, focus: (await currentPeriod(sessions)).focus, active: sessions.some((x) => x.status === 'aktiv') };
 }
 export type SetupView = Awaited<ReturnType<typeof setupView>>;
@@ -35,12 +35,12 @@ export type SetupView = Awaited<ReturnType<typeof setupView>>;
 /** Svarene fra forrige gang. Uten dem fylles sted, dager og utstyr ut fra det jeg bruker nå. */
 export function firstAnswers(v: SetupView, mode: Answers['mode']): Answers {
   if (v.settings.profile) {
-    const { at: _at, start, ...a } = v.settings.profile;
+    const { at: _at, start, time: _time, ...a } = v.settings.profile;
     // Starten gjaldt den gangen. Er appen i bruk, foreslås «Fortsett der jeg er».
-    return { ...a, ...(v.used ? {} : { start }), mode };
+    return { ...a, size: v.known.size, ...(v.used ? {} : { start }), mode };
   }
-  if (!v.used) return { mode };
-  return { mode, places: [v.known.main], main: v.known.main, days: Math.min(4, Math.max(1, v.known.days)) as 1 | 2 | 3 | 4 };
+  if (!v.used) return { mode, size: v.known.size };
+  return { mode, size: v.known.size, places: [v.known.main], main: v.known.main, days: Math.min(4, Math.max(1, v.known.days)) as 1 | 2 | 3 | 4 };
 }
 
 /** Listen for delen, med spinning og tredemølle som i standarden når oppsettet tok dem ut. */
@@ -62,7 +62,7 @@ function routinesWith(workoutId: string, routines: Routine[], loc: Pick<Location
   });
 }
 
-const SETTINGS = ['locationId', 'today', 'weeklyGoal', 'easySkipped', 'easyRestart', 'easyEnd', 'easyDeclined', 'cardioGoal', 'profile'] as const;
+const SETTINGS = ['locationId', 'today', 'weeklyGoal', 'size', 'sizeToday', 'easySkipped', 'easyRestart', 'easyEnd', 'easyDeclined', 'cardioGoal', 'profile'] as const;
 const PLACE = ['has', 'band', 'stretch', 'extras', 'pullAsked', 'arrivedAt', 'endAnswered'] as const;
 const pick = <T extends object, K extends keyof T>(x: T, keys: readonly K[]): Pick<T, K> => Object.fromEntries(keys.map((k) => [k, x[k]])) as Pick<T, K>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -113,7 +113,7 @@ async function applyProgram(answers: Answers, plan: Proposal, access?: AccessFor
     const easyNow = easyLeftOf(sessions, s);
     const { at: _old, ...rest } = { at: 0, ...answers };
     const patch: Partial<Settings> = {
-      locationId: main, today: null, weeklyGoal: plan.days, cardioGoal: plan.cardio || undefined, profile: { ...rest, at: now }, previous, setup: undefined,
+      locationId: main, today: null, weeklyGoal: plan.days, size: plan.size, sizeToday: null, cardioGoal: plan.cardio || undefined, profile: { ...rest, at: now }, previous, setup: undefined,
       // «Fortsett der jeg er» rører verken rolig start eller perioden.
       ...(plan.start === 'fortsett' ? {} : plan.start === 'vanlig' ? { easySkipped: true, easyRestart: null } : !used ? { easySkipped: undefined, easyRestart: null, easyEnd: null } : easyNow > 0 ? {} : { easyRestart: { at: now, before: s.easyRestart ? { at: s.easyRestart.at } : null } }),
       updatedAt: now,
@@ -164,8 +164,26 @@ export async function swapForGear(changes: GearChange[], picks: Record<string, s
     const next = withPicks(rows, changes, picks);
     if (next.every((r, n) => r === rows[n])) return;
     for (const [n, r] of next.entries()) if (r !== rows[n]) await db.templateExercises.put({ ...r, updatedAt: now });
-    const older = old?.kind === 'utstyr' ? old.older : old;
-    await db.settings.update('app', { previous: { at: now, kind: 'utstyr', settings: {}, programs: [{ programId: loc.programId, list: rows }], routines: [], locations: [], ...(older ? { older } : {}) }, updatedAt: now });
+    await rememberRows(old, loc.programId, rows, now);
+  });
+}
+async function rememberRows(old: Previous | undefined, programId: string, rows: TemplateExercise[], now: number): Promise<void> {
+  const older = old?.kind === 'utstyr' ? old.older : old;
+  await db.settings.update('app', { previous: { at: now, kind: 'utstyr', settings: {}, programs: [{ programId, list: rows }], routines: [], locations: [], ...(older ? { older } : {}) }, updatedAt: now });
+}
+/** Bytter eller tar ut (`to` null) en øvelse for godt i programmet på ett sted. Kan hentes tilbake, og økter og historikk røres ikke. En økt blir aldri tom. */
+export async function changeInProgram(programId: string, from: string, to: string | null): Promise<void> {
+  await db.transaction('rw', tables(), async () => {
+    const now = Date.now(), rows = await programRows(programId);
+    const next = rows.flatMap((r): TemplateExercise[] => {
+      const mine = rows.filter((x) => x.workoutId === r.workoutId);
+      if (r.exerciseId !== from || (to && mine.some((x) => x.exerciseId === to))) return [r];
+      if (!to) return mine.length > 1 ? [] : [r];
+      const { slow: _slow, ...rest } = r;
+      return [{ ...rest, ...targetsAs(to, r), exerciseId: to, updatedAt: now }];
+    });
+    await restoreRows(programId, next);
+    await rememberRows((await db.settings.get('app'))!.previous, programId, rows, now);
   });
 }
 

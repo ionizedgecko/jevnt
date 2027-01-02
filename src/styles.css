@@ -135,7 +135,6 @@ nav.tabs a[aria-current="page"] { color: var(--accent); }
 .update button { background: var(--raised); }
 .notice { background: var(--card); border-radius: 16px; padding: .85rem 1rem; }
 .item.notice { margin: 0; }
-.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: 8px; }
 
 /* Søylene for perioden */
 .bars { display: flex; align-items: flex-end; gap: 5px; height: 40px; }
@@ -388,3 +387,8 @@ main.exercise h1.long { font-size: min(1.3rem, 5.8vw); }
 .guide.before .art, .guide.before .own-images { order: 1; }
 .guide.before .meter { display: none; }
 .guide.before :is(.time, .controls) { order: 2; }
+
+.week-line .text-link { min-height: 0; padding: .9rem 0; margin: -.9rem 0; }
+.pair { margin-top: -.25rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .5rem; }
+.pair button { padding-inline: .25rem; }
+.pair .sub { font-weight: 400; }

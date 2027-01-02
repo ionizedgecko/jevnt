@@ -66,15 +66,13 @@ test('arbeidssett telles uten oppvarming og dropsett', () => {
   expect(workDone(exs, [set('c', 'arbeid')])).toEqual({ done: 1, total: 6 });
 });
 
-test('økten teller når minst halvparten av arbeidssettene er gjort', () => {
-  const s = { strength: true, anything: true, total: 12 };
+test('økten teller når minst ett arbeidssett er gjort', () => {
+  const s = { strength: true, anything: true };
   expect(endChoice({ ...s, done: 6 })).toBe('teller');
-  expect(endChoice({ ...s, done: 5 })).toBe('velg');
-  expect(endChoice({ ...s, done: 7, total: 13 })).toBe('teller');
-  expect(endChoice({ ...s, done: 6, total: 13 })).toBe('velg');
+  expect(endChoice({ ...s, done: 1 })).toBe('teller');
   expect(endChoice({ ...s, done: 0 })).toBe('uten');
   expect(endChoice({ ...s, done: 0, anything: false })).toBe('ingenting');
-  expect(endChoice({ strength: false, anything: true, done: 0, total: 0 })).toBe('tøying');
+  expect(endChoice({ strength: false, anything: true, done: 0 })).toBe('tøying');
 });
 
 test('angre varer i ti sekunder', () => {

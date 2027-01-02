@@ -389,6 +389,8 @@ export function standsStill(past: Past[], field: 'reps' | 'meters' | 'seconds'):
   for (const p of past) {
     if (p.reduced || p.readiness === 'dårlig' || p.readiness === 'middels') continue;
     if (p.phase !== 'styrke' || touched(p)) return false;
+    // Avsluttet jeg før alle settene var gjort, sier ikke økten noe om fremgangen.
+    if (p.sets.length < p.goal.sets && !p.chose) continue;
     run.push(p);
     if (run.length === 3) break;
     if (p.chose) return false;

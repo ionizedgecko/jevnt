@@ -3,7 +3,7 @@ import type { Session, SessionExercise, SetRow, Workout } from '../types';
 import { db, row } from './db';
 import { exerciseHistory } from './history';
 import { currentPeriod, withFocus } from './periods';
-import { newExercise, patchSession, restFor, sessionExercises, type SetValues } from './sessions';
+import { fewIn, newExercise, patchSession, restFor, sessionExercises, type SetValues } from './sessions';
 
 /** Retting av økter som er avsluttet, og økter jeg legger inn i etterkant. Økten som pågår, endres aldri her. */
 const editable = (s: Session | undefined): s is Session => !!s && s.status !== 'aktiv';
@@ -14,7 +14,7 @@ async function edit(sessionId: string, change: (s: Session) => Promise<void>): P
     const s = await db.sessions.get(sessionId);
     if (!editable(s)) return;
     await change(s);
-    if (s.status === 'fullført') await patchSession(sessionId, { editedAt: Date.now() });
+    if (s.status === 'fullført') await patchSession(sessionId, { editedAt: Date.now(), ...(s.few === undefined ? {} : { few: await fewIn(sessionId) }) });
   });
 }
 
@@ -128,7 +128,7 @@ export async function saveDraft(sessionId: string, counts: boolean, chain: Chain
   await db.transaction('rw', tables(), async () => {
     const s = await db.sessions.get(sessionId);
     if (s?.status !== 'utkast') return;
-    await patchSession(sessionId, { status: 'fullført', ...(counts ? {} : { uncounted: true }) });
+    await patchSession(sessionId, { status: 'fullført', few: await fewIn(sessionId), ...(counts ? {} : { uncounted: true }) });
     await refreshBonus([s.startedAt]);
     if (counts) await setNext(chain);
   });

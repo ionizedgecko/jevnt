@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Name } from './Name';
 import { declineRestart, endEasy, restartEasy, undoEnd, undoRestart } from '../db/periods';
 import { easyPreview } from '../db/queries';
 import type { restartState } from '../logic/plan';
@@ -47,7 +48,7 @@ function EndSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Rolig start" onClose={onClose}>
       <p>Går du over til vanlig trening, blir {v.name.replace(/^Ø/, 'ø')} slik:</p>
-      <ul class="list">{v.rows.map((r) => <li key={r.id} class="item"><span>{r.name}</span><span class="soft right">{r.from === null ? `${sets(r.to)}, ny` : r.from === r.to ? `${sets(r.to)}, som nå` : `${r.from} → ${sets(r.to)}`}</span></li>)}</ul>
+      <ul class="list">{v.rows.map((r) => <li key={r.id} class="item"><span><Name>{r.name}</Name></span><span class="soft right">{r.from === null ? `${sets(r.to)}, ny` : r.from === r.to ? `${sets(r.to)}, som nå` : `${r.from} → ${sets(r.to)}`}</span></li>)}</ul>
       <p class="soft small">Økten tar ca. {v.minutes[1]} min, mot {v.minutes[0]} nå. Første gang beholdes vekten i en øvelse, med mindre den var tung sist. Etter det kan den øke som vanlig.</p>
       <p class="soft small">Vekter, historikk og plassen i perioden beholdes. Du kan angre til du starter neste økt.</p>
       <button class="primary wide" onClick={async () => { await endEasy(); onClose(); }}>Gå over til vanlig trening</button>

@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Name } from '../../components/Name';
 import { BarChart, LineChart } from '../../components/Charts';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
@@ -75,7 +76,7 @@ export function Ovelse({ id }: { id: string }) {
   return (
     <main>
       {back}
-      <h1>{exercise.name}</h1>
+      <h1><Name>{exercise.name}</Name></h1>
       {metrics.length > 1 && (
         <div class="segments" role="group" aria-label="Hva grafen viser">
           {metrics.map((m) => <button key={m} aria-pressed={m === current} onClick={() => setMetric(m)}>{TAB[m]}</button>)}

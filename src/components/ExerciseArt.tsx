@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { Name } from './Name';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { imagesOf } from '../db/images';
 import { gearAnswer } from '../data/gear';
@@ -37,7 +38,7 @@ function Figure({ art, id, name, frame }: { art: Art; id: string; name: string; 
   return (
     <span class="figure">
       <span role="img" aria-label={`Tegning av ${name}${label ? `, ${label.toLowerCase()}` : frame === 'a' ? ', første stilling' : ', andre stilling'}`} dangerouslySetInnerHTML={{ __html: html }} />
-      {label && <span class="caption">{label}{stretch && <b>Skal strekke her</b>}</span>}
+      {label && <span class="caption"><Name>{label}</Name>{stretch && <b>Skal strekke her</b>}</span>}
     </span>
   );
 }
@@ -161,7 +162,7 @@ export function ReadRow({ exercise, place = '', sub, right, children }: ReadProp
   const [open, setOpen] = useState(false);
   return (
     <div class="read-row">
-      <button class="item" aria-haspopup="dialog" onClick={() => setOpen(true)}><span>{exercise.name}{sub}</span>{right && <span class="muted nowrap">{right}</span>}<Icon name="info" small class="soft" /></button>
+      <button class="item" aria-haspopup="dialog" onClick={() => setOpen(true)}><span><Name>{exercise.name}</Name>{sub}</span>{right && <span class="muted nowrap">{right}</span>}<Icon name="info" small class="soft" /></button>
       {children}
       {open && <ReadSheet exercise={exercise} place={place} onClose={() => setOpen(false)} />}
     </div>

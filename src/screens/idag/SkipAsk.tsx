@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Name } from '../../components/Name';
 import { READ_HINT, ReadRow } from '../../components/ExerciseArt';
 import { Sheet } from '../../components/Sheet';
 import { lower, muscleText } from '../../components/text';
@@ -43,7 +44,7 @@ function One({ skip: { exercise, to, canRemove }, loc, onDone, panel }: Omit<Pro
   return (
     <>
       <section class={panel ? 'panel' : 'stack'} aria-label={exercise.name}>
-        <div><h2>{exercise.name}</h2><p class="soft small">Vil du bytte den, ta den ut eller beholde den?</p></div>
+        <div><h2><Name>{exercise.name}</Name></h2><p class="soft small">Vil du bytte den, ta den ut eller beholde den?</p></div>
         <div class="row">
           {list.length > 0 && <button class="grow" aria-label={`Bytt ${name}`} onClick={() => setSwap(true)}>Bytt</button>}
           {canRemove && <button class="grow" aria-label={`Ta ut ${name}`} onClick={() => change(null)}>Ta ut</button>}

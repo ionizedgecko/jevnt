@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Name } from '../../components/Name';
 import { Bars } from '../../components/Bars';
 import { Sparkline } from '../../components/Charts';
 import { go, useLive } from '../../components/hooks';
@@ -145,7 +146,7 @@ function Card({ exercise, points }: { exercise: Exercise; points: ReturnType<typ
   const sign = change && (change.amount > 0 ? '+' : '−');
   return (
     <button class="mini-card" onClick={() => go(`ovelse/${exercise.id}`)}>
-      <span class="soft small">{exercise.name}</span>
+      <span class="soft small"><Name>{exercise.name}</Name></span>
       <Sparkline values={values} />
       <span class="figures"><b>{num(last)} {unit}</b>
         {change && <span class="muted tiny">{change.unit === 'strikk' ? change.amount > 0 ? 'tyngre strikk' : 'lettere strikk' : change.amount === 0 ? 'uendret' : `${sign}${amount} ${change.unit === 'reps' ? 'reps' : metric === 'hjelp' ? 'kg' : unit}`}{metric === 'hjelp' ? ', lavere er bedre' : ''}</span>}

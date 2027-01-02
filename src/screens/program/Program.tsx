@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Name } from '../../components/Name';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { stepsFor } from '../../components/Keypad';
@@ -62,7 +63,7 @@ export function Program() {
           {w.rows.map((r, i) => { const lacks = loc.id === 'hjemme' && !canDo(r.exercise.id, loc); return (
             <li key={r.template.id} class="read-row">
               <button class="item" onClick={() => setOpen(i)}>
-                <span>{r.exercise.name}<small>{muscleText(r.exercise)}{r.template.slow ? ', rolig tempo' : ''}</small>{r.template.on && <small>{r.template.on.trying ? 'Nytt trinn' : 'Fra «Trinn for trinn»'}</small>}{lacks && <small class="warn">Mangler utstyr</small>}{careTips(r.exercise.id, v.joints).length > 0 && <small>Ta hensyn: {careTips(r.exercise.id, v.joints).map((t) => t.joint).join(', ')}</small>}</span>
+                <span><Name>{r.exercise.name}</Name><small>{muscleText(r.exercise)}{r.template.slow ? ', rolig tempo' : ''}</small>{r.template.on && <small>{r.template.on.trying ? 'Nytt trinn' : 'Fra «Trinn for trinn»'}</small>}{lacks && <small class="warn">Mangler utstyr</small>}{careTips(r.exercise.id, v.joints).length > 0 && <small>Ta hensyn: {careTips(r.exercise.id, v.joints).map((t) => t.joint).join(', ')}</small>}</span>
                 <span class="soft nowrap">{goalText(r.goal, r.exercise.type)}</span><Icon name="hoyre" small />
               </button>
               {lacks && <button class="pick" aria-label={`Bytt ${lower(r.exercise.name)}`} onClick={() => go(`utstyr/${r.exercise.id}`)}>Bytt</button>}

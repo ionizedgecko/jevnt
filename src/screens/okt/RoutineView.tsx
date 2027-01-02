@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { Name } from '../../components/Name';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ExerciseArt, GuideSheet, READ_HINT, ReadRow } from '../../components/ExerciseArt';
 import { ImageSheet } from '../../components/OwnImages';
@@ -116,13 +117,13 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
     <>
       <main class="resting">
         {header(single ? view.title : `${view.title}, ${moves.indexOf(move.id) + 1} av ${moves.length}`, moves.length, moves.indexOf(move.id), moveDone)}
-        <div class={`guide${asking ? ' asking' : ''}${untouched && move.path ? ' before' : ''}`}>
-          <h1>{move.name}{changes?.ids.includes(move.id) && <> <span class="tag">Endret</span></>}</h1>
+        <div class={`guide${asking ? ' asking' : ''}${untouched || ready || !timed ? ' before' : ''}`}>
+          <h1><Name>{move.name}</Name>{changes?.ids.includes(move.id) && <> <span class="tag">Endret</span></>}</h1>
           {move.en && move.en !== move.name && <p class="en">{move.en}</p>}
           {ready ? <p class="side now" role="status">{switchText(steps, i)}</p> : detail(step) && <p class="side">{cap(detail(step))}</p>}
           <p class="cue">{text} <button class="text-link" onClick={() => setPanel('mer')}>Les mer</button></p>
           {move.path && <p class="small soft">Ha alltid noe stødig å gripe i innen rekkevidde. Å ta tak teller ikke mot deg.</p>}
-          {asking ? <GearChoice id={move.id} loc={loc} /> : <p class="soft body">{ready ? `${step.rounds > 1 ? `Runde ${step.round} av ${step.rounds}. ` : ''}${running ? 'Starter om' : 'Pause'}` : !timed ? 'I ditt eget tempo' : running ? 'I gang' : untouched ? 'Klar når du er' : 'Pause'}</p>}
+          {asking ? <GearChoice id={move.id} loc={loc} /> : !untouched && <p class="soft body">{ready ? `${step.rounds > 1 ? `Runde ${step.round} av ${step.rounds}. ` : ''}${running ? 'Starter om' : 'Pause'}` : !timed ? 'I ditt eget tempo' : running ? 'I gang' : 'Pause'}</p>}
           {timed ? (
             <>
               <div class={`time${ready ? ' count' : ''}`} role="timer" aria-label={`${Math.ceil(ms / 1000)} sekunder igjen`}>{ready ? Math.ceil(ms / 1000) : clock(Math.ceil(ms / 1000))}</div>

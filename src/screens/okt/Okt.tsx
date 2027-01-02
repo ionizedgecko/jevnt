@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { Name } from '../../components/Name';
 import { useEndSession } from '../../components/EndSession';
 import { ExercisePicker } from '../../components/ExercisePicker';
 import { go, useLive } from '../../components/hooks';
@@ -185,7 +186,7 @@ export function Okt() {
   }
 
   const partRow = (p: Part) => (
-    <li key={p}><button class="item" aria-current={p === part} onClick={() => { show(p); setPanel(null); }}><span>{PART[p]}</span><span class="muted small">{p === 'kondisjon' && added ? progressText(added, Date.now()) : status(p) ?? ''}</span></button></li>
+    <li key={p}><button class="item" aria-current={p === part} onClick={() => { show(p); setPanel(null); }}><span><Name>{PART[p]}</Name></span><span class="muted small">{p === 'kondisjon' && added ? progressText(added, Date.now()) : status(p) ?? ''}</span></button></li>
   );
   return (
     <>
@@ -197,7 +198,7 @@ export function Okt() {
             {exs.map((e, i) => (
               <li key={e.id} class="order-row">
                 <button class="item" aria-current={part === 'styrke' && i === index} onClick={() => { if (latest) setLeftRestOf(latest.id); show('styrke'); move(i); setPanel(null); }}>
-                  <span>{exercises[i]?.name}<small>{e.skipped != null && !e.plannedSets ? 'Hoppet over' : `${doneIn(e.id)} av ${Math.max(e.plannedSets, doneIn(e.id))} sett${e.skipped != null && isDone(i) ? ', resten hoppet over' : ''}`}{e.pain || markOf(e) ? ', gjør vondt' : ''}</small></span>
+                  <span><Name>{exercises[i]?.name ?? ''}</Name><small>{e.skipped != null && !e.plannedSets ? 'Hoppet over' : `${doneIn(e.id)} av ${Math.max(e.plannedSets, doneIn(e.id))} sett${e.skipped != null && isDone(i) ? ', resten hoppet over' : ''}`}{e.pain || markOf(e) ? ', gjør vondt' : ''}</small></span>
                 </button>
                 {!isDone(i) && !(part === 'styrke' && i === index) && <button aria-label={`Gjør ${exercises[i]?.name} nå`} onClick={async () => { if (latest) setLeftRestOf(latest.id); await doExerciseNow(session.id, e.id); await show('styrke'); setPanel(null); }}>Gjør nå</button>}
                 <span class="order-buttons">

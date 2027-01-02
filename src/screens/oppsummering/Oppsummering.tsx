@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Name } from '../../components/Name';
 import { cap, cardioFacts, nextEasyText } from '../../components/cardio';
 import { CardioFields } from '../../components/CardioFields';
 import { go, useLive } from '../../components/hooks';
@@ -13,7 +14,7 @@ import { byGym } from '../../logic/access';
 import { patchSession, sessionExercises } from '../../db/sessions';
 import { pathOf } from '../../data/paths';
 import { stepAt } from '../../logic/paths';
-import { isStrength } from '../../logic/plan';
+import { isStrength, phaseOf } from '../../logic/plan';
 import { feelOf } from '../../logic/feel';
 
 import { pointsFor } from '../../logic/progress';
@@ -52,7 +53,9 @@ async function load(id: string, fromHistory: boolean) {
   // Bare rett etter økten. Senere kan nyere økter ha endret forslaget.
   const did = exs.map((e, i) => ({ e, x: exercises[i]! })).filter(({ e }, i) => (e.pain || sets.some((t) => t.sessionExerciseId === e.id && t.type === 'arbeid')) && !exs.slice(i + 1).some((o) => o.exerciseId === e.exerciseId && sets.some((t) => t.sessionExerciseId === o.id)));
   const proposals = !fromHistory && loc && isStrength(s) && s.status === 'fullført' ? await nextTime(s, did.map((d) => d.e), did.map((d) => d.x), loc, all) : null;
-  return { backup: !fromHistory && await backupDue(), proposals, ended, easy, results, s, exs, exercises, sets, steps, loc, next: workouts[loc?.nextIndex ?? 0] };
+  // Rolig start gjelder neste økt så lenge den ikke er ferdig, også når denne økten hadde for få øvelser.
+  const settings = await db.settings.get('app'), easyNext = !fromHistory && !!settings && phaseOf(await db.sessions.toArray(), settings) === 'rolig';
+  return { easyNext, backup: !fromHistory && await backupDue(), proposals, ended, easy, results, s, exs, exercises, sets, steps, loc, next: workouts[loc?.nextIndex ?? 0] };
 }
 
 /** Vises rett etter økten, og når en økt åpnes fra historikken. */
@@ -117,7 +120,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
               <ul class="list">
                 {records.map(({ exercise, records: mine }) => (
                   <li key={exercise.id}>
-                    <strong>{exercise.name}</strong>
+                    <strong><Name>{exercise.name}</Name></strong>
                     {mine.map((r) => {
                       const t = recordText(exercise, r, r.value);
                       return <div key={r.kind} class="row between"><span class="soft small">{t.label}</span><span class="right"><b class="nowrap">{t.value}</b> <span class="muted small nowrap">før {recordValue(exercise, r, r.previous)}</span></span></div>;
@@ -130,13 +133,13 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
           </section>
         )}
         {!only && <ul class="list end">
-          {!strength && moves.map((m) => <li key={m.id} class="row between"><span>{m.name}</span><span class="muted nowrap">{m.sec ? `${count(m.name)} × ${m.sec} sek` : `${m.reps} reps`}</span></li>)}
+          {!strength && moves.map((m) => <li key={m.id} class="row between"><span><Name>{m.name}</Name></span><span class="muted nowrap">{m.sec ? `${count(m.name)} × ${m.sec} sek` : `${m.reps} reps`}</span></li>)}
           {exs.map((e, i) => {
             const mine = sets.filter((x) => x.sessionExerciseId === e.id), next = v.proposals?.get(e.id);
             if (!mine.length && !e.pain && !e.note) return null;
             return (
               <li key={e.id}>
-                <span>{exercises[i]!.name}</span>
+                <span><Name>{exercises[i]!.name}</Name></span>
                 {mine.length > 0 && <div class="muted small">{mine.map((x) => `${x.type === 'oppvarming' ? 'oppv. ' : x.type === 'dropp' ? 'dropp ' : ''}${setText(x, exercises[i]!)}${feelOf(x) ? ` (${feelOf(x)})` : ''}`).join(', ')}</div>}
                 {e.pain && <div class="warn small">Gjorde vondt{e.pain.joint ? `: ${e.pain.joint}` : ''}</div>}
                 {e.note && <div class="soft small">Notat: {e.note}</div>}
@@ -166,7 +169,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
       {remove && <DeleteSheet session={s} onClose={() => setRemove(false)} />}
       {!fromHistory && (
         <div class="foot">
-          {strength && v.next && <p class="small soft">Neste økt: {v.next.name}, {v.next.short.toLowerCase()}.</p>}
+          {strength && v.next && <p class="small soft">Neste økt: {v.next.name}, {v.easyNext ? 'rolig start' : v.next.short.toLowerCase()}.</p>}
           <button class="primary" onClick={() => go('idag', true)}>Ferdig</button>
         </div>
       )}

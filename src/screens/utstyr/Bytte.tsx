@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { Name } from '../../components/Name';
 import { READ_HINT, ReadRow } from '../../components/ExerciseArt';
 import { useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
@@ -22,7 +23,7 @@ export function Bytte({ before, show }: { before: Location; show?: string }) {
     const e = v.exercises.get(c.from)!, mine = picks[c.key];
     return (
       <section key={c.key} id={`bytt-${c.from}`} class="group gear-change" aria-label={e.name}>
-        <div><h3>{e.name}</h3><p class="small muted">{list(c.workouts.map((w) => v.workouts.get(w) ?? ''))}. {c.kind === 'mangler' ? 'Kan ikke gjøres med utstyret du har nå.' : `Du kan bytte til ${list(c.to.map((id) => lower(v.exercises.get(id)?.name ?? '')))}.`}</p></div>
+        <div><h3><Name>{e.name}</Name></h3><p class="small muted">{list(c.workouts.map((w) => v.workouts.get(w) ?? ''))}. {c.kind === 'mangler' ? 'Kan ikke gjøres med utstyret du har nå.' : `Du kan bytte til ${list(c.to.map((id) => lower(v.exercises.get(id)?.name ?? '')))}.`}</p></div>
         {c.to.length === 0 && <p class="soft small">Ingen annen øvelse for samme del av kroppen passer. Hopp over den i økten.</p>}
         <ul class="list end">
           {c.to.map((id, n) => { const x = v.exercises.get(id)!, on = mine === id, taken = !on && takenBy(changes, picks, c, id); return (

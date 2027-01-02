@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Name } from '../../components/Name';
 import { ExercisePicker } from '../../components/ExercisePicker';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
@@ -77,7 +78,7 @@ export function Rediger({ id }: { id: string }) {
         </ul>
         {rows.map(({ ex, exercise, sets }) => (
           <section key={ex.id} class="edit-exercise" aria-label={exercise.name}>
-            <h2>{exercise.name}</h2>
+            <h2><Name>{exercise.name}</Name></h2>
             {ex.note && <p class="small soft">Notat: {ex.note}</p>}
             {sets.length > 0 && (
               <ul class="list">

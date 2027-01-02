@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { Name } from '../../components/Name';
 import { useState } from 'preact/hooks';
 import { ExercisePicker } from '../../components/ExercisePicker';
 import { useLive } from '../../components/hooks';
@@ -205,7 +206,7 @@ export function ExerciseView({ settings, session, ex, exercise, loc, sets, heade
       <main class="exercise" {...swipe}>
         {header}
         <div>
-          <h1 class={exercise.name.length > 22 ? 'long' : undefined}>{exercise.name}</h1>
+          <h1 class={exercise.name.length > 22 ? 'long' : undefined}><Name>{exercise.name}</Name></h1>
           {exercise.en && <p class="en">{exercise.en}</p>}
           <p class="soft body">Mål: {goalText({ ...goal, sets: ex.skipped ?? (ex.plannedSets || goal.sets) }, exercise.type, exercise.perSide)}, skal kjennes {FEELS[exercise.id] ?? (session.phase === 'rolig' ? 'lett' : 'passe')}</p>
         </div>

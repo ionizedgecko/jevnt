@@ -93,7 +93,7 @@ function mainKg(sets: Past['sets']): number | null {
   return sets.reduce<number | null>((best, s) => (n(s.kg) >= n(best) ? s.kg : best), sets[0]?.kg ?? null);
 }
 
-/** Så mange dager uten øvelsen er «lenge siden sist». */
+/** Etter så mange dager uten øvelsen gjelder regelen også når treningen ellers har hatt korte opphold. */
 const LONG_AWAY = 56;
 
 /** Pausen mellom to økter med øvelsen. Uten styrkeøkter gir 14 dager 10 % og 28 dager 20 %. Har jeg trent ellers, gir 28 dager uten øvelsen 10 %. */
@@ -246,10 +246,10 @@ function decide(i: Input): Proposal {
   if (poor) lowering('dårlig', 'Dårlig dagsform, høyst 2 sett', 10);
   if (i.easyWeek) lowering('lettere uke', 'Lettere uke, halvparten av settene', 10);
   const pause = pauseBetween(past[0]!.at, i.now, strength);
-  if (pause.own && pause.days >= LONG_AWAY) {
+  if (pause.own) {
     const next = down(kg, 10);
-    lower.push({ kg: next, rule: 'lenge', reason: band && !lighter(next!, kg!) ? 'Lenge siden sist. Start med færre reps, for du har ingen lettere strikk.' : kg !== null && !lighter(next!, kg) ? 'Lenge siden sist. Det finnes ingen lettere vekt, så ta det roligere.' : `Lenge siden sist. Start litt lettere${help ? ', med mer hjelp' : ''}.` });
-  } else if (pause.part) lowering(pause.own ? 'lenge' : pause.part === 20 ? 'pause28' : 'pause14', pause.own ? `${pause.days} dager siden du gjorde øvelsen` : `${pause.days} dager uten styrkeøkt`, pause.part);
+    lower.push({ kg: next, rule: 'lenge', reason: band && !lighter(next!, kg!) ? 'Lenge siden sist: færre reps i dag, for du har ingen lettere strikk.' : kg === null ? 'Lenge siden sist: ta det litt roligere i dag.' : !lighter(next!, kg) ? 'Lenge siden sist: ta det litt roligere i dag. Det finnes ingen lettere vekt.' : `Lenge siden sist: litt ${help ? 'mer hjelp' : 'lettere'} i dag.` });
+  } else if (pause.part) lowering(pause.part === 20 ? 'pause28' : 'pause14', `${pause.days} dager uten styrkeøkt`, pause.part);
   if (done.phase === 'rolig' && feel === 'tungt') lowering('tungt', 'Tungt i rolig start', 10, kg === null ? null : easyStartKg(kg, feel, type, scale));
   // Sett jeg lot være fordi det gjorde vondt, er ikke under målet.
   const failed = (p: Past) => { const l = p === done ? own : p.sets; return l.filter((s) => (s[field] ?? 0) < p.goal.min).length * 2 >= (p.pain ? Math.max(p.goal.sets, l.length) : l.length); };

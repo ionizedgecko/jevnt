@@ -32,17 +32,30 @@ export function phaseFor(sessions: Done[], easySessions: number, restart?: numbe
   return easyLeft(sessions, easySessions, restart, skipped) > 0 ? 'rolig' : 'styrke';
 }
 
+type Easy = Pick<Settings, 'easySessions' | 'easyRestart' | 'easySkipped' | 'easyEnd'>;
+/** Rolige økter igjen etter valgene mine. `at` gir svaret slik det var på et tidligere tidspunkt, for økter jeg registrerer i etterkant. */
+export function easyLeftOf(sessions: Done[], s: Easy, at?: number): number {
+  const before = (t: number | undefined) => t !== undefined && (at === undefined || t <= at), restart = s.easyRestart?.at, end = s.easyEnd?.at;
+  const from = before(restart) ? restart! : null, ended = before(end);
+  return ended && (from === null || from <= end!) ? 0 : easyLeft(sessions, s.easySessions, from, s.easySkipped || ended);
+}
+export const phaseOf = (sessions: Done[], s: Easy, at?: number): Phase => (easyLeftOf(sessions, s, at) > 0 ? 'rolig' : 'styrke');
+/** Søylene som er lave i den første perioden: de rolige øktene, eller de jeg rakk før jeg gikk over til vanlig trening. */
+export const easyBars = (sessions: Done[], s: Easy): number => (s.easySkipped ? 0 : s.easyEnd ? Math.min(s.easySessions, sessions.filter((x) => countsInPeriod(x) && x.startedAt < s.easyEnd!.at).length) : s.easySessions);
+
 /** Så lenge uten styrkeøkt før appen foreslår rolig start på nytt. */
 export const LONG_BREAK = 28;
 /** Alt om rolig start på nytt: om jeg kan velge den, om valget kan angres, og dagene når appen bør foreslå den. */
-export function restartState(sessions: Done[], s: Pick<Settings, 'easySessions' | 'easyRestart' | 'easyDeclined' | 'easySkipped'>, now: number) {
-  const at = s.easyRestart?.at, left = easyLeft(sessions, s.easySessions, at, s.easySkipped), again = left > easyLeft(sessions, s.easySessions, null, s.easySkipped);
+export function restartState(sessions: Done[], s: Easy & Pick<Settings, 'easyDeclined'>, now: number) {
+  const at = s.easyRestart?.at, left = easyLeftOf(sessions, s), again = left > easyLeftOf(sessions, { ...s, easyRestart: null }), end = s.easyEnd?.at;
   const last = Math.max(0, ...sessions.filter((x) => isStrength(x) && x.status === 'fullført' && x.startedAt <= now).map((x) => x.startedAt));
   const can = left < s.easySessions, days = last ? daysBetween(last, now) : 0;
   return {
     left, again, can, last,
     /** Før den første styrkeøkten etter valget. */
     undo: again && !sessions.some((x) => isStrength(x) && x.startedAt >= at!),
+    /** Gikk nettopp over til vanlig trening, og kan angre til neste styrkeøkt er startet. */
+    ended: end !== undefined && left === 0 && !sessions.some((x) => isStrength(x) && x.startedAt >= end),
     suggest: can && days >= LONG_BREAK && s.easyDeclined !== last ? days : null,
   };
 }

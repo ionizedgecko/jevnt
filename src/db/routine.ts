@@ -1,6 +1,6 @@
 import { DEFAULT_MOVES, DEFAULT_ROUNDS, type Move, MOVES } from '../data/moves';
 import { LONG_ROUNDS, SHORT, SHORT_STRETCH_SEC, SHORT_WARM_SEC } from '../data/programs';
-import { phaseFor } from '../logic/plan';
+import { phaseOf } from '../logic/plan';
 import { type Change, changesIn, editMoves, editSwaps, fitStretch, type ListChanges, type Plan, planFor, secondsOf, speedIn, type Step, stepsOf, SWITCH_SEC, waiting } from '../logic/routine';
 import type { Location, Routine, RoutinePart, RoutineRun, Session, WorkoutTemplate } from '../types';
 import { db, row } from './db';
@@ -75,7 +75,7 @@ export async function startStretch(locationId: string, minutes: number): Promise
     const { plan } = stretchPlan(loc, workouts, minutes, settings.switchSec);
     await db.sessions.add({
       ...row(), kind: 'tøying', locationId, workoutId: null, name: 'Tøying', startedAt: Date.now(), endedAt: null, status: 'aktiv',
-      phase: phaseFor(await db.sessions.toArray(), settings.easySessions, settings.easyRestart?.at, settings.easySkipped), bonus: false, short: false, light: false, blockId: null, rating: null, note: '',
+      phase: phaseOf(await db.sessions.toArray(), settings), bonus: false, short: false, light: false, blockId: null, rating: null, note: '',
       currentIndex: 0, restEndsAt: null, part: 'toying', run: null,
       stretch: { minutes, moves: savedPlan(plan) },
     });

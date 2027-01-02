@@ -1,7 +1,7 @@
 import { LADDERS } from '../data/ladders';
 import { DEFAULT_MOVES, DEFAULT_ROUNDS, MARCH } from '../data/moves';
 import { PROGRAMS } from '../data/programs';
-import { isStrength, easyLeft } from '../logic/plan';
+import { isStrength, easyLeftOf } from '../logic/plan';
 import { type BasePlace, type Known, placesFor, placeWith, type Proposal } from '../logic/setup';
 import { type GearChange, withPicks } from '../logic/gear';
 import type { Kit, KitForm } from '../logic/kit';
@@ -27,7 +27,7 @@ export async function setupView() {
   const push = await pushStep(s.locationId), pull = LADDERS.pull.steps.slice(2).findLast((x) => rows.some((r) => r.exerciseId === x.id))?.id;
   // Knestående er standarden, og sier ikke noe om hva jeg har valgt.
   const k: Known = { ...(push && (used || push !== 'pushup-knestaende') ? { push } : {}), ...(pull ? { pull } : {}), places: [s.locationId], main: used || s.profile ? currentLocationId({ ...s, today: null }) : 'uten', days: used || s.profile ? s.weeklyGoal : 2, locations, used, switchSec: s.switchSec };
-  return { settings: s, access: locations.find((l) => l.id === 'senter')?.access, known: k, bases, used, /** Appen har alt et program som er valgt. */ old: used || s.setup !== 'ny', easy: easyLeft(sessions, s.easySessions, s.easyRestart?.at, s.easySkipped) > 0, focus: (await currentPeriod(sessions)).focus, active: sessions.some((x) => x.status === 'aktiv') };
+  return { settings: s, access: locations.find((l) => l.id === 'senter')?.access, known: k, bases, used, /** Appen har alt et program som er valgt. */ old: used || s.setup !== 'ny', easy: easyLeftOf(sessions, s) > 0, focus: (await currentPeriod(sessions)).focus, active: sessions.some((x) => x.status === 'aktiv') };
 }
 export type SetupView = Awaited<ReturnType<typeof setupView>>;
 
@@ -61,7 +61,7 @@ function routinesWith(workoutId: string, routines: Routine[], loc: Pick<Location
   });
 }
 
-const SETTINGS = ['locationId', 'today', 'weeklyGoal', 'easySkipped', 'easyRestart', 'easyDeclined', 'cardioGoal', 'profile'] as const;
+const SETTINGS = ['locationId', 'today', 'weeklyGoal', 'easySkipped', 'easyRestart', 'easyEnd', 'easyDeclined', 'cardioGoal', 'profile'] as const;
 const PLACE = ['has', 'band', 'stretch', 'extras', 'pullAsked', 'arrivedAt', 'endAnswered'] as const;
 const pick = <T extends object, K extends keyof T>(x: T, keys: readonly K[]): Pick<T, K> => Object.fromEntries(keys.map((k) => [k, x[k]])) as Pick<T, K>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -105,12 +105,12 @@ export async function useProgram(answers: Answers, plan: Proposal, access?: Acce
     // Utstyr hjemme lagres også når programmet uten utstyr brukes i stedet.
     const home = answers.gear && answers.places?.includes('hjemme') && !ids.includes('hjemme') ? await db.locations.get('hjemme') : undefined;
     if (home) await patchPlace(previous, home, { ...pick(home, PLACE), has: placeWith(answers, home).has }, now);
-    const easyNow = easyLeft(sessions, s.easySessions, s.easyRestart?.at, s.easySkipped);
+    const easyNow = easyLeftOf(sessions, s);
     const { at: _old, ...rest } = { at: 0, ...answers };
     const patch: Partial<Settings> = {
       locationId: main, today: null, weeklyGoal: plan.days, cardioGoal: plan.cardio || undefined, profile: { ...rest, at: now }, previous, setup: undefined,
       // «Fortsett der jeg er» rører verken rolig start eller perioden.
-      ...(plan.start === 'fortsett' ? {} : plan.start === 'vanlig' ? { easySkipped: true, easyRestart: null } : !used ? { easySkipped: undefined, easyRestart: null } : easyNow > 0 ? {} : { easyRestart: { at: now, before: s.easyRestart ? { at: s.easyRestart.at } : null } }),
+      ...(plan.start === 'fortsett' ? {} : plan.start === 'vanlig' ? { easySkipped: true, easyRestart: null } : !used ? { easySkipped: undefined, easyRestart: null, easyEnd: null } : easyNow > 0 ? {} : { easyRestart: { at: now, before: s.easyRestart ? { at: s.easyRestart.at } : null } }),
       updatedAt: now,
     };
     await db.settings.update('app', patch);

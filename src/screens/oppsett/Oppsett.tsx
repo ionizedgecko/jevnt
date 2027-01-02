@@ -128,7 +128,7 @@ export function Oppsett({ step }: { step?: string }) {
     ]), { days: undefined });
     case 'start': return page('Hvordan vil du starte?', null, <>
       <Choice label="Start" options={[...(v.used ? [{ id: 'fortsett', name: 'Fortsett der jeg er', sub: v.easy ? 'Resten av de rolige øktene, og samme plass i perioden' : 'Ingen ny rolig start, og samme plass i perioden' }] : []), { id: 'rolig', name: 'Rolig start', sub: '4 økter med 2 lette sett per øvelse' }, { id: 'vanlig', name: 'Vanlig start', sub: 'Alle settene fra første økt' }]} value={[a.start ?? (v.used ? 'fortsett' : 'rolig')]} onChange={(id) => set({ start: id as Answers['start'] })} />
-      <p class="small muted">{v.used ? 'Velg rolig start hvis du vil ha fire rolige økter på nytt. Perioden og historikken beholdes uansett.' : 'Rolig start er valgt for alle, også når du har trent før. Den gir kroppen tid til å bli vant til øvelsene.'}</p>
+      <p class="small muted">{v.used ? 'Velg rolig start hvis du vil ha fire rolige økter på nytt. Har du trent jevnt den siste måneden, kan du velge vanlig start. Perioden og historikken beholdes uansett.' : 'Rolig start er valgt for alle, også når du har trent før. Den gir kroppen tid til å bli vant til øvelsene. Har du trent jevnt den siste måneden, kan du velge vanlig start.'}</p>
     </>, { start: undefined });
     case 'ledd': return page('Noe å ta hensyn til?', 'Appen velger like gode øvelser som belaster mindre der det går.', <>
       <h2>Ledd</h2>

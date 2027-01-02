@@ -152,6 +152,14 @@ export const undoRestart = () => db.transaction('rw', db.settings, db.sessions, 
   const { before } = s.easyRestart;
   await db.settings.update('app', { easyRestart: before && { at: before.at, before: null }, updatedAt: Date.now() });
 });
+/** Går over til vanlig trening fra neste økt. Periode, historikk og vekter røres ikke. */
+export const endEasy = () => db.settings.where('id').equals('app').modify((s) => { s.easyEnd = { at: Date.now(), before: s.easyEnd?.at ?? null }; s.updatedAt = Date.now(); });
+/** Angrer, så lenge ingen styrkeøkt er startet etterpå. */
+export const undoEnd = () => db.transaction('rw', db.settings, db.sessions, async () => {
+  const s = await db.settings.get('app');
+  if (!s?.easyEnd || !restartState(await db.sessions.toArray(), s, Date.now()).ended) return;
+  await db.settings.update('app', { easyEnd: s.easyEnd.before === null ? null : { at: s.easyEnd.before, before: null }, updatedAt: Date.now() });
+});
 export const declineRestart = (last: number) => db.settings.update('app', { easyDeclined: last, updatedAt: Date.now() });
 
 /** Trinnene for ett sted: hvor jeg er, og om jeg er klar for neste. */

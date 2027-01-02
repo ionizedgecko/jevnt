@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { bonusChanges, chainIndex, easyLeft, endChoice, isBonus, nextIndex, periodPosition, phaseFor, restartState, sessionsThisWeek, undoLeft, workDone } from './plan';
+import { bonusChanges, chainIndex, easyBars, easyLeft, easyLeftOf, endChoice, isBonus, nextIndex, periodPosition, phaseFor, phaseOf, restartState, sessionsThisWeek, undoLeft, workDone } from './plan';
 import { dateKey, weekStart } from './week';
 
 const at = (d: string) => new Date(`${d}T18:00:00`).getTime();
@@ -131,4 +131,22 @@ test('valget kan ikke angres etter at en styrkeøkt er startet', () => {
   const s = { ...start, easyRestart: { at: at('2027-05-10'), before: null } };
   expect(restartState([...five, done('2027-05-11', { kind: 'tøying' as const })], s, at('2027-05-12')).undo).toBe(true);
   expect(restartState([...five, { ...done('2027-05-11'), status: 'aktiv' as const }], s, at('2027-05-12')).undo).toBe(false);
+});
+
+test('avslutte rolig start gjelder fra nå, også når den var valgt på nytt, og kan angres til neste økt', () => {
+  const two = five.slice(0, 2), end = { easyEnd: { at: at('2027-04-01'), before: null } }, now = at('2027-04-02');
+  expect(easyLeftOf(two, start)).toBe(2); expect(easyLeftOf(two, { ...start, ...end })).toBe(0);
+  expect(restartState(two, { ...start, ...end }, now)).toMatchObject({ left: 0, ended: true, can: true, again: false });
+  expect(restartState(five.slice(0, 3), { ...start, ...end }, at('2027-04-06')).ended).toBe(false);
+  expect(periodPosition(two, 16)).toBe(3);
+  expect(easyBars(five, start)).toBe(4); expect(easyBars(five, { ...start, ...end })).toBe(2);
+  const again = { ...start, easyRestart: { at: at('2027-05-10'), before: null } };
+  expect(easyLeftOf(five, again)).toBe(4); expect(easyLeftOf(five, { ...again, easyEnd: { at: at('2027-05-11'), before: null } })).toBe(0);
+  // Rolig start på nytt etter at den første ble avsluttet.
+  expect(easyLeftOf(five, { ...again, ...end })).toBe(4); expect(restartState(five, { ...again, ...end }, at('2027-05-11'))).toMatchObject({ again: true, ended: false, undo: true });
+});
+
+test('en økt som registreres i etterkant, får fasen som gjaldt da', () => {
+  const s = { ...start, easyEnd: { at: at('2027-04-08'), before: null }, easyRestart: { at: at('2027-05-10'), before: null } };
+  expect(phaseOf(five.slice(0, 2), s, at('2027-04-02'))).toBe('rolig'); expect(phaseOf(five.slice(0, 2), s, at('2027-04-20'))).toBe('styrke'); expect(phaseOf(five.slice(0, 2), s, at('2027-05-11'))).toBe('rolig');
 });

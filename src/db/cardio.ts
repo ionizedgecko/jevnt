@@ -1,7 +1,7 @@
 import { cardioAdvice, cardioSteps, hasCardio, pastCardio, pauseClock, strengthOn } from '../logic/cardio';
 import { readinessOf } from '../logic/form';
 import { bareAt } from '../logic/place';
-import { phaseFor } from '../logic/plan';
+import { phaseOf } from '../logic/plan';
 import type { Cardio, CardioType, Session } from '../types';
 import { db, row } from './db';
 import { currentLocationId } from './queries';
@@ -21,7 +21,7 @@ export async function cardioView() {
   const readiness = readinessOf(formToday(settings));
   return {
     loc, readiness, active: sessions.some((s) => s.status === 'aktiv'),
-    advice: cardioAdvice({ past: pastCardio(sessions), phase: phaseFor(sessions, settings.easySessions, settings.easyRestart?.at, settings.easySkipped), readiness, strengthToday: strengthOn(sessions, Date.now()), home: loc.id !== 'senter', bare: bareAt(loc.id) || loc.has?.sykkel === false }),
+    advice: cardioAdvice({ past: pastCardio(sessions), phase: phaseOf(sessions, settings), readiness, strengthToday: strengthOn(sessions, Date.now()), home: loc.id !== 'senter', bare: bareAt(loc.id) || loc.has?.sykkel === false }),
   };
 }
 

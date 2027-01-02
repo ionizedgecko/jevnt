@@ -9,7 +9,7 @@ import { db } from '../../db/db';
 import { byGym } from '../../logic/access';
 import { pastCardio, weekMinutes } from '../../logic/cardio';
 import { num } from '../../logic/format';
-import { isStrength, periodPosition } from '../../logic/plan';
+import { easyBars, isStrength, periodPosition } from '../../logic/plan';
 import { periodsOf } from '../../logic/periods';
 import { changeOf, inRange, metricsFor, muscleSets, periodStart, pointsFor, type Range, rangesFor, valueOf, weekStreak } from '../../logic/progress';
 import { minutesBetween } from '../../logic/summary';
@@ -53,7 +53,7 @@ async function load() {
   return {
     periods: periodsOf(sessions, length).filter((p) => p.finished).reverse(),
     cardio: cardio.some((w) => w.minutes > 0) ? cardio : null, drafts: all.filter((s) => s.status === 'utkast'), now, length, lines, done: periodPosition(sessions, length) - 1, count: strength.length, start: periodStart(sessions, length),
-    easy: strength.length < length && !settings?.easySkipped ? settings?.easySessions ?? 4 : 0, streak: weekStreak(sessions, goal, now),
+    easy: strength.length < length ? (settings ? easyBars(sessions, settings) : 4) : 0, streak: weekStreak(sessions, goal, now),
     muscles: muscleSets(sets.filter((s) => byId.has(s.sessionId)), known, now), recent: sessions.reverse(), places: new Map(locations.map((l) => [l.id, l.name])),
   };
 }

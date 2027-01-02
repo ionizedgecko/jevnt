@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { Bars } from '../../components/Bars';
-import { RestartNotice } from '../../components/EasyRestart';
+import { EasyEnd, RestartNotice } from '../../components/EasyRestart';
 import { EndNotice, StartNotice } from '../../components/EndDate';
 import { useEndSession } from '../../components/EndSession';
 import { ReadRow } from '../../components/ExerciseArt';
@@ -50,7 +50,7 @@ export function Idag() {
         <div class="stack">
           <Bars length={period.length} done={period.position - 1} easy={period.easy} next label={`Økt ${period.position} av ${period.length} i perioden`} />
           <div class="row between wrap small muted">
-            <span>{v.phase === 'rolig' && <span class="good">Rolig start</span>}{v.easy.again ? ` (${v.easy.left} igjen)` : ''}{v.phase === 'rolig' ? ', økt' : 'Økt'} {period.position} av {period.length}</span>
+            <span>{v.phase === 'rolig' && <EasyEnd label="Rolig start" active={!!active} />}{v.easy.again ? ` (${v.easy.left} igjen)` : ''}{v.phase === 'rolig' ? ', økt' : 'Økt'} {period.position} av {period.length}</span>
             <span>{Math.min(v.week, settings.weeklyGoal)} av {settings.weeklyGoal} denne uka{extra > 0 ? ` + ${extra} bonus` : ''}</span>
           </div>
         </div>

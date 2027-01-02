@@ -4,7 +4,7 @@ import { readinessOf, setsToday } from '../logic/form';
 import { adjustRest } from '../logic/rest';
 import { dateKey } from '../logic/week';
 import { doNow, exerciseDone, type Item, moveBy, takeLater } from '../logic/order';
-import { goalFor, isBonus, isStrength, nextIndex, phaseFor, undoLeft, workDone } from '../logic/plan';
+import { goalFor, isBonus, isStrength, nextIndex, phaseOf, undoLeft, workDone } from '../logic/plan';
 import { EXERCISES } from '../data/exercises';
 import { EXTRAS, extraOf, INSTEAD, LONG, STEADY } from '../data/extras';
 import { standardExtras, extrasAt, pickExtras } from '../logic/extras';
@@ -66,7 +66,7 @@ export async function startSession(locationId: string, workoutId: string | null,
     const settings = (await db.settings.get('app'))!;
     const all = await db.sessions.toArray();
     const now = Date.now();
-    const phase: Phase = phaseFor(all, settings.easySessions, settings.easyRestart?.at, settings.easySkipped);
+    const phase: Phase = phaseOf(all, settings);
     const workout = workoutId ? await db.workoutTemplates.get(workoutId) : undefined;
     const { block, focus } = await currentPeriod(all);
     const form = formToday(settings), short = size === 'kort', long = size === 'lang' && !!workout && readinessOf(form) !== 'dårlig';

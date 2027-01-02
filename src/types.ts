@@ -279,6 +279,8 @@ export interface Settings extends Row {
   weeklyGoal: number; easySessions: number;
   /** Rolig start på nytt fra dette tidspunktet. `before` er valget som gjaldt før, så det kan angres. */
   easyRestart?: { at: number; before: { at: number } | null } | null;
+  /** Gikk over til vanlig trening før rolig start var ferdig. Gjelder til rolig start velges på nytt. `before` er tidspunktet som gjaldt før. */
+  easyEnd?: { at: number; before: number | null } | null;
   /** Starten på siste styrkeøkt da jeg takket nei til rolig start på nytt. */
   easyDeclined?: number;
   /** Startet rett på vanlige økter. Gjelder ikke rolig start på nytt. */

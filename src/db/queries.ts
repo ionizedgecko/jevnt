@@ -1,4 +1,4 @@
-import { cardioThisWeek, goalFor, isBonus, isStrength, periodPosition, restartState, sessionsThisWeek, strengthRun } from '../logic/plan';
+import { easyBars, cardioThisWeek, goalFor, isBonus, isStrength, periodPosition, restartState, sessionsThisWeek, strengthRun } from '../logic/plan';
 import { readinessOf, setsToday } from '../logic/form';
 import { estimateMinutes } from '../logic/estimate';
 import { LIGHT, lightMode } from '../logic/suggest';
@@ -75,10 +75,19 @@ export async function todayView() {
     /** Rådet om høyst to styrkedager på rad gjelder når jeg trener fire dager i uka. */
     inRow: !active && settings.weeklyGoal >= 4 && strengthRun(sessions, now) >= 2 ? strengthRun(sessions, now) : 0,
     week: sessionsThisWeek(sessions, now), bonus: isBonus(sessions, now, settings.weeklyGoal),
-    period: { position: period, length, easy: number === 1 && !settings.easySkipped ? settings.easySessions : 0 },
+    period: { position: period, length, easy: number === 1 ? easyBars(sessions, settings) : 0 },
     stretch: [10, 20].map((minutes) => ({ minutes, about: stretchPlan(loc, workouts, minutes, settings.switchSec).minutes })),
     backupDue: finished - settings.sessionsAtBackup >= 10,
   };
+}
+
+/** Hva som endres i neste økt når rolig start avsluttes. Leser bare. */
+export async function easyPreview() {
+  const settings = (await db.settings.get('app'))!, [sessions, active] = await Promise.all([db.sessions.toArray(), activeSession()]);
+  const loc = (await db.locations.get(currentLocationId(settings)))!, workouts = await db.workoutTemplates.where('programId').equals(loc.programId).sortBy('order');
+  const at = workouts.findIndex((w) => w.id === active?.workoutId), w = workouts[(at < 0 ? loc.nextIndex : at + 1) % workouts.length]!, { focus } = await currentPeriod(sessions);
+  const [now, then] = await Promise.all((['rolig', 'styrke'] as const).map((phase) => workoutView(w, phase, loc, settings.switchSec, null, 'vanlig', { focus })));
+  return { name: w.name, minutes: [now!.minutes.total, then!.minutes.total], rows: then!.rows.map((r) => ({ id: r.exercise.id, name: r.exercise.name, from: now!.rows.find((x) => x.exercise.id === r.exercise.id)?.goal.sets ?? null, to: r.goal.sets })) };
 }
 
 /** Bytter sted. `onlyToday` lar det vanlige stedet stå. */

@@ -1,7 +1,7 @@
 import type { Targets } from '../types';
 
 export interface Extra extends Targets { exerciseId: string }
-const x = (exerciseId: string, sets: number, min: number, max: number, restSec: number): Extra => ({ exerciseId, sets, min, max, restSec, easySets: sets, easyMin: min, easyMax: max });
+const x = (exerciseId: string, sets: number, min: number, max: number, restSec: number): Extra => ({ exerciseId, sets, min, max, restSec, easySets: Math.min(2, sets), easyMin: min, easyMax: max });
 
 /** Øvelsene jeg kan velge mellom i «Lang økt». Hvilke som vises, følger av utstyret på stedet. */
 export const EXTRAS: Extra[] = [
@@ -12,8 +12,9 @@ export const EXTRAS: Extra[] = [
 ];
 export const extraOf = (id: string): Extra | undefined => EXTRAS.find((e) => e.exerciseId === id);
 
-/** Valgt på forhånd på senteret. Andre steder er ingen valgt. */
-export const LONG: Record<string, string[]> = { 'senter-a': ['larcurl', 'sidehev'], 'senter-b': ['tahev', 'roing-bryststotte'] };
+/** De to som er valgt på forhånd. Passer en av dem ikke utstyret, tar den neste i listen plassen. */
+export const LONG: Record<string, string[]> = { 'senter-a': ['larcurl', 'sidehev'], 'senter-b': ['tahev', 'roing-bryststotte'],
+  'hjemme-a': ['tahev', 'sidehev'], 'hjemme-b': ['steg-opp', 'sidehev'], 'uten-a': ['steg-opp', 'beinloft-side'], 'uten-b': ['tahev', 'beinloft-side'] };
 
 /** Varianter uten utstyr, som bare tilbys der maskinen eller kabelen mangler. */
 export const INSTEAD: Record<string, string> = { 'beinloft-side': 'hofte-ut-maskin', 'utrotasjon-side': 'utrotasjon-kabel' };

@@ -11,7 +11,7 @@ import { db } from './db';
 import { currentLocationId } from './queries';
 import { formToday, newExercise, patchExercise, removeExercise, swapExercise } from './sessions';
 
-const tables = () => [db.settings, db.sessions, db.sessionExercises, db.sets, db.routineSteps, db.templateExercises, db.workoutTemplates, db.locations, db.exercises];
+const tables = () => [db.settings, db.sessions, db.sessionExercises, db.sets, db.routineSteps, db.templateExercises, db.workoutTemplates, db.locations, db.exercises, db.trainingBlocks];
 /** Fra og med «svært hardt» regnes en tur som tung. */
 const HARD = 9;
 

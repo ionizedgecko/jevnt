@@ -2,6 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 import { ExercisePicker } from '../../components/ExercisePicker';
 import { useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
+import { NoteField } from '../../components/NoteField';
 import { canShare, copyText, shareText } from '../../components/share';
 import { Sheet } from '../../components/Sheet';
 import { Switch } from '../../components/Switch';
@@ -89,7 +90,7 @@ export function Claude({ exerciseId: from, start = null }: { exerciseId: string 
             <section class="group">
               <h2>Dette blir med</h2>
               <ul class="list end">{PARTS.map(row)}</ul>
-              {parts.has('mål') && <label class="note">Målene dine, lagres på telefonen<textarea rows={2} maxLength={GOALS_MAX} defaultValue={v.goals} onInput={(e) => setGoals(e.currentTarget.value)} /></label>}
+              {parts.has('mål') && <NoteField label="Målene dine, lagres på telefonen" saved="Målene er lagret" rows={2} maxLength={GOALS_MAX} value={v.goals} onSave={setGoals} />}
               <h3 id="uker">Hvor langt tilbake</h3>
               <div class="segments" role="group" aria-labelledby="uker">{WEEKS.map((w) => <button key={w} aria-pressed={w === weeks} onClick={() => setWeeks(w)}>{w} uker</button>)}</div>
             </section>

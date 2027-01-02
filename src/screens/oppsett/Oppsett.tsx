@@ -4,6 +4,7 @@ import { AccessFields } from '../../components/AccessSheet';
 import { READ_HINT, ReadRow } from '../../components/ExerciseArt';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
+import { SearchField } from '../../components/ExercisePicker';
 import { Sheet } from '../../components/Sheet';
 import { lower } from '../../components/text';
 import { ABOUT } from '../../data/about';
@@ -43,8 +44,8 @@ function AvoidSheet({ value, onChange, onClose }: { value: string[]; onChange: (
   const [query, setQuery] = useState(''), q = query.trim().toLowerCase();
   const list = EXERCISES.filter((e) => !q || `${e.name} ${e.en ?? ''} ${e.primary}`.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'nb'));
   return (
-    <Sheet title="Øvelser du ikke vil ha" onClose={onClose}>
-      <input type="search" placeholder="Søk etter øvelse eller muskel" aria-label="Søk" value={query} onInput={(e) => setQuery(e.currentTarget.value)} />
+    <Sheet title="Øvelser du ikke vil ha" full onClose={onClose}>
+      <SearchField value={query} onChange={setQuery} />
       <p class="small muted">{READ_HINT}</p>
       <ul class="list end">{list.map((e) => { const on = value.includes(e.id); return (
         <li key={e.id}><ReadRow exercise={e} sub={<small>{e.primary}</small>}><button class="pick" aria-pressed={on} aria-label={`Velg bort ${e.name}`} onClick={() => onChange(toggle(value, e.id))}>{on ? 'Valgt bort' : 'Velg bort'}</button></ReadRow></li>

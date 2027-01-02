@@ -50,7 +50,8 @@ export function fitStretch(moves: Move[], minutes: number, sec?: number, switchS
   return plan;
 }
 
-const stopped = (s: Step): Pick<RoutineRun, 'key' | 'stage' | 'endsAt' | 'left'> => ({ key: s.key, stage: 'aktiv', endsAt: null, left: s.sec === null ? null : s.sec * 1000 });
+type Clock = Pick<RoutineRun, 'key' | 'stage' | 'endsAt' | 'left'>;
+const stopped = (s: Step): Clock => ({ key: s.key, stage: 'aktiv', endsAt: null, left: s.sec === null ? null : s.sec * 1000 });
 
 /** Klart til start, uten at klokken går. */
 export function waiting(s: Step): ReturnType<typeof stopped> { return stopped(s); }
@@ -60,21 +61,23 @@ export function entering(s: Step, from: number, switchSec = SWITCH_SEC): ReturnT
   return s.sec === null ? stopped(s) : { key: s.key, stage: 'klar', endsAt: from + switchSec * 1000, left: null };
 }
 
-type Clock = ReturnType<typeof stopped>;
 export interface Change { run: Clock | null; done?: Step; signal?: 'bytte' | 'ferdig' }
 
-/** Det klokken fører til akkurat nå. Null når ingenting skal skje. `run: null` betyr at delen er ferdig. */
-export function tick(steps: Step[], run: Clock, now: number, switchSec = SWITCH_SEC): Change | null {
+/**
+ * Det klokken fører til akkurat nå. Null når ingenting skal skje. `run: null` betyr at delen er ferdig.
+ * Side og runde i samme øvelse bytter av seg selv. Etter øvelsen venter appen på «Neste», hvis ikke `auto` er på.
+ */
+export function tick(steps: Step[], run: Clock, now: number, switchSec = SWITCH_SEC, auto = false): Change | null {
   if (run.endsAt === null || now < run.endsAt) return null;
   const i = steps.findIndex((s) => s.key === run.key);
   const step = steps[i];
   if (!step) return null;
   const late = now - run.endsAt > LATE_MS;
   if (run.stage === 'klar') return { run: late ? waiting(step) : { key: step.key, stage: 'aktiv', endsAt: run.endsAt + (step.sec ?? 0) * 1000, left: null } };
-  const next = steps[i + 1];
+  const next = steps[i + 1], same = next?.move.id === step.move.id;
   return {
-    done: step, signal: late ? undefined : next?.move.id === step.move.id ? 'bytte' : 'ferdig',
-    run: !next ? null : late ? waiting(next) : entering(next, run.endsAt, switchSec),
+    done: step, signal: late ? undefined : same ? 'bytte' : 'ferdig',
+    run: !next ? null : !same && !auto ? { key: step.key, stage: 'ferdig', endsAt: null, left: null } : late ? waiting(next) : entering(next, run.endsAt, switchSec),
   };
 }
 
@@ -86,6 +89,8 @@ export function advance(steps: Step[], run: Clock, now: number, switchSec = SWIT
 
 export function goBack(steps: Step[], run: Clock, now: number, switchSec = SWITCH_SEC): Clock {
   const i = steps.findIndex((s) => s.key === run.key);
+  // Er øvelsen nettopp ferdig, tas den siste siden om igjen.
+  if (run.stage === 'ferdig') return entering(steps[i]!, now, switchSec);
   return i > 0 ? entering(steps[i - 1]!, now, switchSec) : run;
 }
 

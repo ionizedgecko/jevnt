@@ -4,6 +4,7 @@ import { cap, cardioFacts, nextEasyText } from '../../components/cardio';
 import { CardioFields } from '../../components/CardioFields';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
+import { NoteField } from '../../components/NoteField';
 import { dayText, proposalText, recordText, recordValue, setText } from '../../components/text';
 import { patchCardio } from '../../db/cardio';
 import { db } from '../../db/db';
@@ -11,7 +12,7 @@ import { nextTime } from '../../db/next';
 import { backupDue } from '../../db/queries';
 import { pastCardio } from '../../logic/cardio';
 import { byGym } from '../../logic/access';
-import { patchSession, sessionExercises } from '../../db/sessions';
+import { patchSession, sessionExercises, withTrueNames } from '../../db/sessions';
 import { pathOf } from '../../data/paths';
 import { stepAt } from '../../logic/paths';
 import { isStrength, phaseOf } from '../../logic/plan';
@@ -27,8 +28,9 @@ import { DeleteSheet } from '../rediger/DeleteSheet';
 const PART = { oppvarming: 'Oppvarming', kondisjon: 'Kondisjon', toying: 'Tøying' };
 
 async function load(id: string, fromHistory: boolean) {
-  const s = await db.sessions.get(id);
-  if (!s) return null;
+  const found = await db.sessions.get(id);
+  if (!found) return null;
+  const s = (await withTrueNames([found]))[0]!;
   const [exs, sets, steps, loc] = await Promise.all([
     sessionExercises(id), db.sets.where('sessionId').equals(id).sortBy('order'), db.routineSteps.where('sessionId').equals(id).sortBy('createdAt'), db.locations.get(s.locationId),
   ]);
@@ -156,7 +158,7 @@ export function Oppsummering({ id, fromHistory }: { id: string; fromHistory: boo
             {[1, 2, 3, 4, 5].map((n) => <button key={n} class="grow" aria-pressed={s.rating === n} onClick={() => patchSession(id, { rating: s.rating === n ? null : n })}>{n}</button>)}
           </div>}
           {!only && <p class="small muted">1 er dårlig, 5 er veldig bra. Valgfritt.</p>}
-          <label class="note">Notat<textarea rows={2} defaultValue={s.note} onInput={(e) => patchSession(id, { note: e.currentTarget.value })} /></label>
+          <NoteField key={id} label="Notat" rows={2} value={s.note} onSave={(note) => patchSession(id, { note })} />
         </section>
         {v.backup && <button class="item notice" onClick={() => go('mer')}><span>Ta en sikkerhetskopi<span class="sub">Det er gått ti økter eller mer siden sist.</span></span><Icon name="hoyre" small /></button>}
         {fromHistory && (

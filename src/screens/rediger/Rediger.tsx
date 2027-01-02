@@ -5,6 +5,7 @@ import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
 import { Keypad } from '../../components/Keypad';
 import { LoadPad } from '../../components/LoadPad';
+import { NoteField } from '../../components/NoteField';
 import { Sheet } from '../../components/Sheet';
 import { Plates } from '../../components/Plates';
 import { dayText, loadText, setText } from '../../components/text';
@@ -12,7 +13,7 @@ import { db } from '../../db/db';
 import {
   addExerciseTo, addSet, type Chain, chainFor, editExerciseNote, editSet, newSetValues, removeExerciseFrom, removeSet, saveDraft, setTime,
 } from '../../db/edit';
-import { patchSession, sessionExercises, sessionProgress, type SetValues } from '../../db/sessions';
+import { patchSession, sessionExercises, sessionProgress, type SetValues, withTrueNames } from '../../db/sessions';
 import { feelOf } from '../../logic/feel';
 import { endChoice, goalFor, isStrength } from '../../logic/plan';
 import { minutesBetween } from '../../logic/summary';
@@ -33,8 +34,9 @@ type Panel = { kind: 'tid' | 'slett' | 'øvelse' | 'lagre' } | { kind: 'sett'; s
   | { kind: 'tall'; field: keyof SetValues; set: string } | { kind: 'ny'; ex: string; values: SetValues };
 
 async function load(id: string) {
-  const session = await db.sessions.get(id);
-  if (!session || session.status === 'aktiv') return null;
+  const raw = await db.sessions.get(id);
+  if (!raw || raw.status === 'aktiv') return null;
+  const session = (await withTrueNames([raw]))[0]!;
   const [exs, sets, loc, progress] = await Promise.all([
     sessionExercises(id), db.sets.where('sessionId').equals(id).sortBy('order'), db.locations.get(session.locationId), sessionProgress(session),
   ]);
@@ -96,7 +98,7 @@ export function Rediger({ id }: { id: string }) {
           </section>
         ))}
         {isStrength(session) && <button class="wide" onClick={() => setPanel({ kind: 'øvelse' })}>Legg til øvelse</button>}
-        <label class="note">Notat for økten<textarea rows={2} defaultValue={session.note} onInput={(e) => patchSession(id, { note: e.currentTarget.value, ...(draft ? {} : { editedAt: Date.now() }) })} /></label>
+        <NoteField label="Notat for økten" rows={2} value={session.note} onSave={(note) => note !== session.note && patchSession(id, { note, ...(draft ? {} : { editedAt: Date.now() }) })} />
         <button class="plain warn apart" onClick={() => setPanel({ kind: 'slett' })}>{draft ? 'Slett utkastet' : 'Slett økten'}</button>
       </main>
       <div class="foot">
@@ -113,7 +115,7 @@ export function Rediger({ id }: { id: string }) {
         <SetSheet stop="gammel" title={`${setRow.exercise.name}, ${label(setRow.sets, set).toLowerCase()}`} set={set} phase={session.phase} type={setRow.exercise.type} max={goalFor(setRow.ex.targets, session.phase).max}
           load={set.kg !== null || hasLoad(setRow.exercise, scaleFor(loc, setRow.exercise)) ? { name: setRow.exercise.equipment === 'strikk' ? 'Strikk' : 'Vekt', text: set.kg === null && setRow.exercise.equipment === 'strikk' ? 'Velg' : loadText(setRow.exercise, set.kg ?? 0) } : null}
           amount={{ field: fieldOf(setRow.exercise), name: FIELD[fieldOf(setRow.exercise)].name, unit: `${FIELD[fieldOf(setRow.exercise)].unit}${setRow.exercise.perSide ? ' per side' : ''}` }}
-          onEdit={(field) => setPanel({ kind: 'tall', field, set: set.id })} onFeel={(feel) => editSet(set, { feel })}
+          onEdit={(field) => setPanel({ kind: 'tall', field, set: set.id })} onFeel={(feel) => editSet(set, { feel })} onType={(type) => editSet(set, { type, ...(type === 'arbeid' ? {} : { feel: null }) })}
           onRemove={async () => { close(); await removeSet(set); }} removeText="Fjern settet" onClose={close} />
       )}
       {panel?.kind === 'tall' && panel.field === 'kg' && setRow && set && (
@@ -130,8 +132,7 @@ export function Rediger({ id }: { id: string }) {
       )}
       {panel?.kind === 'notat' && exRow && (
         <Sheet title={`Notat, ${exRow.exercise.name}`} onClose={close}>
-          <textarea rows={4} aria-label="Notat" defaultValue={exRow.ex.note} onInput={(e) => editExerciseNote(exRow.ex, e.currentTarget.value)} />
-          <p class="small muted">Lagres mens du skriver.</p>
+          <NoteField quiet label="Notat" rows={4} value={exRow.ex.note} onSave={(t) => t !== exRow.ex.note && editExerciseNote(exRow.ex, t)} />
         </Sheet>
       )}
       {panel?.kind === 'fjern' && exRow && (

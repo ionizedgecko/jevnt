@@ -66,7 +66,8 @@ export function bestsOf(ex: E, points: P[]): Best[] {
     if (p) out.push({ kind, value: value!, kg, at: p.at, sessionId: p.sessionId });
   };
   const top = bestKg(points, type);
-  if (top !== null) add(type === 'assistert' ? 'hjelp' : 'vekt', top, (p) => bestKg([p], type) === top);
+  // Har jeg bare gjort øvelsen uten vekt, er det ingen tyngste vekt å vise.
+  if (top !== null && (top > 0 || type === 'assistert')) add(type === 'assistert' ? 'hjelp' : 'vekt', top, (p) => bestKg([p], type) === top);
   if (type === 'vekt') { const max = bestMax(points); add('styrke', max, (p) => bestMax([p]) === max); }
   // Flest reps på den beste vekten.
   const n = perKg(points, type).get(top);

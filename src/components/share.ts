@@ -14,6 +14,16 @@ export async function shareText(text: string): Promise<'delt' | 'avbrutt' | 'fei
   try { await navigator.share({ text }); return 'delt'; } catch (e) { return e instanceof DOMException && e.name === 'AbortError' ? 'avbrutt' : 'feil'; }
 }
 
+/**
+ * Åpner telefonens delingsmeny med en fil, for eksempel til Google Disk. Filen må være tekst (.txt), for Chrome deler ikke .json.
+ * «støttes ikke» når nettleseren ikke kan dele filer.
+ */
+export async function shareFile(text: string, filename: string): Promise<'delt' | 'avbrutt' | 'feil' | 'støttes ikke'> {
+  const files = [new File([text], filename, { type: 'text/plain' })];
+  if (!navigator.canShare?.({ files })) return 'støttes ikke';
+  try { await navigator.share({ files }); return 'delt'; } catch (e) { return e instanceof DOMException && e.name === 'AbortError' ? 'avbrutt' : 'feil'; }
+}
+
 /** Lagrer en fil i nedlastinger på telefonen. */
 export function download(text: string, filename: string, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }));

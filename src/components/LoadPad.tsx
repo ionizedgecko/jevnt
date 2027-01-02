@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { kgUnit } from '../logic/names';
-import { bandName, BANDS, bandLevel, isBand, type Scale } from '../logic/weights';
+import { bandName, BANDS, bandLevel, isBand, isBare, type Scale } from '../logic/weights';
 import type { Exercise } from '../types';
 import { Keypad } from './Keypad';
 import { Sheet } from './Sheet';
@@ -13,7 +13,7 @@ interface Props {
 
 /** Velg vekt på talltastaturet, eller strikk fra en liste. */
 export function LoadPad({ exercise, scale, value, onSave, onClose, onStep, plates }: Props) {
-  if (exercise.equipment !== 'strikk') return <Keypad title={`Vekt, ${kgUnit(exercise)}`} unit="kg" decimals value={value} scale={scale} onSave={onSave} onClose={onClose} onStep={onStep} plates={plates} />;
+  if (exercise.equipment !== 'strikk') return <Keypad title={`Vekt, ${kgUnit(exercise)}`} unit="kg" decimals value={value} scale={scale} onSave={onSave} onClose={onClose} onBare={isBare(scale) ? () => onSave(0) : undefined} onStep={onStep} plates={plates} />;
   const mine = isBand(scale) && 'loads' in scale ? scale.loads.map((l) => bandName(l.kg)) : BANDS;
   return (
     <Sheet title="Velg strikk" onClose={onClose}>

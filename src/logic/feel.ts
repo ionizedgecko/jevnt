@@ -1,5 +1,5 @@
 import type { ExerciseType, Feel, Phase, SetRow } from '../types';
-import { roundDown, type Scale, stepWeight } from './weights';
+import { lighterKg, type Scale, stepWeight } from './weights';
 
 /** Hvor lenge et ubesvart spørsmål står før det forsvinner av seg selv. */
 export const ASK_MS = 30_000;
@@ -63,7 +63,7 @@ export function feelText(feel: Feel, phase: Phase, type: ExerciseType, max: numb
 export function easyStartKg(kg: number, feel: Feel | null, type: ExerciseType, scale: Scale): number {
   if (feel !== 'tungt') return kg;
   if (type === 'assistert') return stepWeight(scale, stepWeight(scale, kg, 1), 1);
-  return roundDown(scale, kg * 0.9);
+  return lighterKg(scale, kg, kg * 0.9);
 }
 
 /** Regel for økning: alle settene nådde øvre repsgrense, og svaret er ikke Tungt. Uten svar brukes bare reps. */

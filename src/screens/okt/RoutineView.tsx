@@ -18,7 +18,7 @@ import { adjust, advance, entering, goBack, pause, resume, type Step, stepSpeed,
 import type { Location, RoutineRun, RoutineStep, Session, Settings } from '../../types';
 
 interface Props {
-  loc: Location; session: Session; view: View; done: RoutineStep[]; ended: boolean; settings: Pick<Settings, 'sound' | 'vibration' | 'switchSec' | 'hideArt'>; changes: NamedChanges | null;
+  loc: Location; session: Session; view: View; done: RoutineStep[]; ended: boolean; settings: Pick<Settings, 'sound' | 'vibration' | 'volume' | 'autoNext' | 'switchSec' | 'hideArt'>; changes: NamedChanges | null;
   /** Fast liste, som oppvarmingen i en liten økt. Da kan ingenting byttes for godt. */
   fixed?: boolean;
   header: (title: string, count: number, index: number, done: boolean[]) => ComponentChildren; mini: ComponentChildren;
@@ -49,11 +49,11 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
     const step = async () => {
       redraw((n) => n + 1);
       const c = latest.current;
-      const change = c.run && !busy ? tick(c.view.steps, c.run, Date.now(), c.settings.switchSec) : null;
+      const change = c.run && !busy ? tick(c.view.steps, c.run, Date.now(), c.settings.switchSec, c.settings.autoNext) : null;
       if (!change) return;
       busy = true;
       try {
-        if (await saveRun(c.session, c.view, change) && change.signal) signal(c.settings.sound, c.settings.vibration);
+        if (await saveRun(c.session, c.view, change) && change.signal) signal(c.settings, change.signal);
       } finally { busy = false; }
     };
     void step();
@@ -98,9 +98,11 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
   const now = Date.now();
   const timed = step.sec !== null;
   const ready = run.stage === 'klar';
+  /** Øvelsen er ferdig, og appen venter på «Neste». */
+  const over = run.stage === 'ferdig';
   const ms = run.endsAt !== null ? Math.max(0, run.endsAt - now) : run.left ?? 0;
   const total = ready ? switchSec * 1000 : (step.sec ?? 1) * 1000;
-  const untouched = !running && !ready && timed && run.left === step.sec! * 1000;
+  const untouched = !over && !running && !ready && timed && run.left === step.sec! * 1000;
   const save = (r: ReturnType<typeof waiting> | null, extra: Partial<Parameters<typeof saveRun>[2]> = {}) => { unlockAudio(); return saveRun(session, view, { run: r, ...extra }); };
   const leave = (status: 'fullført' | 'hoppet over') => save(advance(steps, run, Date.now(), switchSec), { done: step, status });
   const customize = async () => { if (running) await save(pause(run, Date.now())); setPanel('tilpass'); };
@@ -120,19 +122,19 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
         <div class={`guide${asking ? ' asking' : ''}${untouched || ready || !timed ? ' before' : ''}`}>
           <h1><Name>{move.name}</Name>{changes?.ids.includes(move.id) && <> <span class="tag">Endret</span></>}</h1>
           {move.en && move.en !== move.name && <p class="en">{move.en}</p>}
-          {ready ? <p class="side now" role="status">{switchText(steps, i)}</p> : detail(step) && <p class="side">{cap(detail(step))}</p>}
+          {over ? <p class="side now" role="status">Ferdig</p> : ready ? <p class="side now" role="status">{switchText(steps, i)}</p> : detail(step) && <p class="side">{cap(detail(step))}</p>}
           <p class="cue">{text} <button class="text-link" onClick={() => setPanel('mer')}>Les mer</button></p>
           {move.path && <p class="small soft">Ha alltid noe stødig å gripe i innen rekkevidde. Å ta tak teller ikke mot deg.</p>}
-          {asking ? <GearChoice id={move.id} loc={loc} /> : !untouched && <p class="soft body">{ready ? `${step.rounds > 1 ? `Runde ${step.round} av ${step.rounds}. ` : ''}${running ? 'Starter om' : 'Pause'}` : !timed ? 'I ditt eget tempo' : running ? 'I gang' : 'Pause'}</p>}
-          {timed ? (
+          {asking ? <GearChoice id={move.id} loc={loc} /> : !untouched && <p class="soft body">{over ? 'Ta den tiden du trenger.' : ready ? `${step.rounds > 1 ? `Runde ${step.round} av ${step.rounds}. ` : ''}${running ? 'Starter om' : 'Pause'}` : !timed ? 'I ditt eget tempo' : running ? 'I gang' : 'Pause'}</p>}
+          {over ? null : timed ? (
             <>
               <div class={`time${ready ? ' count' : ''}`} role="timer" aria-label={`${Math.ceil(ms / 1000)} sekunder igjen`}>{ready ? Math.ceil(ms / 1000) : clock(Math.ceil(ms / 1000))}</div>
               <div class="meter"><i style={`width:${Math.min(100, (ms / total) * 100)}%`} /></div>
             </>
           ) : <div class="time">{move.reps}<small>{move.unit ?? 'reps'}</small></div>}
           {!asking && <div class="controls">
-            <button class="adjust" disabled={i === 0} onClick={() => { const r = goBack(steps, run, Date.now(), switchSec); void save(r, { reopen: r.key }); }}>Tilbake</button>
-            {timed && (
+            <button class="adjust" disabled={i === 0 && !over} onClick={() => { const r = goBack(steps, run, Date.now(), switchSec); void save(r, { reopen: r.key }); }}>{over ? 'Ta den om igjen' : 'Tilbake'}</button>
+            {timed && !over && (
               <>
                 <button class="adjust" aria-label="15 sekunder kortere" disabled={ms <= 5000} onClick={() => save(adjust(run, -15, Date.now()))}>−15 s</button>
                 <button class="adjust" aria-label="15 sekunder lengre" onClick={() => save(adjust(run, 15, Date.now()))}>+15 s</button>
@@ -152,17 +154,17 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
         </div>
         <div class="stack bottom">
           {undoLine}
-          {mini}
           {view.part === 'oppvarming' && session.size === 'liten' && session.fullWarm && <button class="wide" onClick={() => patchSession(session.id, { fullWarm: false, run: null })}>Kort oppvarming i stedet</button>}
-          <p class="body"><span class="muted">Neste: </span>{cap(nextText)}</p>
         </div>
       </main>
-      <div class="foot last">
+      <div class="foot last close">
+        {mini}
+        <p class="next-line"><span class="muted">Neste: </span>{cap(nextText)}</p>
         <div class="actions tight">
           {brief ? <button class="plain" onClick={() => patchSession(session.id, { fullWarm: true, run: null })}>Vanlig oppvarming</button> : <button class="plain" onClick={customize}>Tilpass</button>}
           <button class="plain" aria-label={brief ? 'Hopp over oppvarming' : undefined} onClick={onSkipAll}>Hopp over{brief ? '' : ` ${moves.indexOf(move.id) === 0 ? part : 'resten'}`}</button>
         </div>
-        {!timed ? (
+        {over ? <button class="primary" onClick={() => save(advance(steps, run, Date.now(), switchSec))}>Neste</button> : !timed ? (
           <button class="primary" onClick={() => leave('fullført')}>Ferdig</button>
         ) : running ? <button class="main-button" onClick={() => leave('hoppet over')}>Hopp over steget</button>
           : <button class="primary" onClick={() => save(untouched ? entering(step, Date.now(), switchSec) : resume(run, Date.now()))}>{untouched ? 'Start' : 'Fortsett'}</button>}
@@ -176,7 +178,7 @@ export function RoutineView({ loc, session, view, done, ended, settings, changes
             {move.path && <li class="small soft">Balansen kommer fra «Trinn for trinn». Den endres under Program.</li>}
             {!fixed && !move.path && <li><button class="item" disabled={single} onClick={() => change(move.id, null, `${move.name} er fjernet`)}>
               <span>Fjern for godt<small>{single ? 'Den eneste øvelsen her. Du kan hoppe over i stedet.' : 'Den kommer ikke tilbake i senere økter'}</small></span></button></li>}
-            {!running && <li><button class="item" onClick={async () => { setPanel(null); await leave('hoppet over'); }}><span>Hopp over bare nå</span></button></li>}
+            {!running && !over && <li><button class="item" onClick={async () => { setPanel(null); await leave('hoppet over'); }}><span>Hopp over bare nå</span></button></li>}
           </ul>
           {view.part === 'toying' && !session.stretch && !fixed && (
             <>

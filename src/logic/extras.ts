@@ -12,12 +12,12 @@ export function extrasAt(pool: string[], exercises: Pick<Exercise, 'id' | 'equip
 
 /**
  * De ekstra øvelsene i en lang økt. `chosen` er valget mitt, og mangler når jeg bruker standarden.
- * Med `exact` blir det alltid to: står et valg allerede i økten, fylles det på fra standarden og så fra resten.
+ * Det blir alltid to: står et valg allerede i økten, fylles det på fra standarden og så fra resten.
  */
-export function pickExtras(o: { chosen: string[] | undefined; standard: string[]; pool: string[]; taken: string[]; exact: boolean; load?: (id: string) => number }): string[] {
+export function pickExtras(o: { chosen: string[] | undefined; standard: string[]; pool: string[]; taken: string[]; load?: (id: string) => number }): string[] {
   // Med ledd å ta hensyn til kommer de som belaster minst først. Et valg jeg har gjort selv, går foran.
   const least = (ids: string[]) => (o.load ? [...ids].sort((a, b) => o.load!(a) - o.load!(b)) : ids);
-  const all = o.exact ? [...(o.chosen ?? []), ...least([...o.standard, ...o.pool])] : o.chosen ?? o.standard;
+  const all = [...(o.chosen ?? []), ...least([...o.standard, ...o.pool])];
   return [...new Set(all)].filter((id) => o.pool.includes(id) && !o.taken.includes(id)).slice(0, MOST_EXTRAS);
 }
 
@@ -25,4 +25,18 @@ export function pickExtras(o: { chosen: string[] | undefined; standard: string[]
 export function standardExtras(standard: string[], pool: string[], exercises: Pick<Exercise, 'id' | 'primary'>[], joints: Joint[]): string[] {
   const muscle = (id: string) => exercises.find((e) => e.id === id)?.primary;
   return standard.flatMap((id) => (muchOn(id, joints).length ? [...pool.filter((p) => muscle(p) === muscle(id) && !muchOn(p, joints).length), id] : [id]));
+}
+
+/** Hvorfor «Lang økt» ikke kan velges. Null når den kan. Lang betyr alltid at ekstra øvelser er med. */
+export function longStop(o: { poor: boolean; easyWeek: boolean; extras: number }): string | null {
+  if (o.poor) return 'Dagsformen er satt til dårlig i dag. Da passer en vanlig, lett økt eller hvile bedre enn en lang økt.';
+  if (o.easyWeek) return 'Du har en lettere uke, med halvparten av settene. Lang økt kan velges igjen når den er ferdig.';
+  return o.extras ? null : 'Det er ingen ekstra øvelser å legge til her. Enten er de alt med i økten, eller så mangler utstyret.';
+}
+
+/** «(lang)» står bare i navnet når minst ett sett av en ekstra øvelse er gjort. */
+const LONG_MARK = ' (lang)';
+export function trueName(name: string, exs: { id: string; extra?: boolean }[], sets: { sessionExerciseId: string; type: string }[]): string {
+  const did = exs.some((e) => e.extra && sets.some((s) => s.sessionExerciseId === e.id && s.type === 'arbeid'));
+  return did || !name.endsWith(LONG_MARK) ? name : name.slice(0, -LONG_MARK.length);
 }

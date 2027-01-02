@@ -162,13 +162,13 @@ test('push-up-trinnet mitt beholdes, og nye starter mot høy benk', () => {
 test('tøyingen følger standarden for stedet', () => expect([stretchFor(undefined, 2), stretchFor('vanlig', 2), stretchFor('lang', 1), stretchFor('kort', 2), stretchFor('kort', 1)]).toEqual([null, {}, { rounds: 2 }, { rounds: 1 }, { sec: 20 }]));
 test('lang økt: aldri samme øvelse to ganger, og ledd og bortvalgte gjelder', () => {
   const pool = extrasAt(EXTRAS.map((e) => e.exerciseId), EXERCISES, { id: 'senter' }, INSTEAD);
-  expect(pickExtras({ chosen: undefined, standard: LONG['senter-b']!, pool, taken: ['roing-bryststotte'], exact: true })).toEqual(['tahev', 'larcurl']);
+  expect(pickExtras({ chosen: undefined, standard: LONG['senter-b']!, pool, taken: ['roing-bryststotte'] })).toEqual(['tahev', 'larcurl']);
   const load = (id: string) => muchOn(id, ['kne', 'skulder']).length;
   // Sidehev belaster skulderen mye og viker for en annen for skuldrene. Lårcurl belaster kneet litt og står.
   const std = standardExtras(LONG['senter-a']!, pool, EXERCISES, ['kne', 'skulder']);
-  expect(pickExtras({ chosen: undefined, standard: std, pool, taken: [], exact: true, load })).toEqual(['larcurl', 'omvendt-flyes']);
+  expect(pickExtras({ chosen: undefined, standard: std, pool, taken: [], load })).toEqual(['larcurl', 'omvendt-flyes']);
   expect(standardExtras(LONG['senter-a']!, pool, EXERCISES, ['kne'])).toEqual(LONG['senter-a']);
-  expect(pickExtras({ chosen: ['sidehev'], standard: LONG['senter-a']!, pool, taken: [], exact: true, load })[0]).toBe('sidehev');
+  expect(pickExtras({ chosen: ['sidehev'], standard: LONG['senter-a']!, pool, taken: [], load })[0]).toBe('sidehev');
 });
 test('byttelisten er sortert og uten det som alt er i økten', () => {
   const l = options('beinpress', ['beinpress', 'goblet-squat'], { id: 'senter', answers: {}, loc: { id: 'senter' } }, { all: true });

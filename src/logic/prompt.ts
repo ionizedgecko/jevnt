@@ -1,4 +1,4 @@
-import { loadText } from './names';
+import { isBareSet, loadText } from './names';
 import type { Cardio, CardioType, Equipment, Exercise, Form, Location, Session, SessionExercise, SetRow, Settings, TemplateExercise, WorkoutTemplate } from '../types';
 import { exerciseFeel } from './feel';
 import { num } from './format';
@@ -74,7 +74,7 @@ const date = (t: number) => { const d = new Date(t); return `${d.getDate()}.${d.
 const clean = (t: string, max: number) => { const s = t.replace(/\s+/g, ' ').trim(); return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s; };
 const unitOf = (e: Exercise) => (e.type === 'assistert' ? 'kg hjelp' : e.equipment === 'to manualer' ? 'kg per manual' : e.equipment === 'bære' ? 'kg per hånd' : 'kg');
 /** Strikk har styrke, ikke kg. */
-const load = (e: Exercise, kg: number) => (e.equipment === 'strikk' ? loadText(e, kg) : `${num(kg)} ${unitOf(e)}`);
+const load = (e: Exercise, kg: number) => (e.equipment === 'strikk' || isBareSet(e, kg) ? loadText(e, kg) : `${num(kg)} ${unitOf(e)}`);
 const amountOf = (e: Exercise) => (e.type === 'distanse' ? { key: 'meters', unit: ' m' } as const : e.type === 'tid' ? { key: 'seconds', unit: ' sek' } as const : { key: 'reps', unit: '' } as const);
 
 /** «60 kg × 10, 10, 9». Vekten skrives på nytt bare når den endres. */

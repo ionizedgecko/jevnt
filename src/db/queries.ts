@@ -5,6 +5,7 @@ import { LIGHT, lightMode } from '../logic/suggest';
 import { STEADY } from '../data/extras';
 import { accessEnd, accessStart } from '../logic/access';
 import { endState, moveTo } from '../logic/move';
+import { longStop } from '../logic/extras';
 import { easySets, easyWeekLeft, type Focus } from '../logic/periods';
 import { byPlace } from '../logic/place';
 import { dateKey } from '../logic/week';
@@ -26,7 +27,7 @@ export function currentLocationId(s: Settings): string {
 export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Location, switchSec?: number, readiness: Readiness | null = null, size: Size = 'full', plan: { focus: Focus; easyWeek?: boolean } = { focus: 'grunnstyrke' }, all = false) {
   const small = isSmall(size), settings = (await db.settings.get('app'))!;
   const usual = await withSteps(await withFocus(await sizedItems(w.id, phase, all ? 'full' : size, settings), loc.id, plan.focus), settings, all || phase === 'rolig' || !!plan.easyWeek || readiness === 'dårlig');
-  const extras = size === 'lang' ? longExtras(w, usual, phase === 'rolig' || !!plan.easyWeek, loc, await db.exercises.toArray(), settings.profile) : null;
+  const extras = size === 'lang' ? longExtras(w, usual, loc, await db.exercises.toArray(), settings.profile) : null;
   const items = [...usual, ...(extras?.rows ?? [])];
   const setsNow = (n: number) => setsToday(plan.easyWeek ? easySets(n) : n, readiness);
   const exercises = await db.exercises.bulkGet(items.map((i) => i.exerciseId));
@@ -34,20 +35,24 @@ export async function workoutView(w: WorkoutTemplate, phase: Phase, loc: Locatio
     const exercise = exercises[n] as Exercise;
     // Egen hviletid går foran den i programmet.
     const template = { ...t, sets: setsNow(t.sets), easySets: setsNow(t.easySets), restSec: restIn(loc, t.exerciseId, t.restSec, small) };
-    return { exercise, template, standardRest: t.restSec, goal: goalFor(template, phase) };
+    return { exercise, template, standardRest: t.restSec, goal: goalFor(template, phase), extra: n >= usual.length };
   });
   const parts = routinesIn({ short: false, long: size === 'lang', size: small ? size : undefined }, w, size === 'lang' ? await db.workoutTemplates.where('programId').equals(w.programId).sortBy('order') : [], loc, switchSec);
   // Tøyingen i Liten og spinningen i Middels er frivillig, så tiden er uten dem.
   const before = parts.filter((r) => (size === 'liten' ? r.part === 'oppvarming' : size === 'middels' ? r.part !== 'kondisjon' : true));
-  return { workout: w, size, rows, before, minutes: minutesOfRows(rows, before, loc.id, phase), extras: extras && { ...extras, pool: (await db.exercises.bulkGet(extras.pool)) as Exercise[] } };
+  const stop = extras && longStop({ poor: readiness === 'dårlig', easyWeek: !!plan.easyWeek, extras: extras.ids.length });
+  return { workout: w, size, rows, before, stop, minutes: minutesOfRows(rows, before, loc.id, phase), extras: extras && { ...extras, pool: (await db.exercises.bulkGet(extras.pool)) as Exercise[] } };
 }
 
-export type ViewRow = { exercise: Exercise; template: TemplateExercise; standardRest: number; goal: ReturnType<typeof goalFor> };
+export type ViewRow = { exercise: Exercise; template: TemplateExercise; standardRest: number; goal: ReturnType<typeof goalFor>; extra: boolean };
 /** Anslått tid for øvelsene, med delene som regnes med. Brukes også mens jeg velger øvelser. */
 export const minutesOfRows = (rows: ViewRow[], parts: { part: RoutinePart; minutes: number }[], place: string, phase: Phase) => estimateMinutes(rows.map((r, n) => ({
   targets: r.template, perSide: r.exercise.perSide, lightSets: LIGHT[lightMode(n, r.exercise.equipment, place !== 'senter')],
   ...(STEADY.has(r.exercise.id) ? { setSec: r.goal.max * (r.exercise.perSide ? 2 : 1) + 15 } : {}),
 })), parts, phase);
+
+/** Har økten spinning som en fast del? Da legges det ikke til annen kondisjon. */
+export const spins = (w: WorkoutTemplate): boolean => w.routines.some((r) => r.part === 'kondisjon' && r.moves?.length !== 0);
 
 export async function todayView() {
   const settings = (await db.settings.get('app'))!;
@@ -64,16 +69,19 @@ export async function todayView() {
   const usual = locations.find((l) => l.id === settings.locationId), end = usual && (usual.id === 'senter' ? accessEnd(usual.access, now) : endState(usual, settings.locationId, now));
   const gym = locations.find((l) => l.id === 'senter'), start = !active && gym && usual && usual.id !== 'senter' ? accessStart(gym.access, usual.arrivedAt, now) : null;
   const form = formToday(settings);
-  const size = sizeNow(settings, dateKey(now)), view = (w: WorkoutTemplate, s: Size, all = false) => workoutView(w, phase, loc, settings.switchSec, readinessOf(form), s, plan, all);
-  const sizes = await Promise.all((['liten', 'middels', 'full'] as const).map((s) => view(next, s))), chosen = sizes.find((s) => s.size === size)!;
+  const wanted = sizeNow(settings, dateKey(now)), view = (w: WorkoutTemplate, s: Size, all = false) => workoutView(w, phase, loc, settings.switchSec, readinessOf(form), s, plan, all);
+  const sizes = await Promise.all((['liten', 'middels', 'full'] as const).map((s) => view(next, s))), long = await Promise.all(workouts.map((w) => view(w, 'lang')));
+  // Kan ikke lang økt gjøres i dag, vises den vanlige, og grunnen.
+  const mine = long.find((l) => l.workout.id === next.id)!, noLong = wanted === 'lang' ? mine.stop : null, size: Size = noLong ? settings.size ?? 'full' : wanted;
+  const chosen = size === 'lang' ? mine : sizes.find((s) => s.size === size)!, longCardio = size === 'lang' && !spins(next) ? settings.sizeToday?.cardio : undefined;
   return {
     progress: active && await sessionProgress(active),
     settings, locations: locations.sort(byPlace), loc, active, workouts, phase,
     form, easy,
-    next: chosen, size, sizes,
+    next: chosen, size, sizes, noLong, longCardio, minutes: chosen.minutes.total + (longCardio?.minutes ?? 0),
     /** Hele økten med korte pauser, til «Bare noen øvelser». */
     pick: await view(next, 'liten', true),
-    long: await Promise.all(workouts.map((w) => view(w, 'lang'))),
+    long,
     skips: active ? [] : await skipsNow(chosen, loc, settings, sessions),
     end: end && { ...end, access: (end as { access?: Access }).access, from: usual, to: moveTo(locations, usual.id) }, paths: active ? [] : await pathsNow(),
     /** En tilgang som har startet mens jeg trener et annet sted. */

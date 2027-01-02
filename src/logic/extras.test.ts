@@ -11,8 +11,12 @@ describe('ekstra øvelser i lang økt', () => {
   it('finnes alle, og standarden er to per økt på senteret', () => {
     for (const id of pool) expect(EXERCISES.some((e) => e.id === id), id).toBe(true);
     expect(new Set(pool).size).toBe(pool.length);
-    expect(LONG).toEqual({ 'senter-a': ['larcurl', 'sidehev'], 'senter-b': ['tahev', 'roing-bryststotte'] });
-    for (const list of Object.values(LONG)) for (const id of list) expect(at('senter')).toContain(id);
+    expect(LONG).toMatchObject({ 'senter-a': ['larcurl', 'sidehev'], 'senter-b': ['tahev', 'roing-bryststotte'] });
+    // Alle stedene har to som passer, og ingen av dem er med i økten fra før.
+    for (const p of PROGRAMS) for (const w of p.workouts) {
+      expect(LONG[w.id], w.id).toHaveLength(2);
+      for (const id of LONG[w.id]!) { expect(at(p.locationId), w.id).toContain(id); expect(w.items.map((i) => i.exerciseId), w.id).not.toContain(id); }
+    }
   });
   it('viser bare det stedet har', () => {
     expect(at('senter')).toEqual(expect.arrayContaining(['beinspark', 'hofte-ut-maskin', 'utrotasjon-kabel', 'omvendt-flyes', 'steg-opp', 'ett-bein', 'handklem']));
@@ -21,8 +25,8 @@ describe('ekstra øvelser i lang økt', () => {
     expect(at('uten')).toEqual(['beinloft-side', 'steg-opp', 'tahev', 'ett-bein', 'utrotasjon-side', 'handklem']);
     expect(at('hjemme')).toEqual([...at('uten').slice(0, 4), 'sidehev', 'utrotasjon-side', 'handklem']);
   });
-  it('gir alltid nøyaktig to på senteret, og aldri en som alt er med', () => {
-    const o = { standard: ['larcurl', 'sidehev'], pool: at('senter'), taken: [], exact: true };
+  it('gir alltid nøyaktig to, og aldri en som alt er med', () => {
+    const o = { standard: ['larcurl', 'sidehev'], pool: at('senter'), taken: [] };
     expect(pickExtras({ ...o, chosen: undefined })).toEqual(['larcurl', 'sidehev']);
     expect(pickExtras({ ...o, chosen: ['handklem', 'ett-bein'] })).toEqual(['handklem', 'ett-bein']);
     expect(pickExtras({ ...o, chosen: ['handklem'] })).toEqual(['handklem', 'larcurl']);
@@ -30,10 +34,10 @@ describe('ekstra øvelser i lang økt', () => {
     expect(pickExtras({ ...o, chosen: ['larcurl', 'larcurl', 'finnes-ikke'], taken: ['sidehev'] })[0]).toBe('larcurl');
     for (const w of PROGRAMS.find((p) => p.id === 'senter')!.workouts) expect(pickExtras({ ...o, chosen: undefined, standard: LONG[w.id]!, taken: w.items.map((i) => i.exerciseId) })).toEqual(LONG[w.id]);
   });
-  it('velger ingen på forhånd andre steder, og høyst to', () => {
-    const o = { standard: [], pool: at('uten'), taken: ['tahev'], exact: false };
-    expect(pickExtras({ ...o, chosen: undefined })).toEqual([]);
-    expect(pickExtras({ ...o, chosen: ['tahev', 'handklem'] })).toEqual(['handklem']);
+  it('fyller på når et valg alt er med i økten, og gir høyst to', () => {
+    const o = { standard: LONG['uten-a']!, pool: at('uten'), taken: ['tahev'] };
+    expect(pickExtras({ ...o, chosen: undefined })).toEqual(LONG['uten-a']);
+    expect(pickExtras({ ...o, chosen: ['tahev', 'handklem'] })).toEqual(['handklem', 'steg-opp']);
     expect(pickExtras({ ...o, chosen: ['handklem', 'ett-bein', 'steg-opp'] })).toHaveLength(2);
   });
 });

@@ -7,14 +7,14 @@ export type SizeChoice = 'liten' | 'middels' | 'full';
 /** «Lang» er Full med ekstra øvelser, og gjelder bare én økt. */
 export type Size = SizeChoice | 'lang';
 export const SIZES: { id: SizeChoice; name: string }[] = [{ id: 'liten', name: 'Liten' }, { id: 'middels', name: 'Middels' }, { id: 'full', name: 'Full' }];
-export const sizeName = (s: SizeChoice): string => SIZES.find((x) => x.id === s)!.name;
+export const sizeName = (s: Size): string => SIZES.find((x) => x.id === s)?.name ?? 'Lang';
 /** Liten og Middels har kortere pauser enn programmet. Forslaget kan alltid endres. */
 export const isSmall = (s: Size | undefined): s is 'liten' | 'middels' => s === 'liten' || s === 'middels';
 export const SMALL_REST = 90;
 const MIDDLE = 5, LEAST = 3;
 
 /** Størrelsen som gjelder i dag: valget for bare i dag går foran. */
-export const sizeNow = (s: Pick<Settings, 'size' | 'sizeToday'>, today: string): SizeChoice => (s.sizeToday?.date === today ? s.sizeToday.size : s.size ?? 'full');
+export const sizeNow = (s: Pick<Settings, 'size' | 'sizeToday'>, today: string): Size => (s.sizeToday?.date === today ? s.sizeToday.size : s.size ?? 'full');
 
 const MUSCLE = new Map(EXERCISES.map((e) => [e.id, e.primary]));
 type Pickable = { exerciseId: string; afterEasy?: boolean };

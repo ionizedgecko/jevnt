@@ -29,7 +29,7 @@ export interface Routine { part: RoutinePart; title: string; minutes: number; it
 export type Side = 'venstre' | 'høyre';
 /** Hvor jeg er i oppvarmingen eller tøyingen. Lagres hele tiden, så klokken er riktig etter at appen har vært lukket. */
 export interface RoutineRun {
-  part: RoutinePart; key: string; stage: 'klar' | 'aktiv';
+  part: RoutinePart; key: string; /** «ferdig»: øvelsen er gjort, og appen venter på «Neste». */ stage: 'klar' | 'aktiv' | 'ferdig';
   /** Når klokken går ut. Null når den står. */
   endsAt: number | null;
   /** Millisekunder igjen når klokken står. Null når steget ikke har klokke. */
@@ -346,7 +346,8 @@ export interface Settings extends Row {
   /** Størrelsen på øktene fra nå av. Mangler den, er den Full. */
   size?: 'liten' | 'middels' | 'full';
   /** Størrelsen bare for én dag. */
-  sizeToday?: { size: 'liten' | 'middels' | 'full'; date: string } | null;
+  sizeToday?: { size: 'liten' | 'middels' | 'full' | 'lang'; date: string;
+    /** Rolig kondisjon etter styrken i den lange økten. */ cardio?: { minutes: number; activity: string } } | null;
   /** Øvelser jeg har svart på spørsmålet om etter tre hopp på rad, og når. */
   skipAsked?: Record<string, number>;
   /** Rolig start på nytt fra dette tidspunktet. `before` er valget som gjaldt før, så det kan angres. */
@@ -373,6 +374,10 @@ export interface Settings extends Row {
   /** Dagsformen gjelder bare datoen, som «ÅÅÅÅ-MM-DD». */
   form?: (Form & { date: string }) | null;
   sound: boolean; vibration: boolean;
+  /** Styrken på signalene. Mangler den, er den vanlig. */
+  volume?: 'vanlig' | 'høy';
+  /** Neste øvelse i oppvarming og tøying starter av seg selv. */
+  autoNext?: boolean;
   /** Sekunder mellom stegene i oppvarming og tøying. Mangler den, brukes standarden. */
   switchSec?: number;
   /** Sekunder til å komme på plass før klokken på en øvelse starter. Mangler den, brukes standarden. */

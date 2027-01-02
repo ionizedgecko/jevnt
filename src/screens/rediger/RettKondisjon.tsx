@@ -3,6 +3,7 @@ import { CARDIO_CHOICE } from '../../components/cardio';
 import { ActivityChips, CardioFields } from '../../components/CardioFields';
 import { go } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
+import { NoteField } from '../../components/NoteField';
 import { patchCardio } from '../../db/cardio';
 import { saveDraft, setTime } from '../../db/edit';
 import { patchSession } from '../../db/sessions';
@@ -47,7 +48,7 @@ export function RettKondisjon({ session: s, cardio: c, place }: { session: Sessi
           <ActivityChips value={c.activity} onChange={(activity) => patch({ activity })} />
         </section>
         <CardioFields cardio={c} onChange={patch} />
-        <label class="note">Notat<textarea rows={2} defaultValue={s.note} onInput={(e) => patchSession(s.id, { note: e.currentTarget.value, ...(draft ? {} : { editedAt: Date.now() }) })} /></label>
+        <NoteField label="Notat" rows={2} value={s.note} onSave={(note) => note !== s.note && patchSession(s.id, { note, ...(draft ? {} : { editedAt: Date.now() }) })} />
         <button class="plain warn apart" onClick={() => setRemove(true)}>{draft ? 'Slett utkastet' : 'Slett økten'}</button>
       </main>
       <div class="foot">

@@ -10,7 +10,8 @@ import { PlaceButton, PlaceSheet } from '../../components/PlaceSheet';
 import { Sheet } from '../../components/Sheet';
 import { progressText } from '../../components/cardio';
 import { atPlace, goalText, lower, startedText } from '../../components/text';
-import { todayView } from '../../db/queries';
+import { newCardio } from '../../db/cardio';
+import { spins, todayView } from '../../db/queries';
 import { canDo } from '../../logic/gear';
 import { readinessOf } from '../../logic/form';
 import { PathAsk } from '../../components/PathAsk';
@@ -31,7 +32,7 @@ export function Idag() {
   const end = useEndSession(v?.progress);
   if (!v) return <main />;
   const { loc, next, settings, active, progress } = v;
-  const start = async (workoutId: string | null, size: Size = v.size, only?: string[]) => { await startSession(loc.id, workoutId, size, undefined, only); go('okt'); };
+  const start = async (workoutId: string | null, size: Size = v.size, only?: string[]) => { const w = v.workouts.find((x) => x.id === workoutId), c = size === 'lang' && w && !spins(w) ? settings.sizeToday?.cardio : undefined; await startSession(loc.id, workoutId, size, c && newCardio('kort', c.activity, c.minutes), only); go('okt'); };
   const date = new Date().toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'short' });
   const extra = v.week - settings.weeklyGoal, n = next.rows.length, asking = v.paths.filter((p) => p.ask);
   /** Bare én viktig beskjed om gangen, den viktigste først. Sluttdatoen for et sted står øverst på siden, så ingen knapp havner bak «Start økt». */
@@ -63,7 +64,8 @@ export function Idag() {
         </div>
         {!active && changed && <div class="notice row between" role="status"><span>{changed.text}</span><button class="plain" onClick={async () => { const u = changed; setChanged(null); await u.undo(); }}>Angre</button></div>}
         {notice}
-        {!active && <button class="item notice size" onClick={() => setPanel('størrelse')}><span><strong>{sizeName(v.size)} økt</strong><span class="sub">{n} {n === 1 ? 'øvelse' : 'øvelser'}, ca. {next.minutes.total} min</span></span><span class="soft right">Endre</span><Icon name="hoyre" small /></button>}
+        {!active && <button class="item notice size" onClick={() => setPanel('størrelse')}><span><strong>{sizeName(v.size)} økt</strong><span class="sub">{n} {n === 1 ? 'øvelse' : 'øvelser'}, ca. {v.minutes} min{v.longCardio ? `, med ${v.longCardio.minutes} min kondisjon` : ''}</span></span><span class="soft right">Endre</span><Icon name="hoyre" small /></button>}
+        {!active && v.noLong && <p class="soft small" role="status">Lang økt er ikke med i dag. {v.noLong}</p>}
         {v.easyLeft > 0 && <p class="soft small">Lettere uke: {v.easyLeft} {v.easyLeft === 1 ? 'økt' : 'økter'} igjen, med halvparten av settene og lavere vekt.</p>}
         {!active && v.cardio && <p class="soft small">Kondisjon: {Math.min(v.cardio.done, v.cardio.goal)} av {v.cardio.goal} {v.cardio.goal === 1 ? 'rolig økt' : 'rolige økter'} denne uka.</p>}
         {v.inRow > 0 && <p class="soft small">Du har trent styrke {v.inRow} dager på rad. En hviledag eller rolig kondisjon kan passe godt i dag. Du velger selv.</p>}
@@ -79,7 +81,7 @@ export function Idag() {
             <p class="small muted">Trykk på en øvelse for å lese om den.</p>
             <ul class="list">
               {next.rows.map((r) => { const lacks = loc.id === 'hjemme' && !canDo(r.exercise.id, loc); return (
-                <li key={r.template.id}><ReadRow exercise={r.exercise} place={loc.id} sub={<>{r.template.slow && <span class="sub">Rolig tempo</span>}{r.template.on && <span class="sub">{r.template.on.trying || r.template.on.next ? 'Nytt trinn' : stepNumber(pathOf(r.template.on.id), r.template.on.step, loc)}{r.template.on.next ? ` i ${r.template.on.tries === 1 ? 'det første settet' : `${r.template.on.tries} sett`}` : ''}</span>}{lacks && <span class="sub warn">Mangler utstyr</span>}</>} right={goalText(r.goal, r.exercise.type)}>
+                <li key={r.template.id}><ReadRow exercise={r.exercise} place={loc.id} sub={<>{r.extra && <span class="sub">Ekstra</span>}{r.template.slow && <span class="sub">Rolig tempo</span>}{r.template.on && <span class="sub">{r.template.on.trying || r.template.on.next ? 'Nytt trinn' : stepNumber(pathOf(r.template.on.id), r.template.on.step, loc)}{r.template.on.next ? ` i ${r.template.on.tries === 1 ? 'det første settet' : `${r.template.on.tries} sett`}` : ''}</span>}{lacks && <span class="sub warn">Mangler utstyr</span>}</>} right={goalText(r.goal, r.exercise.type)}>
                   {lacks && <button class="pick" aria-label={`Bytt ${lower(r.exercise.name)}`} onClick={() => go(`utstyr/${r.exercise.id}`)}>Bytt</button>}
                 </ReadRow></li>
               ); })}

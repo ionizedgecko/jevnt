@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { ACTIVITIES } from '../logic/cardio';
 import { num, parseNum } from '../logic/format';
 import type { Cardio, Joint } from '../types';
@@ -36,6 +36,7 @@ function NumberField({ label, value, max, whole, onChange }: { label: string; va
 
 /** Svarene etter en kondisjonsøkt. Alt er valgfritt, og lagres med en gang. */
 export function CardioFields({ cardio: c, onChange, minutes }: { cardio: Cardio; onChange: (patch: Patch) => void; minutes?: boolean }) {
+  const fields = useRef<HTMLDivElement>(null), [done, setDone] = useState<'lagret' | 'feil' | null>(null);
   const toggle = (j: Joint) => { const w = c.worse ?? []; const next = w.includes(j) ? w.filter((x) => x !== j) : [...w, j]; onChange({ worse: next.length ? next : null }); };
   return (
     <>
@@ -54,11 +55,15 @@ export function CardioFields({ cardio: c, onChange, minutes }: { cardio: Cardio;
       </section>
       <details open={c.km !== null || c.resistance !== null || c.pulse !== null}>
         <summary>{minutes ? 'Tid, distanse, motstand og puls' : 'Distanse, motstand og puls'}</summary>
-        <div class="fields">
+        <div class="fields" ref={fields} onInput={() => setDone(null)}>
           {minutes && <NumberField label="Minutter" whole max={600} value={c.minutes} onChange={(n) => { if (n !== null) onChange({ minutes: n }); }} />}
           <NumberField label="Kilometer" max={500} value={c.km} onChange={(km) => onChange({ km })} />
           <NumberField label="Motstand" max={100} value={c.resistance} onChange={(resistance) => onChange({ resistance })} />
           <NumberField label="Snittpuls" whole max={250} value={c.pulse} onChange={(pulse) => onChange({ pulse })} />
+        </div>
+        <div class="row between">
+          <span class="small soft" role="status">{done === 'lagret' ? 'Tallene er lagret' : done ? 'Rett feltet som er markert, først.' : ''}</span>
+          <button onClick={() => { const bad = fields.current!.querySelector<HTMLInputElement>('[aria-invalid="true"]'); setDone(bad ? 'feil' : 'lagret'); if (bad) bad.focus(); else (document.activeElement as HTMLElement | null)?.blur(); }}>Lagre</button>
         </div>
       </details>
     </>

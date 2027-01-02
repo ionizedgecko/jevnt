@@ -2,7 +2,7 @@
 :root {
   --bg: #0e1512; --card: #1a2420; --raised: #2a3832; --line: #1f2a25; --empty: #24312b;
   --text: #edf4ef; --soft: #c4d2ca; --muted: #9db0a6;
-  --accent: #a3e4b5; --on-accent: #0c2014; --mid: #5e8e72; --low: #3f5a4b; --warn: #f2b8a0;
+  --accent: #a3e4b5; --on-accent: #0c2014; --mid: #5e8e72; --low: #3f5a4b; --warn: #f2b8a0; --warm: #eccb7f;
   --pick: #edf4ef; --on-pick: #0e1512; --on-pick-muted: #3f4f47; --edge: #7d9187;
   color-scheme: dark;
   font-family: 'Figtree Variable', system-ui, sans-serif; font-size: 100%; line-height: 1.4;
@@ -11,7 +11,7 @@
 :root[data-theme="lys"] {
   --bg: #f4f8f5; --card: #e6eee9; --raised: #d3dfd8; --line: #d3ddd7; --empty: #cfdbd4;
   --text: #14201a; --soft: #35453d; --muted: #4f6057;
-  --accent: #1f6b43; --on-accent: #ffffff; --mid: #5f9a79; --low: #a5c4b2; --warn: #97391a;
+  --accent: #1f6b43; --on-accent: #ffffff; --mid: #5f9a79; --low: #a5c4b2; --warn: #97391a; --warm: #76540a;
   --pick: #14201a; --on-pick: #f4f8f5; --on-pick-muted: #c4d2ca; --edge: #6d8076;
   color-scheme: light;
 }
@@ -125,6 +125,12 @@ nav.tabs a { flex: 1; min-width: 0; min-height: 60px; display: grid; place-conte
 nav.tabs a[aria-current="page"] { color: var(--accent); }
 
 .sheet { width: 100%; max-width: 480px; margin: auto auto 0; padding: 0; border: 0; border-radius: 26px 26px 0 0; background: var(--card); color: var(--text); max-height: 90dvh; overflow: auto; overscroll-behavior: contain; }
+/* Tastaturet ligger over siden. Arket løftes over det, og blir tilsvarende lavere. */
+.sheet { margin-bottom: var(--kb, 0px); max-height: min(90dvh, calc(100dvh - var(--kb, 0px) - 12px)); }
+.sheet.full { height: calc(100dvh - var(--kb, 0px)); max-height: none; border-radius: 0; }
+.sheet.full .sheet-body { padding-top: calc(.75rem + env(safe-area-inset-top)); }
+.search { position: sticky; top: 0; z-index: 1; background: var(--card); padding: .5rem 0; }
+.push-even { flex: 1; }
 .sheet::backdrop { background: rgb(0 0 0 / .6); }
 .sheet-body { padding: .75rem 22px calc(1.25rem + env(safe-area-inset-bottom)); display: grid; gap: .85rem; grid-template-columns: minmax(0, 1fr); }
 .sheet .list > li, .panel .list > li { border-color: var(--raised); }
@@ -184,11 +190,25 @@ nav.tabs a[aria-current="page"] { color: var(--accent); }
 svg.ok { color: var(--accent); }
 .active-set { border-radius: 26px; }
 .active-set .plain { background: none; }
+/* Oppvarmingssett har egen farge og egen kant, så de ikke forveksles med vanlige sett. */
+.active-set.warm { box-shadow: inset 0 0 0 2px var(--warm); }
+.active-set.warm h2 { color: var(--warm); font-size: 1.5rem; }
+.warm-done { border-left: 4px solid var(--warm); padding-left: .6rem; margin: .25rem 0; }
+.warm-done .set-line { width: 100%; }
+.warm-done .set-line > span:first-child { color: var(--warm); }
+.warm-done .text-link { min-height: 40px; }
+.number .none { font-size: min(2rem, 10vw); }
 .adjuster { display: flex; align-items: center; gap: 8px; }
 .panel button.number { flex: 1; min-width: 0; background: none; min-height: 60px; padding: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; column-gap: .35rem; line-height: 1.2; }
 .number b { font-size: min(3.25rem, 16vw); font-weight: 700; letter-spacing: -.02em; }
 .number small { font-size: 1.0625rem; font-weight: 500; color: var(--muted); }
-.mini { width: 100%; min-height: 44px; justify-content: space-between; font-size: 1rem; }
+.rest-bar { display: flex; align-items: center; gap: 6px; }
+.rest-bar .mini { flex: 1; min-width: 0; min-height: 44px; justify-content: space-between; font-size: 1rem; }
+.rest-bar .icon { flex: none; }
+.rest-over { flex: none; padding: .5rem 22px; border-top: 1px solid var(--line); background: var(--bg); }
+.next-line { font-size: .9375rem; line-height: 1.25; }
+.foot.close { gap: .15rem; padding-top: .25rem; padding-bottom: calc(.6rem + env(safe-area-inset-bottom)); }
+.active-set button.bare { background: var(--raised); min-height: 44px; margin: -4px 0 -4px auto; }
 
 /* Hvile */
 .rest-clock { display: grid; gap: .75rem; padding: 1.5rem 0 1rem; text-align: center; }

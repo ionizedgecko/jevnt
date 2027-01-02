@@ -21,9 +21,11 @@ import { FeelQuestion } from './FeelQuestion';
 interface Props {
   session: Session; loc: Location; set: SetRow; work: SetRow[]; ex: SessionExercise; exercise: Exercise; exerciseDone: boolean; left: number;
   header: ComponentChildren; next: { label: string; detail: string; action: string; skip?: { action: string; onClick: () => void }; extra?: { action: string; onClick: () => void } }; onProceed: () => void;
+  /** Øvelsen etter denne, når det er flere sett igjen her. */
+  later?: ComponentChildren;
 }
 
-export function RestView({ session, loc, set, work, ex, exercise, exerciseDone, left, header, next, onProceed }: Props) {
+export function RestView({ session, loc, set, work, ex, exercise, exerciseDone, left, header, next, onProceed, later }: Props) {
   const asks = exerciseDone && set.type === 'arbeid' && exercise.type !== 'distanse' && exercise.type !== 'tid';
   const [visible, setVisible] = useState(() => asks && (feelOf(set) !== null || setToAsk([set], 0, Date.now()) !== null));
   const [panel, setPanel] = useState(false);
@@ -70,6 +72,7 @@ export function RestView({ session, loc, set, work, ex, exercise, exerciseDone, 
       )}
       <div class="foot last">
         <div class="row between body"><span><span class="muted">Neste: </span>{next.label}</span><span class="muted nowrap">{coming === null ? next.detail : loadText(exercise, coming)}</span></div>
+        {later}
         <button class={over ? 'primary' : 'main-button'} onClick={onProceed}>{over ? next.action : next.skip ? next.action : 'Hopp over hvilen'}</button>
         {(next.skip || next.extra) && <div class="actions">{next.extra && <button class="plain" onClick={next.extra.onClick}>{next.extra.action}</button>}{next.skip && <button class="plain" onClick={next.skip.onClick}>{next.skip.action}</button>}</div>}
       </div>

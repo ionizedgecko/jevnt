@@ -13,6 +13,7 @@ const e = (
   cue: string, alternatives: string[] = [], type: Def['type'] = equipment === 'kropp' || equipment === 'strikk' ? 'kroppsvekt' : 'vekt', perSide = false,
 ): Def => ({ id, name, primary, secondary, equipment, type, cue, alternatives, perSide, ...(EN[id] ? { en: EN[id] } : {}) });
 
+/** Øvelsene, med bare det appen selv vet om dem. */
 export const EXERCISES: Def[] = [
   // Treningssenter
   e('beinpress', 'Beinpress', 'forside lår', ['sete'], 'maskin', 'Bruk en dybde knærne tåler. Press med hele foten.', ['goblet-squat', 'glute-bridge']),
@@ -108,3 +109,6 @@ export const EXERCISES: Def[] = [
   e('statisk-hold', 'Statisk hold', 'mage', ['rygg'], 'bære', 'Stå rakt med en vekt i hver hånd.', ['farmers-carry'], 'tid'),
   e('sidehev', 'Sidehev', 'skuldre', [], 'to manualer', 'Bruk lett vekt, og løft til skulderhøyde.', ['skulderpress', 'dra-fra-hverandre']),
 ];
+
+/** Øvelser med løse vekter som også kan gjøres uten: knebøy, markløft, hip thrust, skulderpress og lignende. I press og roing gir bevegelsen ingenting uten vekt. */
+export const BARE: ReadonlySet<string> = new Set(EXERCISES.filter((x) => ['stang', 'en manual', 'to manualer', 'kettlebell'].includes(x.equipment) && ['sete', 'forside lår', 'bakside lår', 'skuldre'].includes(x.primary)).map((x) => x.id));

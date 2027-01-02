@@ -3,14 +3,14 @@ import type { Session, SessionExercise, SetRow, Workout } from '../types';
 import { db, row } from './db';
 import { exerciseHistory } from './history';
 import { currentPeriod, withFocus } from './periods';
-import { fewIn, newExercise, patchSession, restFor, sessionExercises, type SetValues } from './sessions';
+import { fewIn, newExercise, ownTargets, patchSession, restFor, sessionExercises, type SetValues } from './sessions';
 
 /** Retting av økter som er avsluttet, og økter jeg legger inn i etterkant. Økten som pågår, endres aldri her. */
 const editable = (s: Session | undefined): s is Session => !!s && s.status !== 'aktiv';
 
 /** Kjører en endring og merker økten som endret. Utkast merkes ikke, for de er ikke lagret ennå. */
 async function edit(sessionId: string, change: (s: Session) => Promise<void>): Promise<void> {
-  await db.transaction('rw', [db.sessions, db.sessionExercises, db.sets, db.exercises, db.locations, db.workoutTemplates, db.templateExercises], async () => {
+  await db.transaction('rw', [db.sessions, db.sessionExercises, db.sets, db.exercises, db.locations, db.workoutTemplates, db.templateExercises, db.trainingBlocks], async () => {
     const s = await db.sessions.get(sessionId);
     if (!editable(s)) return;
     await change(s);
@@ -18,7 +18,7 @@ async function edit(sessionId: string, change: (s: Session) => Promise<void>): P
   });
 }
 
-export const editSet = (s: SetRow, patch: Partial<SetValues & Pick<SetRow, 'feel'>>) => edit(s.sessionId, async () => { await db.sets.update(s.id, { ...patch, updatedAt: Date.now() }); });
+export const editSet = (s: SetRow, patch: Partial<SetValues & Pick<SetRow, 'feel' | 'type'>>) => edit(s.sessionId, async () => { await db.sets.update(s.id, { ...patch, updatedAt: Date.now() }); });
 export const removeSet = (s: SetRow) => edit(s.sessionId, () => db.sets.delete(s.id));
 
 /** Et nytt sett fylles ut som det forrige, eller som sist jeg gjorde øvelsen før denne økten. */
@@ -48,8 +48,9 @@ async function withMark(s: Session, e: SessionExercise): Promise<SessionExercise
 
 export const addExerciseTo = (sessionId: string, exerciseId: string) => edit(sessionId, async (s) => {
   const list = await sessionExercises(sessionId);
-  const e = await withMark(s, newExercise(s, exerciseId, list.length));
-  await db.sessionExercises.add({ ...e, plannedSets: 0, targets: { ...e.targets, restSec: await restFor(s.locationId, exerciseId, e.targets.restSec) } });
+  const plain = newExercise(s, exerciseId, list.length), own = await ownTargets(s.locationId, exerciseId, plain.targets);
+  const e = await withMark(s, newExercise(s, exerciseId, list.length, { ...own, restSec: await restFor(s.locationId, exerciseId, own.restSec) }));
+  await db.sessionExercises.add({ ...e, plannedSets: 0 });
 });
 
 export const removeExerciseFrom = (ex: SessionExercise) => edit(ex.sessionId, async () => {

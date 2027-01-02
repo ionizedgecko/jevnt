@@ -4,6 +4,7 @@ import { useEndSession } from '../../components/EndSession';
 import { ExercisePicker } from '../../components/ExercisePicker';
 import { go, useLive } from '../../components/hooks';
 import { Icon } from '../../components/Icon';
+import { RestBar } from '../../components/RestBar';
 import { Sheet } from '../../components/Sheet';
 import { progressText } from '../../components/cardio';
 import { goalText } from '../../components/text';
@@ -13,7 +14,6 @@ import {
 } from '../../db/sessions';
 import { leaveCardio } from '../../db/cardio';
 import { changesAt, endPart, routinesIn, stretchView } from '../../db/routine';
-import { clock } from '../../logic/format';
 import { exerciseDone, takeLater } from '../../logic/order';
 import { goalFor, isStrength } from '../../logic/plan';
 import type { Exercise, RoutinePart } from '../../types';
@@ -26,6 +26,8 @@ import { RestView } from './RestView';
 import { RoutineView, showPart } from './RoutineView';
 import { useRest } from './useRest';
 
+/** Settet jeg hviler etter akkurat nå. Byttes ut med id-en når økten er lest inn. */
+const HERE = '*';
 type Part = RoutinePart | 'styrke';
 const PART_NAME: Record<Part, string> = { oppvarming: 'Oppvarming', styrke: 'Styrke', kondisjon: 'Spinning', toying: 'Tøying' };
 /** Så lenge etter pausen vises hvileskjermen fortsatt når appen åpnes igjen. */
@@ -66,16 +68,19 @@ function useWakeLock() {
   }, []);
 }
 
-export function Okt() {
+/** `back` betyr at jeg kom fra «Hvile» på en annen side, og skal rett til øvelsen. */
+export function Okt({ back }: { back?: boolean }) {
   const v = useLive(load, []);
   const [panel, setPanel] = useState<'liste' | 'legg-til' | 'kondisjon' | 'ferdig' | null>(null);
   /** Settet jeg har gått tilbake til øvelsen fra. Hvilen går videre i en smal linje. */
-  const [leftRestOf, setLeftRestOf] = useState<string | null>(null);
+  const [leftRestOf, setLeftRestOf] = useState<string | null>(back ? HERE : null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   useWakeLock();
   const left = useRest(v?.session?.restEndsAt ?? null, v?.settings);
   const end = useEndSession(v?.progress);
   const missing = v !== undefined && v.session === null;
+  const lastId = v?.session ? v.sets.at(-1)?.id ?? null : undefined;
+  useEffect(() => { if (leftRestOf === HERE && lastId !== undefined) setLeftRestOf(lastId); }, [leftRestOf, lastId]);
   useEffect(() => { if (missing) go('idag', true); }, [missing]);
   if (!v || !v.session) return <main />;
 
@@ -116,13 +121,13 @@ export function Okt() {
     const n = exs[i + 1];
     if (n) {
       const e = exercises[i + 1]!;
-      return { label: e.name, detail: goalText({ ...goalFor(n.targets, session.phase), sets: n.plannedSets || 1 }, e.type), action: 'Neste øvelse', onClick: () => move(i + 1) };
+      return { label: e.name, line: `Neste øvelse: ${e.name}`, detail: goalText({ ...goalFor(n.targets, session.phase), sets: n.plannedSets || 1 }, e.type), action: 'Neste øvelse', onClick: () => move(i + 1) };
     }
-    if (liten) return { label: 'Ferdig', detail: '', action: 'Ferdig', onClick: () => (named.length ? setPanel('ferdig') : askFinish()) };
+    if (liten) return { label: 'Ferdig', line: 'Siste øvelse', detail: '', action: 'Ferdig', onClick: () => (named.length ? setPanel('ferdig') : askFinish()) };
     const extra = optional && !status('kondisjon') ? { action: 'Legg til spinning', onClick: () => show('kondisjon') } : canAdd ? { action: 'Legg til kondisjon', onClick: () => setPanel('kondisjon') } : undefined;
-    if (afterStrength) return { label: PART[afterStrength], detail: '', action: `Start ${PART[afterStrength].toLowerCase()}`, onClick: () => show(afterStrength), extra,
+    if (afterStrength) return { label: PART[afterStrength], line: `Etterpå: ${PART[afterStrength]}`, detail: '', action: `Start ${PART[afterStrength].toLowerCase()}`, onClick: () => show(afterStrength), extra,
       skip: { action: 'Avslutt økten nå', onClick: askFinish } };
-    return { label: 'Ferdig', detail: '', action: 'Avslutt økten', onClick: askFinish, extra };
+    return { label: 'Ferdig', line: 'Siste øvelse', detail: '', action: 'Avslutt økten', onClick: askFinish, extra };
   };
 
   const latest = sets.at(-1);
@@ -131,17 +136,17 @@ export function Okt() {
   const header = (title: string, i: number, onBack?: () => void) => (
     <Header title={title} count={exs.length} index={i} done={exs.map((_, n) => isDone(n))} onBack={onBack} onList={() => setPanel('liste')} />
   );
-  const mini = resting ? (
-    <button class="mini" onClick={() => { setLeftRestOf(null); show('styrke'); }}>
-      <span class="soft">{left === 0 ? 'Pausen er over' : 'Hvile'}</span><span>{left === 0 ? 'Vis' : clock(left)}</span>
-    </button>
+  // Trykk går til øvelsen jeg hviler fra. Er jeg der alt, vises hele hvileskjermen.
+  const mini = resting && left > 0 ? (
+    <RestBar left={left} onStop={() => patchSession(session.id, { restEndsAt: null })}
+      onOpen={async () => { const there = part === 'styrke' && index === restIndex; setLeftRestOf(there ? null : latest.id); if (!there) { move(restIndex); await show('styrke'); } }} />
   ) : null;
 
   let view;
   if (session.cardio && part === 'kondisjon' && !routine) {
-    const onward = following ? { action: `Start ${PART[following].toLowerCase()}`, onClick: () => show(following) } : { action: 'Avslutt og lagre', onClick: askFinish };
+    const onward = following ? { label: PART[following], action: `Start ${PART[following].toLowerCase()}`, onClick: () => show(following) } : { label: 'Ferdig', action: 'Avslutt og lagre', onClick: askFinish };
     view = (
-      <CardioView session={session} cardio={session.cardio} settings={settings} next={onward} quit={following ? { action: `Gå til ${PART[following].toLowerCase()}`, onClick: onward.onClick } : onward}
+      <CardioView mini={mini} session={session} cardio={session.cardio} settings={settings} next={onward} quit={following ? { action: `Gå til ${PART[following].toLowerCase()}`, onClick: onward.onClick } : onward}
         header={<Header title={only ? loc.name : 'Kondisjon'} count={1} index={0} done={[false]} onList={() => setPanel('liste')} />} />
     );
   } else if (routine) {
@@ -151,13 +156,13 @@ export function Okt() {
         next={following ? { action: `${following === 'styrke' ? 'Til' : 'Start'} ${PART[following].toLowerCase()}`, onClick: () => show(following) } : { action: 'Avslutt og lagre', onClick: askFinish }}
         onSkipAll={() => endRoutine('hoppet over')} />
     );
-  } else if (resting && leftRestOf !== latest.id) {
+  } else if (resting && leftRestOf !== latest.id && leftRestOf !== HERE) {
     const exerciseDone = isDone(restIndex);
     const next = exerciseDone ? nextAfter(restIndex)
       : { label: `Sett ${doneIn(latest.sessionExerciseId) + 1} av ${exs[restIndex]!.plannedSets}`, detail: '', action: 'Start neste sett', onClick: () => move(restIndex) };
     view = (
       <RestView key={latest.id} session={session} loc={loc} set={latest} work={sets.filter((s) => s.sessionExerciseId === latest.sessionExerciseId && s.type === 'arbeid')} ex={exs[restIndex]!} exercise={exercises[restIndex]!} exerciseDone={exerciseDone} left={left}
-        header={header(`${exercises[restIndex]!.name}${exerciseDone ? ' ferdig' : ''}`, restIndex, () => { setLeftRestOf(latest.id); move(restIndex); })} next={next}
+        header={header(`${exercises[restIndex]!.name}${exerciseDone ? ' ferdig' : ''}`, restIndex, () => { setLeftRestOf(latest.id); move(restIndex); })} next={next} later={exerciseDone ? null : <p class="next-line soft">{nextAfter(restIndex).line}</p>}
         onProceed={async () => { await patchSession(session.id, { restEndsAt: null }); next.onClick(); }} />
     );
   } else if (ex && exercises[index]) {

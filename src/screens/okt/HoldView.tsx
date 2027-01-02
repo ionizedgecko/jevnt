@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cap } from '../../components/cardio';
 import { signal, unlockAudio } from '../../components/signal';
@@ -9,7 +10,7 @@ import type { Exercise, HoldRun, Session, Settings } from '../../types';
 const TAP_MS = 800;
 
 /** Hele skjermen er klokken. Et trykk hvor som helst stopper den. */
-export function HoldView({ session, run, exercise, settings }: { session: Session; run: HoldRun; exercise: Exercise; settings: Pick<Settings, 'sound' | 'vibration'> }) {
+export function HoldView({ session, run, exercise, settings, next: coming }: { session: Session; run: HoldRun; exercise: Exercise; settings: Pick<Settings, 'sound' | 'vibration' | 'volume'>; next: ComponentChildren }) {
   const [, redraw] = useState(0), opened = useRef(Date.now()), latest = useRef({ run, settings }), busy = useRef(false);
   latest.current = { run, settings };
   const save = async (next: HoldRun | null) => { busy.current = true; try { await patchSession(session.id, { hold: next }); } finally { busy.current = false; } };
@@ -18,7 +19,7 @@ export function HoldView({ session, run, exercise, settings }: { session: Sessio
       redraw((n) => n + 1);
       const c = latest.current, change = busy.current ? null : tickHold(c.run, Date.now());
       if (!change) return;
-      if (change.signal) signal(c.settings.sound, c.settings.vibration, change.signal === 'start');
+      if (change.signal) signal(c.settings, change.signal === 'mål' && !(c.run.sides && c.run.side === 0) ? 'ferdig' : 'bytte');
       latest.current = { ...c, run: change.run ?? c.run };
       await save(change.run);
     };
@@ -42,6 +43,7 @@ export function HoldView({ session, run, exercise, settings }: { session: Sessio
         <p class="soft">{waits ? `${cap('venstre side')}: ${run.first} sekunder.` : run.stage === 'klar' ? (run.side ? 'Trykk på skjermen hvis du vil stoppe her.' : 'Trykk på skjermen for å avbryte.') : 'Trykk hvor som helst for å stoppe.'}</p>
       </main>
       <div class="foot last">
+        {coming}
         {waits && <button class="primary" onClick={() => { unlockAudio(); opened.current = Date.now(); void save(resumeHold(run, Date.now())); }}>Start {side}</button>}
         {waits ? <button class="plain" onClick={() => save(stopHold(run, Date.now()))}>Stopp her</button> : <button class="main-button" onClick={stop}>{run.stage === 'klar' && !run.side ? 'Avbryt' : 'Stopp'}</button>}
       </div>

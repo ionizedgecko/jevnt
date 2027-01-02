@@ -33,9 +33,9 @@ interface Props { loc: Location; exercise: Pick<Exercise, 'id' | 'equipment'>; k
 /** Skivene for vekten: tegning, og hva som skal på stangen eller manualen. */
 export function Plates({ loc, exercise, kg, from, onPick }: Props) {
   const [bar, setBarOpen] = useState(false);
-  const s = kg === null ? null : setupFor(loc, exercise, kg);
+  const s = !kg ? null : setupFor(loc, exercise, kg);
   if (!s) return null;
-  const old = from == null || from === kg ? null : setupFor(loc, exercise, from);
+  const old = !from || from === kg ? null : setupFor(loc, exercise, from);
   return (
     <div class="plate-box small">
       {s.ok ? <><PlateArt setup={s} />{plateLines(s).map((t) => <p key={t}>{t}</p>)}</> : (

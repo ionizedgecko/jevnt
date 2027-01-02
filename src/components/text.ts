@@ -1,11 +1,11 @@
 import type { Exercise, ExerciseType, Joint, SetRow } from '../types';
 import { num } from '../logic/format';
-import { kgUnit, loadText, recordName, recordValue } from '../logic/names';
+import { isBareSet, kgUnit, loadText, recordName, recordValue } from '../logic/names';
 import type { Proposal } from '../logic/progression';
 import type { Best } from '../logic/records';
 import { bandName, type Gear, plateChange, type Setup } from '../logic/weights';
 
-export { kgUnit, loadText, recordValue };
+export { isBareSet, kgUnit, loadText, recordValue };
 export const JOINTS: Joint[] = ['kne', 'fot', 'ankel', 'hofte', 'rygg', 'skulder', 'albue', 'håndledd', 'fingre', 'nakke'];
 
 /** Navn med liten forbokstav, til bruk inne i en setning. */
@@ -21,7 +21,7 @@ type Kind = Pick<Exercise, 'equipment'>;
 /** «60 kg × 10», eller «lett strikk × 12». */
 export function setText(s: Pick<SetRow, 'kg' | 'reps' | 'meters' | 'seconds'>, e: Kind): string {
   const amount = s.meters !== null ? `${num(s.meters)} m` : s.seconds !== null ? `${num(s.seconds)} sek` : `${s.reps ?? 0}`;
-  return s.kg !== null ? `${e.equipment === 'strikk' ? `${bandName(s.kg)}\u00a0strikk` : `${num(s.kg)}\u00a0kg`}\u00a0×\u00a0${amount}` : s.reps !== null ? `${amount} reps` : amount;
+  return s.kg !== null ? `${isBareSet(e, s.kg) ? 'uten\u00a0vekt' : e.equipment === 'strikk' ? `${bandName(s.kg)}\u00a0strikk` : `${num(s.kg)}\u00a0kg`}\u00a0×\u00a0${amount}` : s.reps !== null ? `${amount} reps` : amount;
 }
 
 /** Alle settene på én linje. Er vekten lik, skrives den bare én gang: «60 kg × 10, 10, 9». */
@@ -76,6 +76,7 @@ export function changeLines(gear: Gear, from: number[], to: number[]): string[] 
 /** Beskjeden om at vekten har gjort vondt før. */
 export function hurtText(type: ExerciseType, h: { kg: number; at: number; heavier: boolean }): string {
   const day = new Date(h.at).toLocaleDateString('nb-NO', { day: 'numeric', month: 'long' }), help = type === 'assistert';
+  if (h.kg === 0 && !help) return `Uten vekt gjorde det vondt ${day}${h.heavier ? ', og dette er tyngre' : ''}. Kjenn etter.`;
   if (h.heavier) return `${help ? `Med ${num(h.kg)} kg hjelp gjorde det` : `${num(h.kg)} kg gjorde`} vondt ${day}, og dette er tyngre. Kjenn etter.`;
   return `${help ? 'Med denne hjelpen gjorde det' : 'Denne vekten gjorde'} vondt ${day}. Kjenn etter.`;
 }

@@ -1,3 +1,4 @@
+import { BARE } from '../data/exercises';
 import type { Band, Equipment, HandWeights, Location, Plate } from '../types';
 
 /** Vektsteg når det ikke er valgt et eget for øvelsen. */
@@ -71,7 +72,9 @@ export function loadsFor(gear: Kit, equipment: Equipment): Load[] | null {
 }
 
 /** Vektene som kan velges. `bar` er stangen: da er den letteste vekten stangen alene, og stegene regnes derfra. */
-export type Scale = { loads: Load[]; /** Hele vekter som ikke kan bygges, så hoppene kan være store. */ whole?: boolean; /** Strikker: 1–3, ikke kg. */ band?: boolean } | { step: number; bar?: number; /** Vektene som finnes, er ikke lagt inn. Da foreslås bare vekter jeg har brukt. */ free?: boolean };
+export type Scale = ({ loads: Load[]; /** Hele vekter som ikke kan bygges, så hoppene kan være store. */ whole?: boolean; /** Strikker: 1–3, ikke kg. */ band?: boolean } | { step: number; bar?: number; /** Vektene som finnes, er ikke lagt inn. Da foreslås bare vekter jeg har brukt. */ free?: boolean }) & {
+  /** Øvelsen kan også gjøres uten vekt. Det lagres som 0 kg, og ligger under den letteste vekten. */ zero?: true };
+export const isBare = (s: Scale): boolean => !!s.zero;
 export const isBand = (s: Scale): boolean => 'loads' in s && !!s.band;
 /** Kan jeg velge vekt eller strikk for øvelsen? Er styrken på strikkene ikke lagt inn, telles bare reps. */
 export const hasLoad = (e: { equipment: Equipment }, scale: Scale): boolean => e.equipment !== 'kropp' && (e.equipment !== 'strikk' || isBand(scale));
@@ -98,31 +101,40 @@ type Place = Kit & Pick<Location, 'steps' | 'bars'> & Partial<Pick<Location, 'id
 export const barOf = (loc: Pick<Location, 'bars'>, exerciseId: string): number => loc.bars?.[exerciseId] ?? DEFAULT_BAR;
 
 export function scaleFor(loc: Place, exercise: { id: string; equipment: Equipment }): Scale {
-  const loads = loadsFor(loc, exercise.equipment);
-  if (loads) return { loads, ...(exercise.equipment === 'strikk' ? { band: true } : exercise.equipment === 'kettlebell' || (loc.hand?.kind === 'fast' && exercise.equipment !== 'stang') ? { whole: true } : {}) };
+  const loads = loadsFor(loc, exercise.equipment), zero = BARE.has(exercise.id) ? { zero: true as const } : {};
+  if (loads) return { ...zero, loads, ...(exercise.equipment === 'strikk' ? { band: true } : exercise.equipment === 'kettlebell' || (loc.hand?.kind === 'fast' && exercise.equipment !== 'stang') ? { whole: true } : {}) };
   const free = loc.id === 'hjemme' && LOOSE.includes(exercise.equipment) ? { free: true } : {};
   const step = loc.steps[exercise.id] ?? SMALL_STEP[exercise.id] ?? DEFAULT_STEP[exercise.equipment];
-  return exercise.equipment === 'stang' ? { step: Math.max(BAR_STEP, step), bar: barOf(loc, exercise.id), ...free } : { step, ...free };
+  return exercise.equipment === 'stang' ? { step: Math.max(BAR_STEP, step), bar: barOf(loc, exercise.id), ...free, ...zero } : { step, ...free, ...zero };
 }
 
 /** Nærmeste mulige vekt som ikke er tyngre enn målet. Er alt tyngre, gis den letteste. */
 export function roundDown(scale: Scale, target: number): number {
+  if (scale.zero && target <= 0) return 0;
   if ('step' in scale) { const from = scale.bar ?? 0; return Math.max(from, round(from + Math.floor((target - from) / scale.step + 1e-9) * scale.step, 2)); }
   const ok = scale.loads.filter((l) => l.kg <= target + 1e-9);
   return (ok.at(-1) ?? scale.loads[0])?.kg ?? 0;
 }
 
-/** Ett steg opp eller ned. Stopper på letteste og tyngste mulige vekt. */
+/** Høyst `target`. Finnes ingen lettere vekt enn `kg`, blir det uten vekt når øvelsen kan gjøres slik. */
+export function lighterKg(scale: Scale, kg: number, target: number): number {
+  const low = roundDown(scale, target);
+  return low < kg ? low : scale.zero ? 0 : Math.min(kg, low);
+}
+
+/** Ett steg opp eller ned. Stopper på letteste og tyngste mulige vekt, eller på uten vekt. */
 export function stepWeight(scale: Scale, current: number, dir: 1 | -1): number {
   if ('step' in scale) {
     const { step, bar } = scale;
     if (bar === undefined) return Math.max(0, round(current + dir * step, 2));
     const at = (current - bar) / step;
     if (dir > 0) return at < 0 ? bar : round(bar + (Math.floor(at + 1e-9) + 1) * step, 2);
+    if (scale.zero && current <= bar) return 0;
     return Math.min(current, Math.max(bar, round(bar + (Math.ceil(at - 1e-9) - 1) * step, 2)));
   }
   const list = scale.loads.map((l) => l.kg);
   const next = dir > 0 ? list.find((k) => k > current + 1e-9) : list.findLast((k) => k < current - 1e-9);
+  if (next === undefined && dir < 0 && scale.zero) return 0;
   return next ?? (dir > 0 ? Math.max(current, list.at(-1) ?? current) : Math.min(current, list[0] ?? current));
 }
 

@@ -7,8 +7,8 @@ import { Switch } from '../../components/Switch';
 import { ABOUT } from '../../data/about';
 import { READY_CHOICES, READY_SEC } from '../../logic/hold';
 import { SWITCH_CHOICES, SWITCH_SEC } from '../../logic/routine';
-import { download } from '../../components/share';
-import { signal, unlockAudio, type VibrationResult } from '../../components/signal';
+import { download, shareFile } from '../../components/share';
+import { type Signal, signal, unlockAudio, type VibrationResult } from '../../components/signal';
 import { exportBackup, markBackedUp, restoreBackup } from '../../db/backup';
 import { db } from '../../db/db';
 import { usePrevious } from '../../db/setup';
@@ -58,8 +58,14 @@ export function Mer() {
     const b = await exportBackup(withImages);
     download(b.text, b.filename, 'application/json');
     await markBackedUp(b.sessions);
-    return `Kopien ${b.filename} er sendt til nedlastinger. Kontroller at den ligger der, og flytt den gjerne til et trygt sted.`;
+    return `Kopien ${b.filename} er sendt til nedlastinger. Bruk «Del» hvis du også vil ha den et annet sted enn på telefonen.`;
   });
+  const share = () => guard(async () => {
+    const b = await exportBackup(withImages), name = b.filename.replace(/\.json$/, '.txt'), result = await shareFile(b.text, name);
+    if (result === 'delt') { await markBackedUp(b.sessions); return `Kopien ${name} er sendt dit du valgte. Kontroller gjerne at den ligger der.`; }
+    return result === 'avbrutt' ? 'Delingen ble avbrutt. Ingen kopi er sendt.' : 'Denne nettleseren kan ikke dele filen. Bruk «Lagre sikkerhetskopi», og flytt filen fra Nedlastinger.';
+  });
+  const play = (kind: Signal) => { unlockAudio(); setTest(signal(settings, kind)); };
   const info = pending && describeBackup(pending);
 
   return (
@@ -70,12 +76,14 @@ export function Mer() {
       <section class="group">
         <h2>Sikkerhetskopi</h2>
         <button class="primary" onClick={backup}>Lagre sikkerhetskopi</button>
+        <button class="wide" onClick={share}>Del sikkerhetskopi</button>
+        <p class="small soft">«Lagre» legger filen i Nedlastinger på telefonen. Med «Del» velger du selv hvor den sendes, for eksempel til Google Disk.</p>
         <p class="small muted">{settings.lastBackupAt ? `Sist lagret ${dateTime(settings.lastBackupAt)}.` : 'Du har ikke tatt noen kopi ennå.'} Treningsdataene finnes bare på denne telefonen.{persisted ? '' : ' Nettleseren har ikke lovet varig lagring, så ta kopi jevnlig.'}</p>
         {size && <p class="small soft">Anslått størrelse på kopien: {sizeText(size.data + (withImages ? size.images.bytes : 0))}</p>}
         <ul class="list end">
           {size && size.images.count > 0 && <li class="flat"><Switch checked={withImages} onChange={(on) => set({ backupImages: on })}>Ta med egne bilder<span class="sub">{size.images.count} {size.images.count === 1 ? 'bilde' : 'bilder'}, {sizeText(size.images.bytes)}</span></Switch></li>}
           <li><button class="item" onClick={() => go('eksport')}><span>Eksport<small>Rapport til PDF, og fil til Excel</small></span><Icon name="hoyre" small /></button></li>
-          <li><label class="item link"><span>Gjenopprett fra fil</span><Icon name="hoyre" small /><input type="file" accept=".json,application/json" class="hidden-file" onChange={file(async (t) => { setPending(parseBackup(t)); return ''; })} /></label></li>
+          <li><label class="item link"><span>Gjenopprett fra fil</span><Icon name="hoyre" small /><input type="file" accept=".json,.txt,application/json,text/plain" class="hidden-file" onChange={file(async (t) => { setPending(parseBackup(t)); return ''; })} /></label></li>
           {snapshot && <li><button class="item" onClick={() => guard(async () => { setPending(parseBackup(snapshot.json)); return ''; })}><span>Angre siste gjenoppretting<small>Henter dataene fra rett før</small></span><Icon name="hoyre" small /></button></li>}
         </ul>
       </section>
@@ -97,11 +105,16 @@ export function Mer() {
         <h2>Under økten</h2>
         <ul class="list end">
           <li class="flat"><Switch checked={!settings.hideArt} onChange={(on) => set({ hideArt: !on })}>Vis bilder av øvelsene</Switch></li>
-          <li class="flat"><Switch checked={settings.sound} onChange={(on) => set({ sound: on })}>Lyd når pausen er over</Switch></li>
-          <li class="flat"><Switch checked={settings.vibration} onChange={(on) => set({ vibration: on })}>Vibrasjon når pausen er over</Switch></li>
-          <li><button class="item" onClick={() => { unlockAudio(); setTest(signal(true, true)); }}><span>Test lyd og vibrasjon</span><Icon name="hoyre" small /></button></li>
+          <li class="flat"><Switch checked={settings.sound} onChange={(on) => set({ sound: on })}>Lyd<span class="sub">Ett signal ved bytte av side, to når øvelsen eller hvilen er ferdig</span></Switch></li>
+          <li class="flat"><Switch checked={settings.vibration} onChange={(on) => set({ vibration: on })}>Vibrasjon<span class="sub">Sammen med lyden</span></Switch></li>
+          <li class="flat"><Switch checked={!!settings.autoNext} onChange={(on) => set({ autoNext: on })}>Gå videre av seg selv<span class="sub">Gjelder oppvarming og tøying. Av: appen venter på «Neste» etter hver øvelse.</span></Switch></li>
         </ul>
-        <div><h3 id="byttetid">Byttetid i oppvarming og tøying</h3><p class="small muted">Tid til å bytte side eller gjøre klar neste øvelse.</p></div>
+        <h3 id="lydstyrke">Lydstyrke</h3>
+        <div class="segments" role="group" aria-labelledby="lydstyrke">
+          {(['vanlig', 'høy'] as const).map((l) => <button key={l} aria-pressed={l === (settings.volume ?? 'vanlig')} onClick={() => set({ volume: l })}>{l === 'høy' ? 'Høy' : 'Vanlig'}</button>)}
+        </div>
+        <button class="wide" onClick={() => play('ferdig')}>Prøv lyden</button>
+        <div><h3 id="byttetid">Byttetid i oppvarming og tøying</h3><p class="small muted">Tid til å flytte deg før klokken starter.</p></div>
         <div class="segments" role="group" aria-labelledby="byttetid">
           {SWITCH_CHOICES.map((s) => <button key={s} aria-pressed={s === (settings.switchSec ?? SWITCH_SEC)} onClick={() => set({ switchSec: s })}>{s} sek</button>)}
         </div>
@@ -144,7 +157,9 @@ export function Mer() {
       {about && <Sheet title="Om Jevnt" onClose={() => setAbout(false)}><p>{ABOUT}</p></Sheet>}
 
       {test && (
-        <Sheet title="Test lyd og vibrasjon" onClose={() => setTest(null)}>
+        <Sheet title="Prøv lyden" onClose={() => setTest(null)}>
+          <div class="row"><button class="push-even" onClick={() => play('bytte')}>Bytte av side</button><button class="push-even" onClick={() => play('ferdig')}>Ferdig</button></div>
+          <p class="small soft">Bytte av side er ett signal. Ferdig er to. {settings.sound ? 'Lyden følger medievolumet på telefonen, det samme som musikken.' : 'Lyden er slått av i appen.'}</p>
           <ul class="list" role="status">
             <li class="row between"><span>Vibrasjon er slått på i appen</span><strong>{settings.vibration ? 'Ja' : 'Nei'}</strong></li>
             <li class="row between"><span>Nettleseren støtter vibrasjon</span><strong>{test === 'støttes ikke' ? 'Nei' : 'Ja'}</strong></li>
@@ -152,7 +167,7 @@ export function Mer() {
           </ul>
           {test === 'støttes ikke' ? <p>Denne nettleseren kan ikke vibrere. Prøv Chrome på Android.</p> : (
             <>
-              <p>Kjente du tre vibrasjoner? Hvis ikke, sjekk dette på telefonen:</p>
+              <p>Kjente du at telefonen vibrerte? Hvis ikke, sjekk dette på telefonen:</p>
               <ol class="routine small">
                 <li>Står telefonen på lydløs? Da stopper Chrome vibrasjonen, selv om forsøket godtas. Velg lyd eller vibrering, og test på nytt.</li>
                 <li>Åpne Innstillinger, og søk etter «vibrasjon». Slå på vibrasjon, også for medier og berøring hvis telefonen har egne valg for det.</li>
@@ -162,7 +177,6 @@ export function Mer() {
             </>
           )}
           <p class="small muted">Signalet virker når appen er åpen. Er skjermen låst eller en annen app åpen, kan det utebli. Tiden er likevel riktig når du kommer tilbake.</p>
-          <button class="main-button" onClick={() => { unlockAudio(); setTest(signal(true, true)); }}>Test igjen</button>
         </Sheet>
       )}
       {undoing && settings.previous && (

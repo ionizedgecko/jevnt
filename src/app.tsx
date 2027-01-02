@@ -1,5 +1,7 @@
 import { useEffect } from 'preact/hooks';
 import { useLive, useRoute } from './components/hooks';
+import { RestElsewhere } from './components/RestBar';
+import { unlockAudio } from './components/signal';
 import { Icon } from './components/Icon';
 import { UndoDiscard } from './components/UndoDiscard';
 import { UpdateBanner } from './components/UpdateBanner';
@@ -31,7 +33,7 @@ const TABS = [
 
 function Screen({ name, id }: { name: string; id?: string }) {
   switch (name) {
-    case 'okt': return <Okt />;
+    case 'okt': return <Okt back={id === 'ovelse'} />;
     case 'oppsummering': return <Oppsummering id={id ?? ''} fromHistory={false} />;
     case 'historikk': return <Oppsummering id={id ?? ''} fromHistory />;
     case 'rediger': return <Rediger key={id} id={id ?? ''} />;
@@ -63,12 +65,15 @@ export function App() {
     document.documentElement.dataset.theme = settings.theme;
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', settings.theme === 'lys' ? '#f4f8f5' : '#0e1512');
   }, [settings?.theme]);
+  // Nettleseren gir bare lov til lyd etter et trykk. Da virker signalet også når appen nettopp er åpnet igjen.
+  useEffect(() => { addEventListener('click', unlockAudio, true); return () => removeEventListener('click', unlockAudio, true); }, []);
   const inSession = name === 'okt';
   const tab = name === 'historikk' || name === 'ovelse' || name === 'rediger' || name === 'gjennomgang' ? 'fremgang' : name === 'eksport' || name === 'utstyr' || name === 'tilgang' ? 'mer' : name === 'oppsummering' || name === 'kondisjon' || name === 'claude' || name === 'klargjor' ? 'idag' : name === 'trinn' ? 'program' : name;
   return (
     <>
       <UpdateBanner hidden={inSession} />
       {start && fresh === undefined ? <main /> : <Screen name={setup ? 'oppsett' : name} id={id} />}
+      {!inSession && <RestElsewhere />}
       <UndoDiscard hidden={inSession} />
       {!inSession && !setup && (
         <nav class="tabs" aria-label="Hovedmeny">
